@@ -1,0 +1,4889 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Map page mockup</title>
+<style>
+  /* Same tokens as the home page: soft plain colours, Shelter blue and yellow as secondary, no pills. */
+  :root{--bg:#e9ece8;--surface:#f6f7f4;--panel:rgba(246,247,244,.96);--ink:#353b37;--text:#4f5651;--muted:#78807a;--line:#d9ddd6;--line-strong:#c6ccc4;
+        --blue:#34429a;--blue-soft:#e1e4f0;--yellow:#e8b923;--yellow-soft:#f4ead0;--grey-fill:#c3c8c1;--btn:#e2e6df;--btn-hover:#d5dbd2;--sel:#dde2da;
+        --shadow:0 6px 24px rgba(40,48,42,.16);color-scheme:light}
+  :root[data-theme="dark"]{--bg:#202020;--surface:#2a2a2a;--panel:rgba(42,42,42,.96);--ink:#ededed;--text:#cfcfcf;--muted:#a3a3a3;--line:#383838;--line-strong:#4a4a4a;
+        --blue:#8a92d4;--blue-soft:#3a3a40;--yellow:#e9bd16;--yellow-soft:#3d3720;--grey-fill:#6a6a6a;--btn:#333;--btn-hover:#3d3d3d;--sel:#3a3a3a;
+        --shadow:0 6px 24px rgba(0,0,0,.45);color-scheme:dark}
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;overflow:hidden}
+  body{background:var(--bg);color:var(--text);font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  button,input,select{font:inherit}
+  .top{position:fixed;inset:0 0 auto 0;height:56px;background:var(--surface);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:16px;padding:0 16px;z-index:20}
+  .logo{height:32px}
+  :root[data-theme="dark"] .logo{filter:invert(1)}
+  .crumbs{display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap;overflow:hidden;min-width:0}
+  .crumbs a{color:var(--text);text-decoration:none}
+  .crumbs a:hover{color:var(--ink);text-decoration:underline}
+  .crumbs .sep{color:var(--muted)}
+  .crumbs b{color:var(--ink)}
+  .search{flex:0 1 340px;margin-left:auto;display:flex;align-items:center;gap:8px;border:1px solid var(--line-strong);border-radius:6px;background:var(--bg);padding:6px 10px;color:var(--muted)}
+  .search svg{width:15px;height:15px;flex:none}
+  .seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:6px;overflow:hidden}
+  .seg button{font-size:12.5px;padding:5px 11px;border:0;background:var(--surface);color:var(--text);cursor:pointer}
+  .seg button+button{border-left:1px solid var(--line-strong)}
+  .seg button[aria-pressed="true"]{background:var(--sel);color:var(--ink);font-weight:600}
+  .btn{border:1px solid var(--line-strong);border-radius:6px;padding:5px 12px;background:var(--btn);color:var(--ink);font-weight:600;font-size:12.5px;cursor:pointer;white-space:nowrap}
+  .btn:hover{background:var(--btn-hover)}
+  .map{position:fixed;inset:56px 0 0 0;overflow:hidden;background:#555}
+  .map img{width:100%;height:100%;object-fit:cover;display:block}
+  :root[data-theme="dark"] .map img{filter:brightness(.82)}
+
+  /* floating panels */
+  .panel{position:fixed;top:72px;bottom:16px;width:300px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);
+         display:flex;flex-direction:column;overflow:hidden;z-index:10;backdrop-filter:blur(6px)}
+  .panel.list{left:16px}
+  .panel.stats{right:16px;width:360px}
+  body.swap .panel.list{left:auto;right:16px}
+  body.swap .panel.stats{right:auto;left:16px}
+  .ph{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+  .ph h2{margin:0;font-size:13.5px;color:var(--ink);font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ph h2 small{font-weight:400;color:var(--muted);margin-left:4px}
+  .icon-btn{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line-strong);border-radius:6px;background:var(--btn);color:var(--text);cursor:pointer;flex:none}
+  .icon-btn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .pbody{flex:1;min-height:0;overflow-y:auto;padding:10px 12px}
+  .pfoot{border-top:1px solid var(--line);padding:9px 12px;display:flex;gap:8px}
+  .tabs{display:flex;gap:16px;padding:0 12px;border-bottom:1px solid var(--line)}
+  .tabs button{border:0;border-bottom:2px solid transparent;background:transparent;color:var(--text);padding:8px 0;cursor:pointer;font-weight:500}
+  .tabs button[aria-selected="true"]{border-bottom-color:var(--blue);color:var(--ink);font-weight:700}
+  .tools{display:flex;gap:6px;margin-bottom:8px}
+  .tools .search{margin:0;flex:1;padding:5px 8px;background:var(--surface)}
+  .tools select{border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);color:var(--text);padding:4px 6px;font-size:12px}
+
+  /* list items */
+  .items{list-style:none;margin:0;padding:0}
+  .items li{padding:8px 8px;border-radius:6px;cursor:pointer;border-bottom:1px solid var(--line)}
+  .items li:last-child{border-bottom:0}
+  .items li:hover{background:var(--sel)}
+  .items li.cur{background:var(--sel)}
+  .items .nm{color:var(--ink);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .items .sub{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:6px}
+  .items .sub b{color:var(--text);font-weight:600}
+  .mbar{height:3px;background:var(--line);border-radius:2px;margin-top:5px;overflow:hidden}
+  .mbar i{display:block;height:100%;background:var(--blue)}
+
+  /* layers */
+  .lgroup{border-bottom:1px solid var(--line);padding:7px 0}
+  .lgroup:last-child{border-bottom:0}
+  .lgroup h3{margin:0 0 4px;font-size:12px;font-weight:700;color:var(--ink);display:flex;justify-content:space-between}
+  .lgroup h3 span{font-weight:400;color:var(--muted)}
+  .litem{display:flex;align-items:center;gap:7px;padding:2px 0;font-size:12.5px}
+  .litem input{margin:0;accent-color:var(--blue)}
+  .sw{width:11px;height:11px;border-radius:2px;flex:none;border:1px solid rgba(0,0,0,.12)}
+  .litem .ct{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums}
+
+  /* stats panel */
+  .eyebrow{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .title{font-size:16px;font-weight:700;color:var(--ink);line-height:1.25;margin:1px 0 2px}
+  .subt{color:var(--muted);font-size:12px}
+  .tiles{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden;margin:8px 0}
+  .tile{background:var(--surface);padding:6px 9px}
+  .tile b{display:block;font-size:16px;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.2}
+  .tile span{font-size:11px;color:var(--muted)}
+  .dl{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;font-size:11.5px;margin:0 0 4px}
+  .dl dt{color:var(--muted)} .dl dd{margin:0;color:var(--text)} .dl b,.age{color:var(--ink);font-weight:700}
+  .sec{border-top:1px solid var(--line);padding:8px 0 4px}
+  .sec h4{margin:0 0 5px;font-size:12.5px;font-weight:700;color:var(--ink);display:flex;justify-content:space-between;align-items:baseline}
+  .sec h4 small{font-weight:400;color:var(--muted);font-size:11px}
+  .ins{list-style:none;margin:0;padding:0}
+  .ins li{padding:5px 0;border-top:1px solid var(--line)} .ins li:first-child{border-top:0;padding-top:0}
+  .ins p{margin:0;font-size:12.5px;color:var(--text)} .ins p b{color:var(--ink)}
+  .ins .meta{font-size:11px;color:var(--muted)}
+  .rank{list-style:none;margin:0;padding:0}
+  .rank li{display:grid;grid-template-columns:1fr auto;gap:1px 8px;padding:3px 0}
+  .rank .nm{color:var(--ink);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rank .v{font-variant-numeric:tabular-nums}
+  .rank .mbar{grid-column:1/3;margin-top:2px}
+  table.kn{width:100%;border-collapse:collapse;font-size:12px}
+  table.kn th{font-size:10.5px;color:var(--muted);font-weight:600;text-align:right;padding:0 0 3px 6px}
+  table.kn th:first-child{text-align:left;padding-left:0}
+  table.kn td{padding:3px 0 3px 6px;border-top:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
+  table.kn td:first-child{text-align:left;padding-left:0;color:var(--text)}
+  table.kn td.p{color:var(--muted)}
+  .stack{display:flex;height:10px;border-radius:3px;overflow:hidden;margin:4px 0 4px}
+  .stack i{display:block;height:100%}
+  .lg{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:11.5px;color:var(--text)}
+  .lg span{display:inline-flex;align-items:center;gap:5px}
+  .lg b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .desc{font-size:12px;color:var(--text);margin:6px 0}
+  .note{font-size:11px;color:var(--muted);margin-top:4px}
+  .link{color:var(--blue);text-decoration:underline;cursor:pointer;font-size:12.5px}
+
+  /* map overlays */
+  .zoom{position:fixed;bottom:24px;display:flex;flex-direction:column;border:1px solid var(--line-strong);border-radius:6px;overflow:hidden;box-shadow:var(--shadow);z-index:9}
+  .zoom button{width:32px;height:30px;border:0;background:var(--surface);color:var(--ink);font-size:16px;cursor:pointer}
+  .zoom button+button{border-top:1px solid var(--line)}
+  .zoom{right:392px} body.swap .zoom{right:332px}
+  .legend{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:var(--shadow);
+          padding:6px 12px;display:flex;gap:14px;font-size:12px;color:var(--text);z-index:9;white-space:nowrap}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+
+
+  /* boxes that open and close with an arrow */
+  .box{border:1px solid var(--line);border-radius:8px;background:var(--surface);margin-bottom:8px;overflow:hidden}
+  .box>button.bh{width:100%;display:flex;align-items:center;gap:8px;padding:8px 10px;border:0;background:transparent;color:var(--ink);cursor:pointer;text-align:left}
+  .box>button.bh b{flex:1;font-size:12.5px}
+  .box>button.bh small{color:var(--muted);font-size:11.5px;font-weight:400}
+  .box .chev{width:14px;height:14px;flex:none;fill:none;stroke:var(--muted);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
+  .box.open .chev{transform:rotate(90deg)}
+  .box .bb{display:none;padding:2px 10px 8px;border-top:1px solid var(--line)}
+  .box.open .bb{display:block}
+  /* toggle switch: square corners, no pill */
+  .tg{appearance:none;-webkit-appearance:none;width:30px;height:17px;border-radius:4px;background:var(--line-strong);position:relative;flex:none;margin:0;cursor:pointer;transition:background .15s}
+  .tg::after{content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:3px;background:var(--surface);transition:left .15s}
+  .tg:checked{background:var(--blue)}
+  .tg:checked::after{left:15px}
+  .tg:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  .litem{padding:4px 0}
+  .more{display:block;text-align:center;padding:6px;color:var(--blue);font-size:12px;cursor:pointer}
+  @media (prefers-reduced-motion:reduce){.box .chev,.tg,.tg::after{transition:none}}
+
+  .slist{padding-bottom:4px}
+  .more-wrap{border-top:1px solid var(--line);position:relative}
+  .more-btn{width:100%;display:flex;align-items:center;gap:8px;padding:9px 12px;border:0;background:var(--surface);color:var(--ink);cursor:pointer;text-align:left}
+  .more-btn b{font-size:12.5px} .more-btn small{color:var(--muted);font-size:11.5px;margin-left:auto}
+  .more-btn .chev{width:14px;height:14px;flex:none;fill:none;stroke:var(--muted);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
+  .more-btn .chev.up{transform:rotate(-90deg)}
+  .more-wrap.open .more-btn .chev.up{transform:rotate(90deg)}
+  .more-menu{display:none;max-height:340px;overflow-y:auto;padding:8px 10px 2px;border-top:1px solid var(--line);background:var(--bg)}
+  .more-wrap.open .more-menu{display:block}
+
+  /* colour options for the light theme (dark is always plain grey) */
+  :root:not([data-theme="dark"]) body.pal-blue{--bg:#eef2f6;--surface:#ffffff;--panel:rgba(255,255,255,.97);--ink:#2f3b4a;--text:#4a5565;--muted:#7a8494;--line:#e1e6ed;--line-strong:#cfd7e1;
+    --blue:#3d6a96;--blue-soft:#e9f0f7;--btn:#3d6a96;--btn-hover:#345c83;--btn-ink:#fff;--sel:#e9f0f7;--top-bg:#ffffff;--top-ink:#2f3b4a;--top-muted:#3d6a96}
+  :root:not([data-theme="dark"]) body.pal-light{--bg:#eef0ee;--surface:#fbfbfa;--panel:rgba(251,251,250,.97);--ink:#2e3430;--text:#4a514c;--muted:#767e78;--line:#dfe2de;--line-strong:#cdd2cc;
+    --blue:#34429a;--blue-soft:#e3e6f2;--btn:#e9ece8;--btn-hover:#dde1dc;--sel:#e3e6f2;--top-bg:#fbfbfa;--top-ink:#2e3430;--top-muted:#4a514c;--top-line:#e8b923}
+  :root:not([data-theme="dark"]) body.pal-graphite{--bg:#eceded;--surface:#fafafa;--panel:rgba(250,250,250,.97);--ink:#2d3033;--text:#4a4e52;--muted:#777c80;--line:#dcdedf;--line-strong:#c9cccf;
+    --blue:#34429a;--blue-soft:#e3e6f2;--btn:#e7e8e9;--btn-hover:#dcdedf;--sel:#e7e8ef;--top-bg:#34383d;--top-ink:#f1f2f3;--top-muted:#b9bec3;--top-field:#41464c;--top-line:#e8b923}
+  :root:not([data-theme="dark"]) body.pal-sand{--bg:#efebe4;--surface:#faf8f4;--panel:rgba(250,248,244,.97);--ink:#37322c;--text:#544d45;--muted:#857c70;--line:#e2dcd1;--line-strong:#d3cbbd;
+    --blue:#34429a;--blue-soft:#e6e5ee;--btn:#ebe5da;--btn-hover:#e1d9cb;--sel:#efe8dc;--top-bg:#e6dfd2;--top-ink:#37322c;--top-muted:#5e564c}
+  .top{background:var(--top-bg,var(--surface));border-bottom:2px solid var(--top-line,var(--line))}
+  .top .crumbs a{color:var(--top-muted,var(--text))} .top .crumbs b{color:var(--top-ink,var(--ink))} .top .crumbs .sep{color:var(--top-muted,var(--muted))}
+  .top .search{background:var(--top-field,var(--bg));color:var(--top-muted,var(--muted))}
+  .btn{color:var(--btn-ink,var(--ink))}
+  :root:not([data-theme="dark"]) body.pal-graphite .logo{filter:invert(1)}
+  :root:not([data-theme="dark"]) body.pal-blue .icon-btn{background:#ffffff;color:#3d6a96;border-color:#cfd7e1}
+  :root:not([data-theme="dark"]) body.pal-graphite .top .seg button{background:#41464c;color:#d7dadd}
+  :root:not([data-theme="dark"]) body.pal-graphite .top .seg button[aria-pressed="true"]{background:#5a6067;color:#fff}
+  :root:not([data-theme="dark"]) body.pal-graphite .top .btn{background:#41464c;color:#f1f2f3;border-color:#5a6067}
+  /* palettes that also colour the panels: title bar, box headers, tiles, More bar, footer */
+  .ph{background:var(--ph-bg,transparent);border-bottom-color:var(--ph-line,var(--line))}
+  .ph h2{color:var(--ph-ink,var(--ink))} .ph h2 small{color:var(--ph-muted,var(--muted))}
+  .ph .icon-btn{background:var(--ph-btn,var(--btn));color:var(--ph-btn-ink,var(--text));border-color:var(--ph-btn-line,var(--line-strong))}
+  .box{background:var(--box-bg,var(--surface));border-color:var(--box-line,var(--line))}
+  .box>button.bh{background:var(--bh-bg,transparent);color:var(--bh-ink,var(--ink))}
+  .box.open{box-shadow:inset 3px 0 0 var(--box-mark,transparent)}
+  .box .bb{border-top-color:var(--box-line,var(--line))}
+  .tile{background:var(--tile-bg,var(--surface))}
+  .more-btn{background:var(--more-bg,var(--surface))}
+  .pfoot{background:var(--pf-bg,transparent)}
+  .tabs{background:var(--tabs-bg,transparent)}
+  :root:not([data-theme="dark"]) body.pal-navy{--bg:#efebe4;--surface:#faf8f4;--panel:rgba(250,248,244,.97);--ink:#2f3340;--text:#4d4f58;--muted:#7d7c80;--line:#e2dcd1;--line-strong:#d3cbbd;
+    --blue:#34429a;--blue-soft:#e4e6f1;--btn:#ebe5da;--btn-hover:#e1d9cb;--sel:#e8e9f2;--top-bg:#2f3a6b;--top-ink:#f2f1ee;--top-muted:#c4c9dd;--top-field:#3b4679;--top-line:#e8b923;
+    --ph-bg:#2f3a6b;--ph-ink:#f2f1ee;--ph-muted:#c4c9dd;--ph-btn:#3b4679;--ph-btn-ink:#e6e8f0;--ph-btn-line:#4a5588;--ph-line:#e8b923;
+    --bh-bg:#e8e9f2;--box-line:#dcdde8;--box-mark:#e8b923;--tile-bg:#f3efe7;--more-bg:#e8e9f2;--pf-bg:#f3efe7;--tabs-bg:#e8e9f2}
+  :root:not([data-theme="dark"]) body.pal-graphitefull{--bg:#eceded;--surface:#fafafa;--panel:rgba(250,250,250,.97);--ink:#2d3033;--text:#4a4e52;--muted:#777c80;--line:#dcdedf;--line-strong:#c9cccf;
+    --blue:#34429a;--blue-soft:#e3e6f2;--btn:#e7e8e9;--btn-hover:#dcdedf;--sel:#e7e8ef;--top-bg:#34383d;--top-ink:#f1f2f3;--top-muted:#b9bec3;--top-field:#41464c;--top-line:#e8b923;
+    --ph-bg:#3e4349;--ph-ink:#f1f2f3;--ph-muted:#b9bec3;--ph-btn:#4a5056;--ph-btn-ink:#e3e5e7;--ph-btn-line:#585e65;--ph-line:#3e4349;
+    --bh-bg:#eceeef;--box-line:#d8dbdd;--box-mark:#e8b923;--tile-bg:#f2f3f3;--more-bg:#e4e6e7;--pf-bg:#f0f1f1;--tabs-bg:#eceeef}
+  :root:not([data-theme="dark"]) body.pal-steel{--bg:#eaeff4;--surface:#fbfcfd;--panel:rgba(251,252,253,.97);--ink:#2f3b4a;--text:#4a5565;--muted:#7a8494;--line:#dde4ec;--line-strong:#cbd5e0;
+    --blue:#3d6a96;--blue-soft:#e6eef6;--btn:#3d6a96;--btn-hover:#345c83;--btn-ink:#f4f7fa;--sel:#e6eef6;--top-bg:#315779;--top-ink:#f4f7fa;--top-muted:#c9d7e5;--top-field:#3d6588;--top-line:#2a4b6c;
+    --ph-bg:#3d6a96;--ph-ink:#f4f7fa;--ph-muted:#cfdbe7;--ph-btn:#4a77a3;--ph-btn-ink:#eef3f8;--ph-btn-line:#5a85af;--ph-line:#3d6a96;
+    --bh-bg:#e6eef6;--box-line:#d6e0ea;--box-mark:#3d6a96;--tile-bg:#f1f5f9;--more-bg:#e1eaf3;--pf-bg:#eef3f8;--tabs-bg:#e6eef6}
+  :root:not([data-theme="dark"]) body.pal-sage{--bg:#e7ebe5;--surface:#f7f8f5;--panel:rgba(247,248,245,.97);--ink:#2f3a33;--text:#4a554d;--muted:#78837b;--line:#d9dfd6;--line-strong:#c7cfc3;
+    --blue:#34429a;--blue-soft:#e3e6f0;--btn:#e3e8e0;--btn-hover:#d7ded3;--sel:#e3e6f0;--top-bg:#4b5d52;--top-ink:#eff2ee;--top-muted:#c3cec6;--top-field:#57695e;--top-line:#e8b923;
+    --ph-bg:#dbe4d7;--ph-ink:#2f3a33;--ph-muted:#5d6b61;--ph-btn:#eef2ec;--ph-btn-ink:#3e4a42;--ph-btn-line:#c5d0c1;--ph-line:#c9d4c5;
+    --bh-bg:#edf1ea;--box-line:#d6ddd3;--box-mark:#6f8a77;--tile-bg:#f0f3ee;--more-bg:#e4eae1;--pf-bg:#eef1ec;--tabs-bg:#edf1ea}
+  :root:not([data-theme="dark"]) body.pal-ochre{--bg:#f0ede4;--surface:#fbfaf5;--panel:rgba(251,250,245,.97);--ink:#35322a;--text:#524d42;--muted:#827b6c;--line:#e5dfcf;--line-strong:#d6cfbb;
+    --blue:#34429a;--blue-soft:#e5e6f0;--btn:#efe8d3;--btn-hover:#e7dec4;--sel:#e5e6f0;--top-bg:#f6efd9;--top-ink:#35322a;--top-muted:#5d5646;--top-field:#fbf7ea;--top-line:#e8b923;
+    --ph-bg:#f4ead0;--ph-ink:#35322a;--ph-muted:#776c51;--ph-btn:#faf4e2;--ph-btn-ink:#4f4836;--ph-btn-line:#e2d6b3;--ph-line:#e6d9b2;
+    --bh-bg:#faf5e6;--box-line:#ebe3cc;--box-mark:#e8b923;--tile-bg:#f8f5ec;--more-bg:#f4ead0;--pf-bg:#f8f4e8;--tabs-bg:#faf5e6}
+  :root:not([data-theme="dark"]) body.pal-split{--top-line:#e8b923}
+  :root:not([data-theme="dark"]) body.pal-split .panel.list{--ph-bg:#e1e4f0;--ph-ink:#2a3366;--ph-muted:#5b6391;--ph-btn:#eef0f7;--ph-btn-ink:#34429a;--ph-btn-line:#c9cee6;--ph-line:#c9cee6;
+    --bh-bg:#eceef6;--box-line:#d9dcec;--box-mark:#34429a;--more-bg:#e6e9f3;--pf-bg:#eef0f7;--tabs-bg:#eceef6}
+  :root:not([data-theme="dark"]) body.pal-split .panel.stats{--ph-bg:#f4ead0;--ph-ink:#4a3c10;--ph-muted:#7a6a3c;--ph-btn:#faf4e2;--ph-btn-ink:#6a5520;--ph-btn-line:#e6d9b2;--ph-line:#e6d9b2;
+    --bh-bg:#faf4e2;--box-line:#eee4c8;--box-mark:#e8b923;--tile-bg:#fbf7ea;--pf-bg:#faf6ea}
+  :root:not([data-theme="dark"]) body.pal-navy .logo,:root:not([data-theme="dark"]) body.pal-graphitefull .logo,:root:not([data-theme="dark"]) body.pal-steel .logo,:root:not([data-theme="dark"]) body.pal-sage .logo{filter:brightness(0) invert(.95)}
+  :root:not([data-theme="dark"]) body.pal-navy .top .seg button,:root:not([data-theme="dark"]) body.pal-graphitefull .top .seg button,:root:not([data-theme="dark"]) body.pal-steel .top .seg button,:root:not([data-theme="dark"]) body.pal-sage .top .seg button{background:var(--top-field);color:var(--top-muted)}
+  :root:not([data-theme="dark"]) body.pal-navy .top .seg button[aria-pressed="true"],:root:not([data-theme="dark"]) body.pal-graphitefull .top .seg button[aria-pressed="true"],:root:not([data-theme="dark"]) body.pal-steel .top .seg button[aria-pressed="true"],:root:not([data-theme="dark"]) body.pal-sage .top .seg button[aria-pressed="true"]{background:rgba(255,255,255,.18);color:var(--top-ink)}
+  :root:not([data-theme="dark"]) body.pal-navy .top .btn,:root:not([data-theme="dark"]) body.pal-graphitefull .top .btn,:root:not([data-theme="dark"]) body.pal-steel .top .btn,:root:not([data-theme="dark"]) body.pal-sage .top .btn{background:var(--top-field);color:var(--top-ink);border-color:rgba(255,255,255,.22)}
+  :root:not([data-theme="dark"]) body.pal-navy .top .seg,:root:not([data-theme="dark"]) body.pal-graphitefull .top .seg,:root:not([data-theme="dark"]) body.pal-steel .top .seg,:root:not([data-theme="dark"]) body.pal-sage .top .seg,:root:not([data-theme="dark"]) body.pal-navy .top .search,:root:not([data-theme="dark"]) body.pal-graphitefull .top .search,:root:not([data-theme="dark"]) body.pal-steel .top .search,:root:not([data-theme="dark"]) body.pal-sage .top .search{border-color:rgba(255,255,255,.22)}
+  :root:not([data-theme="dark"]) body.pal-steel .tg:checked{background:#3d6a96}
+  /* phone */
+  body.phone .top{height:52px;gap:10px;padding:0 12px}
+  body.phone .crumbs,body.phone .top .search,body.phone .seg{display:none}
+  body.phone .ptitle{font-weight:700;color:var(--ink);font-size:14px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body.phone .map{top:52px}
+  /* phone: map on top, the panel area below it; insights open by default, close to see the slum list,
+     "Insights" button on the map reopens them as a side panel */
+  body.phone .map{bottom:auto;height:42vh}
+  body.phone .panel{top:calc(52px + 42vh);bottom:0;left:0;right:0;width:auto;border-radius:0;border-left:0;border-right:0;box-shadow:none;backdrop-filter:none;background:var(--surface)}
+  body.phone .panel.stats{z-index:11}
+  body.phone .panel .icon-btn.swap,body.phone .panel.list .icon-btn{display:none}
+  body.phone.ps-list .panel.stats{display:none}
+  body.phone.ps-side .panel.stats{top:52px;left:auto;right:0;width:88vw;border-left:1px solid var(--line);border-radius:12px 0 0 12px;box-shadow:var(--shadow);z-index:30}
+  body.phone .scrim{display:none}
+  body.phone.ps-side .scrim{display:block;position:fixed;inset:52px 0 0 0;background:rgba(20,24,22,.35);z-index:25}
+  body.phone .legend{display:none}
+  body.phone .zoom{right:12px;bottom:auto;top:calc(52px + 42vh - 74px)}
+  body.phone .insbtn{display:none}
+  body.phone.ps-list .insbtn,body.phone.ps-side .insbtn{display:inline-flex;position:fixed;left:12px;top:calc(52px + 42vh - 46px);z-index:9;align-items:center;gap:6px;box-shadow:var(--shadow)}
+  body.phone .insbtn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  body.phone .handle{display:none!important}
+  body.phone .msearch{display:flex}
+  .ptitle,.handle,.msearch,.insbtn,.scrim{display:none}
+  body.phone .ptitle{display:block} body.phone .handle{display:block} body.phone .msearch{display:flex}
+</style>
+</head>
+<body>
+<header class="top">
+  <img class="logo" src="logo.png" alt="Shelter Associates">
+  <span class="ptitle" id="ptitle"></span>
+  <nav class="crumbs" id="crumbs" aria-label="Breadcrumb"></nav>
+  <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search a slum, ward or city</div>
+  <div class="seg" role="group" aria-label="Theme"><button type="button" data-t="light">Light</button><button type="button" data-t="dark">Dark</button></div>
+  <button class="btn" type="button">Login</button>
+</header>
+<div class="map"><img id="mapimg" alt=""></div>
+<div class="msearch"><div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search a slum or ward</div></div>
+<aside class="panel list" id="listPanel"></aside>
+<aside class="panel stats" id="statsPanel"></aside>
+<button type="button" class="btn insbtn"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M8 17v-5M13 17V7M18 17v-8"/></svg>Insights</button><div class="scrim"></div>
+<div class="zoom"><button type="button" aria-label="Zoom in">+</button><button type="button" aria-label="Zoom out">−</button></div>
+<div class="legend" id="legend"></div>
+<script>
+var DATA = {
+ "city": {
+  "panel": {
+   "level": "city",
+   "eyebrow": "City",
+   "title": "Pune",
+   "subtitle": "423 slums \u00b7 301 mapped \u00b7 274 surveyed",
+   "tiles": [
+    [
+     "1,25,496",
+     "houses on the map"
+    ],
+    [
+     "1,17,241",
+     "households surveyed"
+    ],
+    [
+     "591 hectares",
+     "land inside slum boundaries"
+    ],
+    [
+     "287",
+     "houses per hectare"
+    ]
+   ],
+   "dates": [
+    [
+     "Coverage",
+     "<b>301 of 423</b> slums mapped"
+    ],
+    [
+     "Survey",
+     "2012\u20132026 \u00b7 <b>81%</b> of answers 5+ yrs old"
+    ],
+    [
+     "Map",
+     "date not recorded"
+    ]
+   ],
+   "insights": [
+    {
+     "text": "<b>Kasba Visheambagwada</b>: 3,188 households still use a toilet block (86% vs 51% for Pune).",
+     "basis": "Household survey",
+     "years": [
+      2015,
+      2024
+     ]
+    },
+    {
+     "text": "<b>Bhavani Peth</b>: 2,267 households dump waste in the open, a gutter or a canal (58% vs 22% for Pune).",
+     "basis": "Household survey",
+     "years": [
+      2016,
+      2024
+     ]
+    },
+    {
+     "text": "<b>Warje Karvenagar</b>: 2,092 households have no tap of their own (28% vs 11% for Pune).",
+     "basis": "Household survey",
+     "years": [
+      2018,
+      2026
+     ]
+    }
+   ],
+   "insightNote": "compared within this area",
+   "topics": [
+    {
+     "name": "Toilets",
+     "summary": "729 blocks \u00b7 38,838 still use one",
+     "items": [
+      [
+       "Community toilet block",
+       "695",
+       "242 slums"
+      ],
+      [
+       "Group Toilet",
+       "33",
+       "17 slums"
+      ],
+      [
+       "Public toilet outside slum",
+       "1",
+       "1 slum"
+      ],
+      [
+       "Open defecation areas",
+       "159",
+       "96 slums"
+      ],
+      [
+       "Own toilet",
+       "24,757 hh",
+       "236 slums"
+      ],
+      [
+       "Toilet built under SBM",
+       "13,463 hh",
+       "160 slums"
+      ],
+      [
+       "Still use a toilet block",
+       "38,838 hh",
+       "228 slums"
+      ]
+     ]
+    },
+    {
+     "name": "Water",
+     "summary": "835 points \u00b7 89% own tap",
+     "items": [
+      [
+       "Water standposts",
+       "746",
+       "127 slums"
+      ],
+      [
+       "Hand Pumps",
+       "49",
+       "33 slums"
+      ],
+      [
+       "Wells",
+       "7",
+       "6 slums"
+      ],
+      [
+       "Water tanks",
+       "23",
+       "10 slums"
+      ],
+      [
+       "Borewells",
+       "10",
+       "2 slums"
+      ],
+      [
+       "Own tap",
+       "70,775 hh",
+       "250 slums"
+      ],
+      [
+       "Shared tap",
+       "6,222 hh",
+       "201 slums"
+      ],
+      [
+       "Standpost",
+       "1,944 hh",
+       "67 slums"
+      ]
+     ]
+    },
+    {
+     "name": "Waste",
+     "summary": "206 bins \u00b7 681 open spots",
+     "items": [
+      [
+       "Garbage bins",
+       "206",
+       "135 slums"
+      ],
+      [
+       "Open garbage",
+       "681",
+       "167 slums"
+      ],
+      [
+       "Door-to-door pickup",
+       "20,073 hh",
+       "158 slums"
+      ],
+      [
+       "Ghanta gaadi",
+       "266 hh",
+       "6 slums"
+      ],
+      [
+       "Dump in open space",
+       "14,891 hh",
+       "150 slums"
+      ],
+      [
+       "Dump in gutter",
+       "251 hh",
+       "24 slums"
+      ]
+     ]
+    },
+    {
+     "name": "Roads",
+     "summary": "506.9 km \u00b7 6% unpaved",
+     "items": [
+      [
+       "Paving block",
+       "11.1 km",
+       "72 slums"
+      ],
+      [
+       "Coba road",
+       "246.6 km",
+       "244 slums"
+      ],
+      [
+       "Concrete road",
+       "1.5 km",
+       "7 slums"
+      ],
+      [
+       "Dambar road",
+       "187.2 km",
+       "266 slums"
+      ],
+      [
+       "Farshi",
+       "29.0 km",
+       "108 slums"
+      ],
+      [
+       "Kutcha road",
+       "31.5 km",
+       "85 slums"
+      ]
+     ]
+    },
+    {
+     "name": "Drainage",
+     "summary": "476.6 km \u00b7 2% open",
+     "items": [
+      [
+       "Existing Drainage Line",
+       "237.0 km",
+       "171 slums"
+      ],
+      [
+       "Closed gutter",
+       "12.5 km",
+       "10 slums"
+      ],
+      [
+       "New drainage line under SBM",
+       "1.9 km",
+       "6 slums"
+      ],
+      [
+       "Open Gutter",
+       "11.9 km",
+       "30 slums"
+      ],
+      [
+       "Manholes",
+       "6,383",
+       "260 slums"
+      ],
+      [
+       "Chambers",
+       "33,170",
+       "283 slums"
+      ]
+     ]
+    },
+    {
+     "name": "Houses",
+     "summary": "1,25,496 houses \u00b7 18% kutcha",
+     "items": [
+      [
+       "House footprints",
+       "1,25,496",
+       "301 slums"
+      ],
+      [
+       "Shops",
+       "4,570",
+       "199 slums"
+      ],
+      [
+       "Pucca",
+       "10,914 hh",
+       "192 slums"
+      ],
+      [
+       "Semi-pucca",
+       "59,260 hh",
+       "268 slums"
+      ],
+      [
+       "Kutcha",
+       "15,395 hh",
+       "249 slums"
+      ]
+     ]
+    },
+    {
+     "name": "Electricity",
+     "summary": "5,089 light poles",
+     "items": [
+      [
+       "Light pole",
+       "5,089",
+       "206 slums"
+      ],
+      [
+       "Electric DP",
+       "650",
+       "80 slums"
+      ],
+      [
+       "Electricity question",
+       "too few answers",
+       "775 of 1,17,241 hh"
+      ]
+     ]
+    }
+   ],
+   "foot": "Numbers add up the slums below, using only data already public on each slum. Hidden: login-only layers. <a href=\"#\">How these are worked out</a>",
+   "keyNumbers": {
+    "rows": [
+     [
+      "Toilets"
+     ],
+     [
+      "Own toilet (incl. SBM)",
+      "49%",
+      ""
+     ],
+     [
+      "Toilets built under SBM",
+      "13,463 hh",
+      ""
+     ],
+     [
+      "Want their own toilet",
+      "16,764 hh",
+      ""
+     ],
+     [
+      "Households per toilet block",
+      "67",
+      ""
+     ],
+     [
+      "Water"
+     ],
+     [
+      "Own tap",
+      "89%",
+      ""
+     ],
+     [
+      "No-tap households per water point",
+      "9",
+      ""
+     ],
+     [
+      "Waste"
+     ],
+     [
+      "Door-to-door pickup",
+      "24%",
+      ""
+     ],
+     [
+      "Houses per garbage bin",
+      "376",
+      ""
+     ],
+     [
+      "Houses and streets"
+     ],
+     [
+      "Houses per hectare",
+      "287",
+      ""
+     ],
+     [
+      "Tenants",
+      "15%",
+      ""
+     ],
+     [
+      "Locked or empty houses",
+      "19%",
+      ""
+     ],
+     [
+      "Shops on the map",
+      "4,570",
+      ""
+     ],
+     [
+      "Light poles per 100 houses",
+      "5",
+      ""
+     ]
+    ],
+    "parent": null,
+    "note": "survey + map layers",
+    "foot": "Percentages use only slums where half or more of the households answered; \"per\" figures use only slums where that facility is mapped. Counts have no comparison."
+   },
+   "rank": {
+    "measure": "Households still using a toilet block",
+    "childLabel": "admin wards",
+    "rows": [
+     {
+      "name": "Dhole Pati Road",
+      "value": 5300,
+      "label": "5,300 \u00b7 58%",
+      "year": 2012
+     },
+     {
+      "name": "Sinhgad Road",
+      "value": 4474,
+      "label": "4,474 \u00b7 43%",
+      "year": 2015
+     },
+     {
+      "name": "Shivaji Nagar Ghole Road",
+      "value": 4127,
+      "label": "4,127 \u00b7 68%",
+      "year": 2016
+     },
+     {
+      "name": "Bibwewadi",
+      "value": 3404,
+      "label": "3,404 \u00b7 36%",
+      "year": 2015
+     },
+     {
+      "name": "Kasba Visheambagwada",
+      "value": 3188,
+      "label": "3,188 \u00b7 86%",
+      "year": 2015
+     }
+    ]
+   }
+  },
+  "list": [
+   {
+    "name": "Sinhgad Road",
+    "slums": 21,
+    "mapped": 19,
+    "hh": 16290,
+    "year": 2015,
+    "hhs": "16,290"
+   },
+   {
+    "name": "Dhole Pati Road",
+    "slums": 51,
+    "mapped": 44,
+    "hh": 13960,
+    "year": 2012,
+    "hhs": "13,960"
+   },
+   {
+    "name": "Bibwewadi",
+    "slums": 22,
+    "mapped": 22,
+    "hh": 12773,
+    "year": 2015,
+    "hhs": "12,773"
+   },
+   {
+    "name": "Warje Karvenagar",
+    "slums": 19,
+    "mapped": 15,
+    "hh": 9879,
+    "year": 2018,
+    "hhs": "9,879"
+   },
+   {
+    "name": "Yerawad Kalas Dhanori",
+    "slums": 49,
+    "mapped": 35,
+    "hh": 9838,
+    "year": 2015,
+    "hhs": "9,838"
+   },
+   {
+    "name": "Shivaji Nagar Ghole Road",
+    "slums": 40,
+    "mapped": 27,
+    "hh": 8029,
+    "year": 2016,
+    "hhs": "8,029"
+   },
+   {
+    "name": "Dhankawadi Sahakar Nagar",
+    "slums": 24,
+    "mapped": 24,
+    "hh": 7827,
+    "year": 2016,
+    "hhs": "7,827"
+   },
+   {
+    "name": "Hadapsar Mundhwa",
+    "slums": 33,
+    "mapped": 31,
+    "hh": 6763,
+    "year": 2015,
+    "hhs": "6,763"
+   },
+   {
+    "name": "Bhavani Peth",
+    "slums": 49,
+    "mapped": 11,
+    "hh": 5917,
+    "year": 2016,
+    "hhs": "5,917"
+   },
+   {
+    "name": "Wanawadi Ramtekadi",
+    "slums": 18,
+    "mapped": 14,
+    "hh": 5746,
+    "year": 2015,
+    "hhs": "5,746"
+   },
+   {
+    "name": "Kothrud Bawdhan",
+    "slums": 16,
+    "mapped": 6,
+    "hh": 5609,
+    "year": 2015,
+    "hhs": "5,609"
+   },
+   {
+    "name": "Kasba Visheambagwada",
+    "slums": 31,
+    "mapped": 20,
+    "hh": 4913,
+    "year": 2015,
+    "hhs": "4,913"
+   },
+   {
+    "name": "Nagar Road Vadagaonsheri",
+    "slums": 13,
+    "mapped": 11,
+    "hh": 3839,
+    "year": 2015,
+    "hhs": "3,839"
+   },
+   {
+    "name": "Aundh Baner",
+    "slums": 30,
+    "mapped": 16,
+    "hh": 3801,
+    "year": 2015,
+    "hhs": "3,801"
+   },
+   {
+    "name": "Kondhwa Yewalewadi",
+    "slums": 7,
+    "mapped": 6,
+    "hh": 2057,
+    "year": 2015,
+    "hhs": "2,057"
+   }
+  ],
+  "title": "Pune",
+  "slums": [
+   {
+    "name": "Janata Vasahat, Parvati",
+    "hh": 8761,
+    "hhs": "8,761",
+    "aw": "Sinhgad Road",
+    "year": 2018
+   },
+   {
+    "name": "Laxmi Nagar, Yerwada",
+    "hh": 4993,
+    "hhs": "4,993",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": 2021
+   },
+   {
+    "name": "Ramnagar Warje, S.N. 34,35,36",
+    "hh": 4560,
+    "hhs": "4,560",
+    "aw": "Warje Karvenagar",
+    "year": 2018
+   },
+   {
+    "name": "Kashewadi , Bhavani Peth",
+    "hh": 4486,
+    "hhs": "4,486",
+    "aw": "Bhavani Peth",
+    "year": 2022
+   },
+   {
+    "name": "Indira Audyogik Vasahat, Gultekadi",
+    "hh": 2451,
+    "hhs": "2,451",
+    "aw": "Bibwewadi",
+    "year": 2016
+   },
+   {
+    "name": "Ambedkar Nagar, Market Yard",
+    "hh": 2258,
+    "hhs": "2,258",
+    "aw": "Bibwewadi",
+    "year": 2015
+   },
+   {
+    "name": "Taljai Vasahat, Sahakar Nagar",
+    "hh": 2160,
+    "hhs": "2,160",
+    "aw": "Dhankawadi Sahakar Nagar",
+    "year": 2016
+   },
+   {
+    "name": "S.N. 85 Ambedkar Nagar, Sahakar Nagar No. 2",
+    "hh": 2155,
+    "hhs": "2,155",
+    "aw": "Dhankawadi Sahakar Nagar",
+    "year": 2023
+   },
+   {
+    "name": "Kishkindha Nagar, Paud Road",
+    "hh": 1883,
+    "hhs": "1,883",
+    "aw": "Kothrud Bawdhan",
+    "year": 2015
+   },
+   {
+    "name": "Jaibhawani Nagar, Paud Road",
+    "hh": 1843,
+    "hhs": "1,843",
+    "aw": "Kothrud Bawdhan",
+    "year": 2015
+   },
+   {
+    "name": "Dandekarpul, Parvati",
+    "hh": 1613,
+    "hhs": "1,613",
+    "aw": "Sinhgad Road",
+    "year": 2016
+   },
+   {
+    "name": "Janwadi Janta Vasahat S.N. 101/1",
+    "hh": 1558,
+    "hhs": "1,558",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": 2016
+   },
+   {
+    "name": "Kamna Vasahat, Mavle Ali, Karve NagarS.N. 23,24,58",
+    "hh": 1446,
+    "hhs": "1,446",
+    "aw": "Warje Karvenagar",
+    "year": 2018
+   },
+   {
+    "name": "Dias Plot, Gultekadi",
+    "hh": 1446,
+    "hhs": "1,446",
+    "aw": "Bibwewadi",
+    "year": 2019
+   },
+   {
+    "name": "Gosavi Vasti, Hadapsar",
+    "hh": 1424,
+    "hhs": "1,424",
+    "aw": "Wanawadi Ramtekadi",
+    "year": 2015
+   },
+   {
+    "name": "Gosavi Vasti, Dhayri Phata",
+    "hh": 1399,
+    "hhs": "1,399",
+    "aw": "Sinhgad Road",
+    "year": 2023
+   },
+   {
+    "name": "Ganesh Nagar, Yerwada",
+    "hh": 1366,
+    "hhs": "1,366",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": 2016
+   },
+   {
+    "name": "Vaidu Wadi/ Matang Vasti/Khajure/Mahatma Phule, Hadapsar",
+    "hh": 1188,
+    "hhs": "1,188",
+    "aw": "Wanawadi Ramtekadi",
+    "year": 2019
+   },
+   {
+    "name": "Bhim Nagar, Ghorpadi",
+    "hh": 1176,
+    "hhs": "1,176",
+    "aw": "Dhole Pati Road",
+    "year": 2016
+   },
+   {
+    "name": "Shinde Vasti, Hadapsar",
+    "hh": 1140,
+    "hhs": "1,140",
+    "aw": "Dhole Pati Road",
+    "year": 2016
+   },
+   {
+    "name": "Laxminagar, Kothrud, S.N.26",
+    "hh": 1127,
+    "hhs": "1,127",
+    "aw": "Kothrud Bawdhan",
+    "year": 2015
+   },
+   {
+    "name": "Chatrapati Shivaji Stadiam,S.N. 226,227, Mangalwar Peth",
+    "hh": 1114,
+    "hhs": "1,114",
+    "aw": "Kasba Visheambagwada",
+    "year": 2018
+   },
+   {
+    "name": "Gosavi Vasti, Happy colony, Kothrud, S.N.25,159,160",
+    "hh": 1102,
+    "hhs": "1,102",
+    "aw": "Warje Karvenagar",
+    "year": 2018
+   },
+   {
+    "name": "Vadar Vasti, Karve Nagar, S.N.53",
+    "hh": 1082,
+    "hhs": "1,082",
+    "aw": "Warje Karvenagar",
+    "year": 2023
+   },
+   {
+    "name": "Vadarwadi Near Senapati Bapat Road",
+    "hh": 1077,
+    "hhs": "1,077",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": 2020
+   },
+   {
+    "name": "Mahatma Phule Dushkal Vasti Tadiwala Road",
+    "hh": 1051,
+    "hhs": "1,051",
+    "aw": "Dhole Pati Road",
+    "year": 2018
+   },
+   {
+    "name": "Yeshwant Nagar Yerwada Pune S.N. 8",
+    "hh": 1006,
+    "hhs": "1,006",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": 2022
+   },
+   {
+    "name": "Panmala, Parvati",
+    "hh": 977,
+    "hhs": "977",
+    "aw": "Sinhgad Road",
+    "year": 2023
+   },
+   {
+    "name": "Tarwade Vasti/Annabhau Sathe Nagar, Mohammadwadi, Hadapsar",
+    "hh": 918,
+    "hhs": "918",
+    "aw": "Hadapsar Mundhwa",
+    "year": 2019
+   },
+   {
+    "name": "Shivrai Nagar",
+    "hh": 912,
+    "hhs": "912",
+    "aw": "Bibwewadi",
+    "year": 2019
+   },
+   {
+    "name": "Barmashell, Indira Nagar, Airport Road, Lohgaon",
+    "hh": 884,
+    "hhs": "884",
+    "aw": "Nagar Road Vadagaonsheri",
+    "year": 2016
+   },
+   {
+    "name": "Pawan Nagar",
+    "hh": 867,
+    "hhs": "867",
+    "aw": "Bibwewadi",
+    "year": 2019
+   },
+   {
+    "name": "Sanjay Gandhi Vasahat, Lamantanda, Pashan, S.N. 4",
+    "hh": 866,
+    "hhs": "866",
+    "aw": "Aundh Baner",
+    "year": 2024
+   },
+   {
+    "name": "Adarsh Indira Nagar, Alandi Road , Yerwada",
+    "hh": 824,
+    "hhs": "824",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": 2015
+   },
+   {
+    "name": "Chaitraban Bibwewadi, Dhankwadi",
+    "hh": 798,
+    "hhs": "798",
+    "aw": "Kondhwa Yewalewadi",
+    "year": 2015
+   },
+   {
+    "name": "Indira Vasahat, Aundh, S.N.79/80",
+    "hh": 794,
+    "hhs": "794",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": 2016
+   },
+   {
+    "name": "Mularoad 8, 9 Adarshnagar",
+    "hh": 791,
+    "hhs": "791",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": 2021
+   },
+   {
+    "name": "Wagheshwar Nagar, Wagholi",
+    "hh": 786,
+    "hhs": "786",
+    "aw": "Nagar Road Vadagaonsheri",
+    "year": 2025
+   },
+   {
+    "name": "Juna Bazar Mangalwar Peth",
+    "hh": 785,
+    "hhs": "785",
+    "aw": "Kasba Visheambagwada",
+    "year": 2018
+   },
+   {
+    "name": "Prem Nagar, Market Yard",
+    "hh": 780,
+    "hhs": "780",
+    "aw": "Bibwewadi",
+    "year": 2015
+   },
+   {
+    "name": "Shankar Maharaj Math, Dhankawadi, Bibwewadi",
+    "hh": 765,
+    "hhs": "765",
+    "aw": "Dhankawadi Sahakar Nagar",
+    "year": 2019
+   },
+   {
+    "name": "Jaibhawani Nagar, Parvati",
+    "hh": 751,
+    "hhs": "751",
+    "aw": "Sinhgad Road",
+    "year": 2015
+   },
+   {
+    "name": "Khadda Slum Tadiwala Road",
+    "hh": 696,
+    "hhs": "696",
+    "aw": "Dhole Pati Road",
+    "year": 2018
+   },
+   {
+    "name": "Bhau Patil Padal, Bopodi S.N. 37A/38",
+    "hh": 660,
+    "hhs": "660",
+    "aw": "Aundh Baner",
+    "year": 2016
+   },
+   {
+    "name": "Ambedkar Nagar Near Sundarabai Marathi School old Mundhwa Road",
+    "hh": 595,
+    "hhs": "595",
+    "aw": "Nagar Road Vadagaonsheri",
+    "year": 2020
+   },
+   {
+    "name": "Bhimsanghtana Rajratan Tadiwala Road",
+    "hh": 595,
+    "hhs": "595",
+    "aw": "Dhole Pati Road",
+    "year": 2016
+   },
+   {
+    "name": "Samarth Nagar, nr. Narmada Kisan Kamble school, Hingne Mala",
+    "hh": 593,
+    "hhs": "593",
+    "aw": "Wanawadi Ramtekadi",
+    "year": 2015
+   },
+   {
+    "name": "Ambilodha, Dandekar Pool",
+    "hh": 588,
+    "hhs": "588",
+    "aw": "Kasba Visheambagwada",
+    "year": 2016
+   },
+   {
+    "name": "Siddharth Nagar, Imam Masjid, Private Road, Tadiwala Road",
+    "hh": 563,
+    "hhs": "563",
+    "aw": "Dhole Pati Road",
+    "year": 2018
+   },
+   {
+    "name": "Kasturba Gandhi Vasahat, Aundh, S.N. 59",
+    "hh": 561,
+    "hhs": "561",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": 2018
+   },
+   {
+    "name": "Sangita Slum Tadiwala Road",
+    "hh": 549,
+    "hhs": "549",
+    "aw": "Dhole Pati Road",
+    "year": 2018
+   },
+   {
+    "name": "Vikas Nagar, Ghorpadi",
+    "hh": 545,
+    "hhs": "545",
+    "aw": "Dhole Pati Road",
+    "year": 2016
+   },
+   {
+    "name": "Navin Vasahat, Katraj",
+    "hh": 528,
+    "hhs": "528",
+    "aw": "Dhankawadi Sahakar Nagar",
+    "year": 2020
+   },
+   {
+    "name": "Samarth Nagar",
+    "hh": 519,
+    "hhs": "519",
+    "aw": "Bibwewadi",
+    "year": 2019
+   },
+   {
+    "name": "More Shramik Vasahat , Paud Phata",
+    "hh": 517,
+    "hhs": "517",
+    "aw": "Kothrud Bawdhan",
+    "year": 2015
+   },
+   {
+    "name": "Vetalbaba Vasahat, Hadapsar",
+    "hh": 512,
+    "hhs": "512",
+    "aw": "Hadapsar Mundhwa",
+    "year": 2015
+   },
+   {
+    "name": "Tukai Nagar, Hingne Khurd",
+    "hh": 506,
+    "hhs": "506",
+    "aw": "Sinhgad Road",
+    "year": 2015
+   },
+   {
+    "name": "Panchsheel Nagar, Ghorpadi",
+    "hh": 506,
+    "hhs": "506",
+    "aw": "Dhole Pati Road",
+    "year": 2012
+   },
+   {
+    "name": "Ambedkar Vasahat, D.P.Road, Aundh, S.N. 159/160",
+    "hh": 497,
+    "hhs": "497",
+    "aw": "Aundh Baner",
+    "year": 2016
+   },
+   {
+    "name": "Bhim Nagar Kachi Mala Mangalwar Peth",
+    "hh": 495,
+    "hhs": "495",
+    "aw": "Kasba Visheambagwada",
+    "year": 2018
+   },
+   {
+    "name": "Shivtej Nagar",
+    "hh": 484,
+    "hhs": "484",
+    "aw": "Bibwewadi",
+    "year": 2019
+   },
+   {
+    "name": "Vaiduwadi Asha nagar S.N.102/1",
+    "hh": 482,
+    "hhs": "482",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": 2016
+   },
+   {
+    "name": "Shelke Vasti",
+    "hh": 471,
+    "hhs": "471",
+    "aw": "Bibwewadi",
+    "year": 2019
+   },
+   {
+    "name": "Swipper ChawlTadiwala Road",
+    "hh": 470,
+    "hhs": "470",
+    "aw": "Dhole Pati Road",
+    "year": 2018
+   },
+   {
+    "name": "Lumbini Nagar, Private Road",
+    "hh": 470,
+    "hhs": "470",
+    "aw": "Dhole Pati Road",
+    "year": 2018
+   },
+   {
+    "name": "Khairewadi Ganeshkhind road near chaphekar putla.",
+    "hh": 467,
+    "hhs": "467",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": 2016
+   },
+   {
+    "name": "Bopodi S.N.26.",
+    "hh": 463,
+    "hhs": "463",
+    "aw": "Aundh Baner",
+    "year": 2016
+   },
+   {
+    "name": "Panchsheel Nagar Yerwada Pune S.N. 154",
+    "hh": 458,
+    "hhs": "458",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": 2015
+   },
+   {
+    "name": "Malwadi, Hadapsar",
+    "hh": 458,
+    "hhs": "458",
+    "aw": "Hadapsar Mundhwa",
+    "year": 2020
+   },
+   {
+    "name": "Balaji Nagar,Ghorpadi",
+    "hh": 454,
+    "hhs": "454",
+    "aw": "Dhole Pati Road",
+    "year": 2020
+   },
+   {
+    "name": "Pandher Mala, Hadapsar",
+    "hh": 440,
+    "hhs": "440",
+    "aw": "Hadapsar Mundhwa",
+    "year": 2015
+   },
+   {
+    "name": "Janta Vasahat, Malwadi, Hadapsar",
+    "hh": 437,
+    "hhs": "437",
+    "aw": "Hadapsar Mundhwa",
+    "year": 2019
+   },
+   {
+    "name": "Rajiv Gandhi, Shankar Math, Hadpsar",
+    "hh": 437,
+    "hhs": "437",
+    "aw": "Wanawadi Ramtekadi",
+    "year": 2015
+   },
+   {
+    "name": "Lohagaon Viman Nagar, Yamuna Nagar Pune S.N.199",
+    "hh": 435,
+    "hhs": "435",
+    "aw": "Nagar Road Vadagaonsheri",
+    "year": 2022
+   },
+   {
+    "name": "Shahu Vasahat, Laxmi Nagar, Parvati",
+    "hh": 433,
+    "hhs": "433",
+    "aw": "Dhankawadi Sahakar Nagar",
+    "year": 2019
+   },
+   {
+    "name": "In-Aam Nagar, Tadiwala Road",
+    "hh": 433,
+    "hhs": "433",
+    "aw": "Dhole Pati Road",
+    "year": 2018
+   },
+   {
+    "name": "Pandav Nagar, Gunjalwadi 261",
+    "hh": 431,
+    "hhs": "431",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": 2016
+   },
+   {
+    "name": "Ganesh Mala, Parvati",
+    "hh": 430,
+    "hhs": "430",
+    "aw": "Sinhgad Road",
+    "year": 2019
+   },
+   {
+    "name": "Barathe Vasti, Ambedkar Nagar (Anand Nagar) S.N.39",
+    "hh": 417,
+    "hhs": "417",
+    "aw": "Aundh Baner",
+    "year": 2022
+   },
+   {
+    "name": "Surksha dal near Shivaji Nagar Railway Station",
+    "hh": 411,
+    "hhs": "411",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": 2021
+   },
+   {
+    "name": "Sant Gadge Maharaj Koregaon Park",
+    "hh": 411,
+    "hhs": "411",
+    "aw": "Dhole Pati Road",
+    "year": 2018
+   },
+   {
+    "name": "Rajewadi Nana Peth, 732 - 895",
+    "hh": 409,
+    "hhs": "409",
+    "aw": "Dhole Pati Road",
+    "year": 2020
+   },
+   {
+    "name": "Mahatma Phule Vasahat, Hadapsar",
+    "hh": 388,
+    "hhs": "388",
+    "aw": "Hadapsar Mundhwa",
+    "year": 2019
+   },
+   {
+    "name": "Tulja bhavani Nagar",
+    "hh": 382,
+    "hhs": "382",
+    "aw": "Bibwewadi",
+    "year": 2019
+   },
+   {
+    "name": "Dobar Wadi, Ghorpadi",
+    "hh": 380,
+    "hhs": "380",
+    "aw": "Wanawadi Ramtekadi",
+    "year": 2015
+   },
+   {
+    "name": "Chudaman Talim, Bhavani Peth, 717, 740",
+    "hh": 380,
+    "hhs": "380",
+    "aw": "Bhavani Peth",
+    "year": 2016
+   },
+   {
+    "name": "Padmavati Nagar",
+    "hh": 378,
+    "hhs": "378",
+    "aw": "Bibwewadi",
+    "year": 2019
+   },
+   {
+    "name": "Khadke Vasti",
+    "hh": 367,
+    "hhs": "367",
+    "aw": "Bibwewadi",
+    "year": 2019
+   },
+   {
+    "name": "Survodya Colony, Mundhawa",
+    "hh": 360,
+    "hhs": "360",
+    "aw": "Hadapsar Mundhwa",
+    "year": 2016
+   },
+   {
+    "name": "Bhimjyoti, Sambhaji Nagar, S.No.18.",
+    "hh": 357,
+    "hhs": "357",
+    "aw": "Warje Karvenagar",
+    "year": 2025
+   },
+   {
+    "name": "Rammandir, Kondhawa",
+    "hh": 354,
+    "hhs": "354",
+    "aw": "Wanawadi Ramtekadi",
+    "year": 2015
+   },
+   {
+    "name": "Maruti Mandir 2,Tadiwala Road",
+    "hh": 353,
+    "hhs": "353",
+    "aw": "Dhole Pati Road",
+    "year": 2018
+   },
+   {
+    "name": "Antule Nagar, Pisoli",
+    "hh": 352,
+    "hhs": "352",
+    "aw": "Kondhwa Yewalewadi",
+    "year": 2026
+   },
+   {
+    "name": "Sharad Nagar Gayran vasti",
+    "hh": 350,
+    "hhs": "350",
+    "aw": "Hadapsar Mundhwa",
+    "year": 2023
+   },
+   {
+    "name": "Khulewadi, Lohagaon S.N.147",
+    "hh": 347,
+    "hhs": "347",
+    "aw": "Nagar Road Vadagaonsheri",
+    "year": 2018
+   },
+   {
+    "name": "Weikfield Ramwadi Pune S.N.30",
+    "hh": 345,
+    "hhs": "345",
+    "aw": "Nagar Road Vadagaonsheri",
+    "year": 2022
+   },
+   {
+    "name": "Mirekar Vasti, Tupe Patil, Hadapsar",
+    "hh": 343,
+    "hhs": "343",
+    "aw": "Dhole Pati Road",
+    "year": 2019
+   },
+   {
+    "name": "Siddharth Nagar, Kondhawa",
+    "hh": 336,
+    "hhs": "336",
+    "aw": "Hadapsar Mundhwa",
+    "year": 2015
+   },
+   {
+    "name": "Ektanagar, Tingre Nagar, Airport Road",
+    "hh": 332,
+    "hhs": "332",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": 2021
+   },
+   {
+    "name": "Lokseva Kapila Diary, Tadiwala Road",
+    "hh": 330,
+    "hhs": "330",
+    "aw": "Dhole Pati Road",
+    "year": 2018
+   },
+   {
+    "name": "Annabhau Sathe Vasahat 1",
+    "hh": 322,
+    "hhs": "322",
+    "aw": "Dhankawadi Sahakar Nagar",
+    "year": 2019
+   },
+   {
+    "name": "Vikas Nagar, Vadagao BK.",
+    "hh": 316,
+    "hhs": "316",
+    "aw": "Sinhgad Road",
+    "year": 2019
+   },
+   {
+    "name": "Ambedkar vasahat, R K Colony",
+    "hh": 312,
+    "hhs": "312",
+    "aw": "Kondhwa Yewalewadi",
+    "year": 2024
+   },
+   {
+    "name": "Makad Vasti, Laxmi Nagar, Hadapsar",
+    "hh": 310,
+    "hhs": "310",
+    "aw": "Wanawadi Ramtekadi",
+    "year": 2016
+   },
+   {
+    "name": "Datta Vasahat/Shirole plot, Fergusson road",
+    "hh": 300,
+    "hhs": "300",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": 2018
+   },
+   {
+    "name": "Bhatvasti Yerwada Pune S.N.8",
+    "hh": 298,
+    "hhs": "298",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": 2015
+   },
+   {
+    "name": "Nade Galli, Ganesh Peth, 223, 237, 231",
+    "hh": 298,
+    "hhs": "298",
+    "aw": "Bhavani Peth",
+    "year": 2016
+   },
+   {
+    "name": "SanjayPark Zopadpatti",
+    "hh": 289,
+    "hhs": "289",
+    "aw": "Nagar Road Vadagaonsheri",
+    "year": 2022
+   },
+   {
+    "name": "Anand Nagar, Bibwewadi",
+    "hh": 288,
+    "hhs": "288",
+    "aw": "Bibwewadi",
+    "year": 2015
+   },
+   {
+    "name": "Sargam Chawl",
+    "hh": 286,
+    "hhs": "286",
+    "aw": "Bibwewadi",
+    "year": 2019
+   },
+   {
+    "name": "Bhim Nagar, Kondhawa",
+    "hh": 274,
+    "hhs": "274",
+    "aw": "Hadapsar Mundhwa",
+    "year": 2015
+   },
+   {
+    "name": "Bhoi Ali, Kumbharwada, Kasba Peth",
+    "hh": 274,
+    "hhs": "274",
+    "aw": "Kasba Visheambagwada",
+    "year": 2019
+   },
+   {
+    "name": "Zambare Vasti, Upper Indira Nagar",
+    "hh": 272,
+    "hhs": "272",
+    "aw": "Kondhwa Yewalewadi",
+    "year": 2015
+   },
+   {
+    "name": "Sai Nagar/Khorad Vasti, Hingne Khurd",
+    "hh": 265,
+    "hhs": "265",
+    "aw": "Sinhgad Road",
+    "year": 2015
+   },
+   {
+    "name": "Kawadewadi, Koregaon Park",
+    "hh": 265,
+    "hhs": "265",
+    "aw": "Dhole Pati Road",
+    "year": 2020
+   },
+   {
+    "name": "Mahatma Phule/Savitribai Phule, Parvati",
+    "hh": 264,
+    "hhs": "264",
+    "aw": "Sinhgad Road",
+    "year": 2018
+   },
+   {
+    "name": "Veer Chaphekar Vasti Near Canal Ganeshkhind road.1108.",
+    "hh": 252,
+    "hhs": "252",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": 2016
+   },
+   {
+    "name": "Shivarkar Mala Rasta Peth",
+    "hh": 247,
+    "hhs": "247",
+    "aw": "Dhole Pati Road",
+    "year": 2018
+   },
+   {
+    "name": "Samta Nagar, Kondhawa",
+    "hh": 244,
+    "hhs": "244",
+    "aw": "Wanawadi Ramtekadi",
+    "year": 2018
+   },
+   {
+    "name": "Kamble Vasti, Khadki, S.N. 39",
+    "hh": 240,
+    "hhs": "240",
+    "aw": "Aundh Baner",
+    "year": 2022
+   },
+   {
+    "name": "Navin Shivane Vasahat",
+    "hh": 237,
+    "hhs": "237",
+    "aw": "Warje Karvenagar",
+    "year": 2020
+   },
+   {
+    "name": "Ram Tekadi",
+    "hh": 233,
+    "hhs": "233",
+    "aw": "Wanawadi Ramtekadi",
+    "year": 2019
+   },
+   {
+    "name": "Jai Tulaja Bhavani Vasahat, Hadapsar",
+    "hh": 232,
+    "hhs": "232",
+    "aw": "Hadapsar Mundhwa",
+    "year": 2019
+   },
+   {
+    "name": "Aranyeshwar Vasahat, Aranyeshwar",
+    "hh": 232,
+    "hhs": "232",
+    "aw": "Dhankawadi Sahakar Nagar",
+    "year": 2016
+   },
+   {
+    "name": "Maruti Mandir - 1 Vishwadeep Tarun Mandal, Tadiwal Road",
+    "hh": 232,
+    "hhs": "232",
+    "aw": "Dhole Pati Road",
+    "year": 2018
+   },
+   {
+    "name": "Rajput vasti Plot No 14, Erandwana",
+    "hh": 224,
+    "hhs": "224",
+    "aw": "Warje Karvenagar",
+    "year": 2026
+   },
+   {
+    "name": "Bhimnagar, Paud Phata",
+    "hh": 211,
+    "hhs": "211",
+    "aw": "Kothrud Bawdhan",
+    "year": 2016
+   },
+   {
+    "name": "Ambedkar Nagar, Pisoli New",
+    "hh": 209,
+    "hhs": "209",
+    "aw": "Kondhwa Yewalewadi",
+    "year": 2026
+   },
+   {
+    "name": "Date Stop, Sahakar Nagar",
+    "hh": 208,
+    "hhs": "208",
+    "aw": "Dhankawadi Sahakar Nagar",
+    "year": 2019
+   },
+   {
+    "name": "Chavan Vasti, Khadki, S.N. 39",
+    "hh": 200,
+    "hhs": "200",
+    "aw": "Aundh Baner",
+    "year": 2022
+   },
+   {
+    "name": "Ambedkar Nagar, Near nala, Laxminagar, Parvati",
+    "hh": 197,
+    "hhs": "197",
+    "aw": "Kasba Visheambagwada",
+    "year": 2016
+   },
+   {
+    "name": "Madari Vasti, Ghorpadi",
+    "hh": 196,
+    "hhs": "196",
+    "aw": "Dhole Pati Road",
+    "year": 2018
+   },
+   {
+    "name": "Ramoshi Ali, Hadapsar",
+    "hh": 193,
+    "hhs": "193",
+    "aw": "Hadapsar Mundhwa",
+    "year": 2015
+   },
+   {
+    "name": "Dhole Mala, Gultekadi",
+    "hh": 193,
+    "hhs": "193",
+    "aw": "Bibwewadi",
+    "year": 2019
+   },
+   {
+    "name": "Indira Nagar, Nala Mangalwar Peth",
+    "hh": 187,
+    "hhs": "187",
+    "aw": "Kasba Visheambagwada",
+    "year": 2018
+   },
+   {
+    "name": "Jai Hanuman Nagar, Parvati",
+    "hh": 187,
+    "hhs": "187",
+    "aw": "Kasba Visheambagwada",
+    "year": 2015
+   },
+   {
+    "name": "Suraksha Nagar / Nehru Nagar, Yerwada",
+    "hh": 186,
+    "hhs": "186",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": 2016
+   },
+   {
+    "name": "Jijamata Nagar, Hadapsar",
+    "hh": 185,
+    "hhs": "185",
+    "aw": "Hadapsar Mundhwa",
+    "year": 2019
+   },
+   {
+    "name": "Maruti Mandir 1,Tadiwala Road",
+    "hh": 185,
+    "hhs": "185",
+    "aw": "Dhole Pati Road",
+    "year": 2018
+   },
+   {
+    "name": "Milind Nagar, Ghorpadi",
+    "hh": 182,
+    "hhs": "182",
+    "aw": "Dhole Pati Road",
+    "year": 2019
+   },
+   {
+    "name": "Aagwali Chawl,Ghorpadi Gaon",
+    "hh": 177,
+    "hhs": "177",
+    "aw": "Dhole Pati Road",
+    "year": 2016
+   },
+   {
+    "name": "Vishnukrupa near Shivaji Nagar ST Stand",
+    "hh": 174,
+    "hhs": "174",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": 2021
+   },
+   {
+    "name": "Chuna Bhatti",
+    "hh": 174,
+    "hhs": "174",
+    "aw": "Sinhgad Road",
+    "year": 2019
+   },
+   {
+    "name": "Jadhav vasti, Ghorpadi",
+    "hh": 172,
+    "hhs": "172",
+    "aw": "Dhole Pati Road",
+    "year": 2019
+   },
+   {
+    "name": "Lohiya Nagar, Hadapsar",
+    "hh": 171,
+    "hhs": "171",
+    "aw": "Hadapsar Mundhwa",
+    "year": 2016
+   },
+   {
+    "name": "Vitthal Nagar, sutarwadi road, Pashan, S.N. 146",
+    "hh": 166,
+    "hhs": "166",
+    "aw": "Aundh Baner",
+    "year": 2019
+   },
+   {
+    "name": "Jahangir Nagar, Hadapsar",
+    "hh": 166,
+    "hhs": "166",
+    "aw": "Dhole Pati Road",
+    "year": 2016
+   },
+   {
+    "name": "Papal Vasti (Associated with Panchsheel), Bibwewadi",
+    "hh": 165,
+    "hhs": "165",
+    "aw": "Bibwewadi",
+    "year": 2019
+   },
+   {
+    "name": "Shramik Nagar Yerwada  Pune S.N.4",
+    "hh": 164,
+    "hhs": "164",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": 2021
+   },
+   {
+    "name": "Shramik Nagar Near Nala, Mangalwar Peth",
+    "hh": 164,
+    "hhs": "164",
+    "aw": "Kasba Visheambagwada",
+    "year": 2018
+   },
+   {
+    "name": "Balaji Temple, Bhavani Peth",
+    "hh": 160,
+    "hhs": "160",
+    "aw": "Bhavani Peth",
+    "year": 2016
+   },
+   {
+    "name": "Indira Nagar Sangamwadi",
+    "hh": 157,
+    "hhs": "157",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": 2018
+   },
+   {
+    "name": "Kokane Vasti,Hadapsar",
+    "hh": 157,
+    "hhs": "157",
+    "aw": "Wanawadi Ramtekadi",
+    "year": 2020
+   },
+   {
+    "name": "Doke Talim Nana Peth S.No.12,13,13/1,2",
+    "hh": 157,
+    "hhs": "157",
+    "aw": "Bhavani Peth",
+    "year": 2016
+   },
+   {
+    "name": "Dhawale Vasti",
+    "hh": 156,
+    "hhs": "156",
+    "aw": "Dhole Pati Road",
+    "year": 2019
+   },
+   {
+    "name": "Mangalwar Peth, new Bhim Nagar. 228,223",
+    "hh": 154,
+    "hhs": "154",
+    "aw": "Kasba Visheambagwada",
+    "year": 2018
+   },
+   {
+    "name": "Marimata Nagar, Ghorpadi",
+    "hh": 152,
+    "hhs": "152",
+    "aw": "Dhole Pati Road",
+    "year": 2018
+   },
+   {
+    "name": "Bal Mitra Mandal Tadiwala Road Maruti Mandir",
+    "hh": 150,
+    "hhs": "150",
+    "aw": "Dhole Pati Road",
+    "year": 2018
+   },
+   {
+    "name": "Darvade Mala, Koregaon park",
+    "hh": 149,
+    "hhs": "149",
+    "aw": "Dhole Pati Road",
+    "year": 2019
+   },
+   {
+    "name": "Indrayani Nagar, Mohammadwadi, Hadapsar",
+    "hh": 143,
+    "hhs": "143",
+    "aw": "Hadapsar Mundhwa",
+    "year": 2019
+   },
+   {
+    "name": "Rajiv Gandhi Nagar, Koregaon Park",
+    "hh": 142,
+    "hhs": "142",
+    "aw": "Dhole Pati Road",
+    "year": 2019
+   },
+   {
+    "name": "Joshi Wada, Navi Peth",
+    "hh": 141,
+    "hhs": "141",
+    "aw": "Kasba Visheambagwada",
+    "year": 2018
+   },
+   {
+    "name": "Sai Nagar (Not included in the slum list of PMC)",
+    "hh": 141,
+    "hhs": "141",
+    "aw": "Bibwewadi",
+    "year": 2019
+   },
+   {
+    "name": "Rajiv Gandhi Nagar, Mundhawa",
+    "hh": 140,
+    "hhs": "140",
+    "aw": "Hadapsar Mundhwa",
+    "year": 2016
+   },
+   {
+    "name": "Gosavi Vasti, Vadgaon Budruk/Gosavi Mala",
+    "hh": 140,
+    "hhs": "140",
+    "aw": "Sinhgad Road",
+    "year": 2016
+   },
+   {
+    "name": "Khilarewadi Plot No. 17, Erandwana",
+    "hh": 139,
+    "hhs": "139",
+    "aw": "Warje Karvenagar",
+    "year": 2018
+   },
+   {
+    "name": "Behind Shinde Chatri (Tadi Mala)",
+    "hh": 139,
+    "hhs": "139",
+    "aw": "Wanawadi Ramtekadi",
+    "year": 2019
+   },
+   {
+    "name": "Sanjay Gandhi Vasahat Erandwana S.N. 32/33",
+    "hh": 138,
+    "hhs": "138",
+    "aw": "Warje Karvenagar",
+    "year": 2020
+   },
+   {
+    "name": "Renuka Vasti,Miranagar, Koregaon Park",
+    "hh": 137,
+    "hhs": "137",
+    "aw": "Dhole Pati Road",
+    "year": 2019
+   },
+   {
+    "name": "Yaseen Darga, Gultekadi",
+    "hh": 136,
+    "hhs": "136",
+    "aw": "Bibwewadi",
+    "year": 2019
+   },
+   {
+    "name": "Chandramani Sangh, Khadki, S.N. 39",
+    "hh": 135,
+    "hhs": "135",
+    "aw": "Aundh Baner",
+    "year": 2022
+   },
+   {
+    "name": "Bhosalewadi, near wakdewadi railway crossing",
+    "hh": 135,
+    "hhs": "135",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": 2018
+   },
+   {
+    "name": "Khilare Plot Erandwana S. N. 42/A",
+    "hh": 135,
+    "hhs": "135",
+    "aw": "Warje Karvenagar",
+    "year": 2020
+   },
+   {
+    "name": "Padmavati Vasahat, Padmavati",
+    "hh": 135,
+    "hhs": "135",
+    "aw": "Dhankawadi Sahakar Nagar",
+    "year": 2016
+   },
+   {
+    "name": "Failwali Chawl",
+    "hh": 134,
+    "hhs": "134",
+    "aw": "Dhole Pati Road",
+    "year": 2020
+   },
+   {
+    "name": "Annabhau Sathe, Sahakar Nagar no.2",
+    "hh": 132,
+    "hhs": "132",
+    "aw": "Dhankawadi Sahakar Nagar",
+    "year": 2019
+   },
+   {
+    "name": "Bhavani Mata Mandir, Bhavani Peth, 824",
+    "hh": 132,
+    "hhs": "132",
+    "aw": "Bhavani Peth",
+    "year": 2016
+   },
+   {
+    "name": "Shahir Anna Bhau Sathe Nagar, Parvati",
+    "hh": 132,
+    "hhs": "132",
+    "aw": "Sinhgad Road",
+    "year": 2016
+   },
+   {
+    "name": "Pandit Nehru Nagar Erandwana S.N. 42/2",
+    "hh": 130,
+    "hhs": "130",
+    "aw": "Warje Karvenagar",
+    "year": 2018
+   },
+   {
+    "name": "Sainath Vasahat, Gadital, Hadapsar",
+    "hh": 130,
+    "hhs": "130",
+    "aw": "Hadapsar Mundhwa",
+    "year": 2016
+   },
+   {
+    "name": "Shahu Nagar , Mundhawa",
+    "hh": 128,
+    "hhs": "128",
+    "aw": "Hadapsar Mundhwa",
+    "year": 2016
+   },
+   {
+    "name": "Mahadev Nagar, Hingne Khurd",
+    "hh": 128,
+    "hhs": "128",
+    "aw": "Sinhgad Road",
+    "year": 2015
+   },
+   {
+    "name": "Rajiv Gandhi\\Vikas Nagar(laxmi nagar)",
+    "hh": 125,
+    "hhs": "125",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": 2021
+   },
+   {
+    "name": "Rajiv Gandhi, Vithal Wadi",
+    "hh": 125,
+    "hhs": "125",
+    "aw": "Sinhgad Road",
+    "year": 2019
+   },
+   {
+    "name": "Indira nagar, 52 chawl",
+    "hh": 124,
+    "hhs": "124",
+    "aw": "Kasba Visheambagwada",
+    "year": 2015
+   },
+   {
+    "name": "Shanti Nagar, Dhankawadi, Bibwewadi",
+    "hh": 122,
+    "hhs": "122",
+    "aw": "Dhankawadi Sahakar Nagar",
+    "year": 2019
+   },
+   {
+    "name": "Lokseva Mitra Mandal, Ulhas Nagar Tadiwala Road",
+    "hh": 122,
+    "hhs": "122",
+    "aw": "Dhole Pati Road",
+    "year": 2018
+   },
+   {
+    "name": "Vighnaharta/Ambedkar Nagar/Chal Wadi, Dattawadi",
+    "hh": 120,
+    "hhs": "120",
+    "aw": "Kasba Visheambagwada",
+    "year": 2016
+   },
+   {
+    "name": "Ambedkar Nagar, Dhyari",
+    "hh": 116,
+    "hhs": "116",
+    "aw": "Sinhgad Road",
+    "year": 2019
+   },
+   {
+    "name": "Unnati Nagar, Hadapsar",
+    "hh": 114,
+    "hhs": "114",
+    "aw": "Hadapsar Mundhwa",
+    "year": 2019
+   },
+   {
+    "name": "Hanuman Nagar, Pisoli New",
+    "hh": 114,
+    "hhs": "114",
+    "aw": "Kondhwa Yewalewadi",
+    "year": 2026
+   },
+   {
+    "name": "Manjari Phata/Gosavi Vasti, Vitthal Nagar, Hadapsar",
+    "hh": 113,
+    "hhs": "113",
+    "aw": "Hadapsar Mundhwa",
+    "year": 2019
+   },
+   {
+    "name": "Ekbote Colony Ghorpadi Peth 365",
+    "hh": 112,
+    "hhs": "112",
+    "aw": "Bhavani Peth",
+    "year": 2016
+   },
+   {
+    "name": "Pulachiwadi, 630 Deccan",
+    "hh": 109,
+    "hhs": "109",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": 2018
+   },
+   {
+    "name": "Harka Nagar Bhavani Peth 512",
+    "hh": 109,
+    "hhs": "109",
+    "aw": "Bhavani Peth",
+    "year": 2016
+   },
+   {
+    "name": "Sanjay Gandhi Vasahat Karve Nagar S.N. 39/2",
+    "hh": 105,
+    "hhs": "105",
+    "aw": "Warje Karvenagar",
+    "year": 2020
+   },
+   {
+    "name": "Dawari Vasti, Hadapsar",
+    "hh": 105,
+    "hhs": "105",
+    "aw": "Hadapsar Mundhwa",
+    "year": 2023
+   },
+   {
+    "name": "Kamthe Vasti, Kamthe Mala",
+    "hh": 104,
+    "hhs": "104",
+    "aw": "Hadapsar Mundhwa",
+    "year": 2018
+   },
+   {
+    "name": "Ramayan Mitra Mandal, Mangalwar Peth",
+    "hh": 104,
+    "hhs": "104",
+    "aw": "Kasba Visheambagwada",
+    "year": 2018
+   },
+   {
+    "name": "Mahatmaphule Vasahat, kondhawa khurd",
+    "hh": 103,
+    "hhs": "103",
+    "aw": "Wanawadi Ramtekadi",
+    "year": 2015
+   },
+   {
+    "name": "S.M.Joshi 132 Parvati",
+    "hh": 103,
+    "hhs": "103",
+    "aw": "Sinhgad Road",
+    "year": 2019
+   },
+   {
+    "name": "Rajge ali, Hadpsar",
+    "hh": 102,
+    "hhs": "102",
+    "aw": "Hadapsar Mundhwa",
+    "year": 2026
+   },
+   {
+    "name": "More Vasahat, Satara Road",
+    "hh": 102,
+    "hhs": "102",
+    "aw": "Dhankawadi Sahakar Nagar",
+    "year": 2017
+   },
+   {
+    "name": "Trimurti Nagar",
+    "hh": 102,
+    "hhs": "102",
+    "aw": "Bibwewadi",
+    "year": 2019
+   },
+   {
+    "name": "Sanjay Nagar, Spicer College Aundh, S.N. 12",
+    "hh": 99,
+    "hhs": "99",
+    "aw": "Aundh Baner",
+    "year": 2016
+   },
+   {
+    "name": "Shanti Nagar, Hadapsar",
+    "hh": 91,
+    "hhs": "91",
+    "aw": "Hadapsar Mundhwa",
+    "year": 2019
+   },
+   {
+    "name": "Bhalekar Vasti Plot No.16, Erandwana",
+    "hh": 90,
+    "hhs": "90",
+    "aw": "Warje Karvenagar",
+    "year": 2018
+   },
+   {
+    "name": "Surya Nagar Pune Nagar Road",
+    "hh": 86,
+    "hhs": "86",
+    "aw": "Nagar Road Vadagaonsheri",
+    "year": 2015
+   },
+   {
+    "name": "Ramabai Ambedkarnagar, Vishrantwadi",
+    "hh": 84,
+    "hhs": "84",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": 2016
+   },
+   {
+    "name": "Burning Ghat Azad Smarak, Koregaon park",
+    "hh": 83,
+    "hhs": "83",
+    "aw": "Dhole Pati Road",
+    "year": 2018
+   },
+   {
+    "name": "Veer Netaji wadi, Near Nala Dalvi Hospital",
+    "hh": 81,
+    "hhs": "81",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": 2018
+   },
+   {
+    "name": "Ekbote Colony, Ghorpadi Peth 296",
+    "hh": 81,
+    "hhs": "81",
+    "aw": "Bhavani Peth",
+    "year": 2016
+   },
+   {
+    "name": "Gosavi Vasti, Mangalwar peth, S.N. 213,214",
+    "hh": 73,
+    "hhs": "73",
+    "aw": "Kasba Visheambagwada",
+    "year": 2018
+   },
+   {
+    "name": "Popular Height Bund Garden",
+    "hh": 73,
+    "hhs": "73",
+    "aw": "Dhole Pati Road",
+    "year": 2026
+   },
+   {
+    "name": "Vanita Vasti",
+    "hh": 72,
+    "hhs": "72",
+    "aw": "Nagar Road Vadagaonsheri",
+    "year": 2020
+   },
+   {
+    "name": "Rajiv Gandhi Nagar, Dhankwadi",
+    "hh": 69,
+    "hhs": "69",
+    "aw": "Dhankawadi Sahakar Nagar",
+    "year": 2019
+   },
+   {
+    "name": "Garpir Vasti Somwar Peth",
+    "hh": 69,
+    "hhs": "69",
+    "aw": "Dhole Pati Road",
+    "year": 2018
+   },
+   {
+    "name": "Shramik Vasahat, Dhankwadi",
+    "hh": 68,
+    "hhs": "68",
+    "aw": "Dhankawadi Sahakar Nagar",
+    "year": 2019
+   },
+   {
+    "name": "Sanjay Nagar Vasahat, Sahakar Nagar",
+    "hh": 68,
+    "hhs": "68",
+    "aw": "Dhankawadi Sahakar Nagar",
+    "year": 2019
+   },
+   {
+    "name": "Vishal nagar Hadapsar",
+    "hh": 66,
+    "hhs": "66",
+    "aw": "Hadapsar Mundhwa",
+    "year": 2019
+   },
+   {
+    "name": "Tangewala Colony, Aranyeshwar",
+    "hh": 66,
+    "hhs": "66",
+    "aw": "Dhankawadi Sahakar Nagar",
+    "year": 2023
+   },
+   {
+    "name": "Patil Vitbhatti, Dhankwadi",
+    "hh": 65,
+    "hhs": "65",
+    "aw": "Dhankawadi Sahakar Nagar",
+    "year": 2019
+   },
+   {
+    "name": "Jai malhar zopadpatti, Sant nagar Aranyeshwar",
+    "hh": 65,
+    "hhs": "65",
+    "aw": "Dhankawadi Sahakar Nagar",
+    "year": 2016
+   },
+   {
+    "name": "Kharadkar Vasti 2 Mundhawa",
+    "hh": 64,
+    "hhs": "64",
+    "aw": "Hadapsar Mundhwa",
+    "year": 2016
+   },
+   {
+    "name": "Ghode Vasti Near Lumbini Society",
+    "hh": 62,
+    "hhs": "62",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": 2016
+   },
+   {
+    "name": "Gautam Nagar, Pathare Vasti, Mundhawa",
+    "hh": 61,
+    "hhs": "61",
+    "aw": "Hadapsar Mundhwa",
+    "year": 2016
+   },
+   {
+    "name": "Hanuman Nagar, Ghorpadi",
+    "hh": 61,
+    "hhs": "61",
+    "aw": "Dhole Pati Road",
+    "year": 2020
+   },
+   {
+    "name": "Dayanand vasahat no.1",
+    "hh": 60,
+    "hhs": "60",
+    "aw": "Warje Karvenagar",
+    "year": 2020
+   },
+   {
+    "name": "Ramabai Ambedkar, Behind Nilayam Talkies",
+    "hh": 59,
+    "hhs": "59",
+    "aw": "Kasba Visheambagwada",
+    "year": 2015
+   },
+   {
+    "name": "Gopi Chawl,Bopodi",
+    "hh": 58,
+    "hhs": "58",
+    "aw": "Aundh Baner",
+    "year": 2015
+   },
+   {
+    "name": "Sathiasara, Dattawadi",
+    "hh": 58,
+    "hhs": "58",
+    "aw": "Kasba Visheambagwada",
+    "year": 2016
+   },
+   {
+    "name": "Bhimdeep, Bibwewadi",
+    "hh": 57,
+    "hhs": "57",
+    "aw": "Bibwewadi",
+    "year": 2019
+   },
+   {
+    "name": "Gurudatta Nagar, Dattawadi",
+    "hh": 56,
+    "hhs": "56",
+    "aw": "Kasba Visheambagwada",
+    "year": 2016
+   },
+   {
+    "name": "Sachapir vasti Rasta Peth",
+    "hh": 55,
+    "hhs": "55",
+    "aw": "Dhole Pati Road",
+    "year": 2018
+   },
+   {
+    "name": "Jambhulkar Mala, Fatima Nagar",
+    "hh": 52,
+    "hhs": "52",
+    "aw": "Wanawadi Ramtekadi",
+    "year": 2019
+   },
+   {
+    "name": "Gosavi Vasti nr. Smshanbhoomi, Vadgaon Budruk",
+    "hh": 51,
+    "hhs": "51",
+    "aw": "Sinhgad Road",
+    "year": 2018
+   },
+   {
+    "name": "Kumbhar wada, K K Market",
+    "hh": 50,
+    "hhs": "50",
+    "aw": "Bibwewadi",
+    "year": 2023
+   },
+   {
+    "name": "Rajiv Gandhi Nagar, Salunke Vihar, Kondhawa",
+    "hh": 48,
+    "hhs": "48",
+    "aw": "Wanawadi Ramtekadi",
+    "year": 2023
+   },
+   {
+    "name": "Kamela vasahat near azad mitra mandal, Kondhawa",
+    "hh": 47,
+    "hhs": "47",
+    "aw": "Wanawadi Ramtekadi",
+    "year": 2015
+   },
+   {
+    "name": "Shakti Nagar, Ghorpadi",
+    "hh": 47,
+    "hhs": "47",
+    "aw": "Dhole Pati Road",
+    "year": 2016
+   },
+   {
+    "name": "Gupte Plot, Erandwana S.N. 3/1",
+    "hh": 43,
+    "hhs": "43",
+    "aw": "Warje Karvenagar",
+    "year": 2018
+   },
+   {
+    "name": "Mogal Vasti, Aranyeshwar",
+    "hh": 41,
+    "hhs": "41",
+    "aw": "Dhankawadi Sahakar Nagar",
+    "year": 2019
+   },
+   {
+    "name": "Panchsheel (Inc. Papal Vasti), Bibwewadi",
+    "hh": 40,
+    "hhs": "40",
+    "aw": "Bibwewadi",
+    "year": 2019
+   },
+   {
+    "name": "Achanak Nagar/Phalke Gotha, Dattawadi",
+    "hh": 39,
+    "hhs": "39",
+    "aw": "Sinhgad Road",
+    "year": 2018
+   },
+   {
+    "name": "Dhobi Ghat",
+    "hh": 38,
+    "hhs": "38",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": 2018
+   },
+   {
+    "name": "Sainath Nagar, Dengale Pool, Shivaji Nagar",
+    "hh": 38,
+    "hhs": "38",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": 2018
+   },
+   {
+    "name": "Tukai Nagar, Kale Padal, Hadapsar",
+    "hh": 37,
+    "hhs": "37",
+    "aw": "Hadapsar Mundhwa",
+    "year": 2019
+   },
+   {
+    "name": "Boudhavihar Kamela vasahat, Kondhawa Khurd",
+    "hh": 37,
+    "hhs": "37",
+    "aw": "Wanawadi Ramtekadi",
+    "year": 2019
+   },
+   {
+    "name": "Chamcham Nagar Parshi Vihir 1, Hingne Mala",
+    "hh": 36,
+    "hhs": "36",
+    "aw": "Hadapsar Mundhwa",
+    "year": 2016
+   },
+   {
+    "name": "William Nagar, Plot No. 76",
+    "hh": 35,
+    "hhs": "35",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": 2018
+   },
+   {
+    "name": "S.No. 284 Shirke Vasti",
+    "hh": 35,
+    "hhs": "35",
+    "aw": "Dhole Pati Road",
+    "year": 2023
+   },
+   {
+    "name": "Parge Chowk Bhavani Peth",
+    "hh": 32,
+    "hhs": "32",
+    "aw": "Kasba Visheambagwada",
+    "year": 2018
+   },
+   {
+    "name": "More Vasti, Sambhaji Nagar, Dhankawadi",
+    "hh": 32,
+    "hhs": "32",
+    "aw": "Dhankawadi Sahakar Nagar",
+    "year": 2020
+   },
+   {
+    "name": "Kharadkar Vasti 1+2 Shahu Nagar, Mundhawa",
+    "hh": 31,
+    "hhs": "31",
+    "aw": "Hadapsar Mundhwa",
+    "year": 2016
+   },
+   {
+    "name": "Kenjale Bunglow Fergusson road",
+    "hh": 30,
+    "hhs": "30",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": 2018
+   },
+   {
+    "name": "Baltarun Mandal, Paud Phata",
+    "hh": 28,
+    "hhs": "28",
+    "aw": "Kothrud Bawdhan",
+    "year": 2018
+   },
+   {
+    "name": "Tilekar Plot, Erandwana S.N.41/2",
+    "hh": 28,
+    "hhs": "28",
+    "aw": "Warje Karvenagar",
+    "year": 2018
+   },
+   {
+    "name": "Pingale Vasti, Mundhawa",
+    "hh": 28,
+    "hhs": "28",
+    "aw": "Dhole Pati Road",
+    "year": 2019
+   },
+   {
+    "name": "Sadhunana Tupe Vasti, Hadapsar",
+    "hh": 24,
+    "hhs": "24",
+    "aw": "Hadapsar Mundhwa",
+    "year": 2019
+   },
+   {
+    "name": "Janseva Zopadpatti, Near Parvati Temple",
+    "hh": 24,
+    "hhs": "24",
+    "aw": "Dhankawadi Sahakar Nagar",
+    "year": 2019
+   },
+   {
+    "name": "S.No.286 Shirke Vasti",
+    "hh": 24,
+    "hhs": "24",
+    "aw": "Dhole Pati Road",
+    "year": 2023
+   },
+   {
+    "name": "Gajmalwadi, behind Dindayal Hospital",
+    "hh": 20,
+    "hhs": "20",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": 2018
+   },
+   {
+    "name": "Kadam Vasti, Hadapsar Jakat Naka, S.No.226,Hadapsar",
+    "hh": 20,
+    "hhs": "20",
+    "aw": "Hadapsar Mundhwa",
+    "year": 2019
+   },
+   {
+    "name": "422, Somwar Peth",
+    "hh": 19,
+    "hhs": "19",
+    "aw": "Dhole Pati Road",
+    "year": 2019
+   },
+   {
+    "name": "Gawaliwada, Aranyeshwar",
+    "hh": 18,
+    "hhs": "18",
+    "aw": "Dhankawadi Sahakar Nagar",
+    "year": 2019
+   },
+   {
+    "name": "S.N. 76 Near Navjivan Society, Navjivan Vasahat",
+    "hh": 17,
+    "hhs": "17",
+    "aw": "Dhankawadi Sahakar Nagar",
+    "year": 2019
+   },
+   {
+    "name": "Sangamwadi Kachi Vasti 2",
+    "hh": 13,
+    "hhs": "13",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": 2018
+   },
+   {
+    "name": "Sangamwadi Kachi Vasti 1",
+    "hh": 13,
+    "hhs": "13",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": 2016
+   },
+   {
+    "name": "Poona Club, Camp",
+    "hh": 8,
+    "hhs": "8",
+    "aw": "Dhole Pati Road",
+    "year": 2018
+   },
+   {
+    "name": "Dayanand nagar no.2",
+    "hh": 3,
+    "hhs": "3",
+    "aw": "Warje Karvenagar",
+    "year": 2023
+   },
+   {
+    "name": "Kamraj Nagar, Yerwada",
+    "hh": 2,
+    "hhs": "2",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": 2022
+   },
+   {
+    "name": "Parvati Darshan, Saibaba Vasahat",
+    "hh": 1,
+    "hhs": "1",
+    "aw": "Kasba Visheambagwada",
+    "year": 2024
+   },
+   {
+    "name": "Ekbote Colony Ghorpadi Peth 366",
+    "hh": 1,
+    "hhs": "1",
+    "aw": "Bhavani Peth",
+    "year": 2026
+   },
+   {
+    "name": "Lohiya Nagar, Ghorpadi Peth",
+    "hh": 1,
+    "hhs": "1",
+    "aw": "Bhavani Peth",
+    "year": 2024
+   },
+   {
+    "name": "Salave Nagar, Bopodi",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Aundh Baner",
+    "year": null
+   },
+   {
+    "name": "Hamal Chawl, Bopodi, S.N. 37",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Aundh Baner",
+    "year": null
+   },
+   {
+    "name": "Gurav Chawl, Bopodi, S.N. 43",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Aundh Baner",
+    "year": null
+   },
+   {
+    "name": "Bhoite Manaji Baug, Bopodi S.N. 16",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Aundh Baner",
+    "year": null
+   },
+   {
+    "name": "Bhamte gali",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Aundh Baner",
+    "year": null
+   },
+   {
+    "name": "Chikhalwadi Aundh Road",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Aundh Baner",
+    "year": null
+   },
+   {
+    "name": "Dabar Chawl, Bopodi, S.N. 16",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Aundh Baner",
+    "year": null
+   },
+   {
+    "name": "Ganesh Nagar, Bopodi",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Aundh Baner",
+    "year": null
+   },
+   {
+    "name": "Bhori Chawl, Bopodi",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Aundh Baner",
+    "year": null
+   },
+   {
+    "name": "Deubai Chawl, Bopodi, S.N. 49",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Aundh Baner",
+    "year": null
+   },
+   {
+    "name": "Aadarsh Nagar,Bopodi,S.N. 2",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Aundh Baner",
+    "year": null
+   },
+   {
+    "name": "Gate No.20 Railway Gate, Bopodi",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Aundh Baner",
+    "year": null
+   },
+   {
+    "name": "Telichawl, Bopodi, S.N. 37",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Aundh Baner",
+    "year": null
+   },
+   {
+    "name": "Bhau Patil Chawl, Bopodi S.N. 53/54",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Aundh Baner",
+    "year": null
+   },
+   {
+    "name": "Kamlabai Bhairat",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Aundh Baner",
+    "year": null
+   },
+   {
+    "name": "Samrat Nagar, Pawale Chawl, Bopodi, S.N.24",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Aundh Baner",
+    "year": null
+   },
+   {
+    "name": "Siddharth Nagar, Bopodi, S.N. 25",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Aundh Baner",
+    "year": null
+   },
+   {
+    "name": "Eknath nagar",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Aundh Baner",
+    "year": null
+   },
+   {
+    "name": "S.No.1 Pashan Slum",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Aundh Baner",
+    "year": null
+   },
+   {
+    "name": "Dharma Nagar",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": null
+   },
+   {
+    "name": "S.NO.101,JANWADI, GOKHALENAGAR",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": null
+   },
+   {
+    "name": "Near Sangamwadi School Rajiv gandhi Nagar",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": null
+   },
+   {
+    "name": "8 Mularoad slum",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": null
+   },
+   {
+    "name": "Janwadi",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": null
+   },
+   {
+    "name": "Irani vasti, Patkar Plot 67",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": null
+   },
+   {
+    "name": "Patil Estate",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": null
+   },
+   {
+    "name": "Slum behind Lumbini Society",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": null
+   },
+   {
+    "name": "Sambhaji nagar near Mula River slum",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": null
+   },
+   {
+    "name": "Vetal Nagar Near Gokhale nagar Pumping station S.N. 101/1",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": null
+   },
+   {
+    "name": "Sanas plot",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": null
+   },
+   {
+    "name": "Ramoshiwadi 10/1",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": null
+   },
+   {
+    "name": "Opposite Vitkar Banglow Vadar Wadi",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": null
+   },
+   {
+    "name": "Hanuman Nagar 396",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": null
+   },
+   {
+    "name": "Juni Vadar Wadi, Mahalenagar, Dr. Bhabha Hospital",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": null
+   },
+   {
+    "name": "Kamgar putla /RajivGandhi nagar, 806",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Shivaji Nagar Ghole Road",
+    "year": null
+   },
+   {
+    "name": "Nagpur Chawl Yerwada Pune S.N. 191",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Slum near Water works Phule nagar",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Hiraman Moze Nagar Yerwada S.N.156",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Slum near Water works Phule nagar New",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Chandrama Nagar Yerwada Pune S.N.154",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Jadhav Nagar Yerwada Pune S.N.156",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Kamgar Nagar Yerwada Pune S.N.156",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Near Police Line Valmiki samaj slum",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Rajiv Gandhi Nagar, Alandi Road, Yerwada",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Shanti Nagar, Alandi Road , Yerwada",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Bharat Nagar, Alandi Road, Yerwada",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Ashok Nagar, Yerwada",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Balaji Nagar, Yerwada",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Manik Nagar, Yerwada",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Ghat slum, Yerwada",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Sadalbaba Darga, Yerwada",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Subhash Nagar , Yerwada",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Shelar Chawl, Yerwada",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Siddharth Nagar, Yerwada",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Vadar Vasti, Yerwada",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Jijamata Nagar, Yerwada",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Ram Nagar, Yerwada",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Janata Nagar, Yerwada",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Mother Teresa nagar, Yerwada",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Naik Nagar, Yerwada",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Netaji Nagar Yerwada Pune S.N.8",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Jaijawan Nagar, Yerwada",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Pandu Laman Vasti, Yerwada",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Sheela Salve Nagar, Yerwada",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Shani Ali, Yerwada",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Ranjeet Nagar/Uphotel, behind Deccan Collage",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Banarasi Chawl, Vishrantwadi",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Visihrantwadi, S.No.112B",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "S.NO.111,Vadar Vasti, Vishrantwadi",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Soniya Gandhi , Kalas Alandi Road",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Chavan Chwal, Vishrantwadi",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Bhimnagar Dhanori Road S.N.46",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Yerawad Kalas Dhanori",
+    "year": null
+   },
+   {
+    "name": "Gadhve Colony",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Kothrud Bawdhan",
+    "year": null
+   },
+   {
+    "name": "slum near sutar clinic",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Kothrud Bawdhan",
+    "year": null
+   },
+   {
+    "name": "Sagar Colony, Shastri Nagar",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Kothrud Bawdhan",
+    "year": null
+   },
+   {
+    "name": "Parmahans Nagar, Lokmanya Colony",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Kothrud Bawdhan",
+    "year": null
+   },
+   {
+    "name": "Shastri Nagar, Behind Police Chowki",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Kothrud Bawdhan",
+    "year": null
+   },
+   {
+    "name": "Sutardara Kothrud",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Kothrud Bawdhan",
+    "year": null
+   },
+   {
+    "name": "Rajiv Gandhi Vasahat , Paud Phata",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Kothrud Bawdhan",
+    "year": null
+   },
+   {
+    "name": "Hanuman Nagar, Paud Phata",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Kothrud Bawdhan",
+    "year": null
+   },
+   {
+    "name": "Rautwadi, Paud Phata",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Kothrud Bawdhan",
+    "year": null
+   },
+   {
+    "name": "Kelewadi , Paud Phata",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Kothrud Bawdhan",
+    "year": null
+   },
+   {
+    "name": "Dashbhujanagar",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Warje Karvenagar",
+    "year": null
+   },
+   {
+    "name": "Khilarewadi, Plot No. 15, Erandwana",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Warje Karvenagar",
+    "year": null
+   },
+   {
+    "name": "Bhujbal Chawl, Hadapsar",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Hadapsar Mundhwa",
+    "year": null
+   },
+   {
+    "name": "Gandhi Nagar Yerwada Pune S.N. 103",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Nagar Road Vadagaonsheri",
+    "year": null
+   },
+   {
+    "name": "Jolly Steel Arya Nagar Ramwadi Pune S.N.32/1",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Nagar Road Vadagaonsheri",
+    "year": null
+   },
+   {
+    "name": "Jaiprakash Nagar Yerwada Pune S.N. 103",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Nagar Road Vadagaonsheri",
+    "year": null
+   },
+   {
+    "name": "Siddharth Nagar Ramwadi S.N 204/205",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Nagar Road Vadagaonsheri",
+    "year": null
+   },
+   {
+    "name": "Kagdipura, Mangalwar Peth, 928,922, 920.",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Kasba Visheambagwada",
+    "year": null
+   },
+   {
+    "name": "Kagdipura, Samrat Ashok Nagar, Kasba peth",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Kasba Visheambagwada",
+    "year": null
+   },
+   {
+    "name": "Hindseva, Kudalewada, Mangalwar Peth",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Kasba Visheambagwada",
+    "year": null
+   },
+   {
+    "name": "Kagdipura, Kasaba Peth, 943",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Kasba Visheambagwada",
+    "year": null
+   },
+   {
+    "name": "Rajendra Nagar,Datta vadi 129A",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Kasba Visheambagwada",
+    "year": null
+   },
+   {
+    "name": "S.no.134 Dandekar pul",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Kasba Visheambagwada",
+    "year": null
+   },
+   {
+    "name": "Mahatma Phule Vasahat, Laxminagar, Parvati",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Kasba Visheambagwada",
+    "year": null
+   },
+   {
+    "name": "Samadhan bhel, Parvati",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Kasba Visheambagwada",
+    "year": null
+   },
+   {
+    "name": "S.no.133 Dandekar pul",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Kasba Visheambagwada",
+    "year": null
+   },
+   {
+    "name": "Soniya Gandhi ,Swarget canal, near swargate bus stand",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Kasba Visheambagwada",
+    "year": null
+   },
+   {
+    "name": "Nimbalkar wada Sadashiv Peth 255",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Kasba Visheambagwada",
+    "year": null
+   },
+   {
+    "name": "Taware Colony, Aranyeshwar",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Dhankawadi Sahakar Nagar",
+    "year": null
+   },
+   {
+    "name": "Shankar Math, Hadapsar",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Wanawadi Ramtekadi",
+    "year": null
+   },
+   {
+    "name": "Shivkar Vasti,Kalubai Mandir",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Wanawadi Ramtekadi",
+    "year": null
+   },
+   {
+    "name": "Annabhau Sathe Vasahat S.No.962",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "Fakir Mohamad Chawl",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "Raskar mala Ghorpadi peth 526/18",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "Harka Nagar, Bhavani Peth 747",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "Manik nala Bhavani peth",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "Takar Galli Nana Peth 717,718,719",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "Nakti Bhakhal Ganesh Peth 112",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "Chamdegalli CSN 1172 New",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "New Dudh bhatti vasti",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "Paga Durjan Singh,Guruwar Peth",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "Chambhar Vasti,Ganesh Peth",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "Shivramdada Talim Ganesh Peth 52",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "Beldare Galli",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "Bhavani Peth 49A/2",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "Chamdegalli CSN 1172",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "Ghorpade Peth CSN 234",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "Ghorpade Peth 249,257",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "Near Mhasoba Temple Gorpade Peth 470",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "Rathiwada",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "Adarsh rahiwasi sangh 335 A 2 Ghorpadi peth",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "Ganj Peth,S.No 470",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "Kaikadi Ali, S.No 80, Ghorpadi Peth",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "Talai Vasti Guruwar Peth 223",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "Dalwale Wada, Ghorpadi Peth",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "Joshi wada 674 Ghorpade Peth",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "CS.No.164 Ghorpadi peth",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "Popatwada, Ganj Peth, 757",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "Mahatma Phule Peth,633",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "101 Angarshaha Takiya Bhavani peth",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "Near Chandtara Chowk Ghorpade Peth CSN 332",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "Ghorpade Peth (Ghorpade Udyan) CSN 674",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "Janai Mala Bhavani peth 710",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "C.S.N. 180 Ghorpadi Peth Near Lala Horn",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "Zagade vasti, Ghorpade Peth",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "Vitthal Nagar Ghorpadi Peth 41/1",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "Ghorpade Peth CSN 337",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "Mahatma Phule Peth 526",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "Ghorpadi Peth, 357",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Bhavani Peth",
+    "year": null
+   },
+   {
+    "name": "132 Rajiv Gandhi nagar parvati",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Sinhgad Road",
+    "year": null
+   },
+   {
+    "name": "999 Lalitadevi Dandekarpul, Parvati",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Sinhgad Road",
+    "year": null
+   },
+   {
+    "name": "1046.1054 Patra chawl Nana peth",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Dhole Pati Road",
+    "year": null
+   },
+   {
+    "name": "1009 Gadi adda New Nana peth",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Dhole Pati Road",
+    "year": null
+   },
+   {
+    "name": "Achanak Nagar, Somwar Peth",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Dhole Pati Road",
+    "year": null
+   },
+   {
+    "name": "Shrinath Nagar, Ghorpadi",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Dhole Pati Road",
+    "year": null
+   },
+   {
+    "name": "Gaikwad Vasti, Ghorpadi",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Dhole Pati Road",
+    "year": null
+   },
+   {
+    "name": "Krushana Nagar, Upper Indira Nagar",
+    "hh": 0,
+    "hhs": "0",
+    "aw": "Kondhwa Yewalewadi",
+    "year": null
+   }
+  ]
+ },
+ "ward": {
+  "panel": {
+   "level": "aw",
+   "eyebrow": "Admin ward \u00b7 Pune",
+   "title": "Kothrud Bawdhan",
+   "subtitle": "16 slums \u00b7 6 mapped \u00b7 6 surveyed",
+   "tiles": [
+    [
+     "5,820",
+     "houses on the map"
+    ],
+    [
+     "5,609",
+     "households surveyed"
+    ],
+    [
+     "56 hectares",
+     "land inside slum boundaries"
+    ],
+    [
+     "478",
+     "houses per hectare"
+    ]
+   ],
+   "dates": [
+    [
+     "Coverage",
+     "<b>6 of 16</b> slums mapped"
+    ],
+    [
+     "Survey",
+     "2015\u20132018 \u00b7 <b>93%</b> of answers 5+ yrs old"
+    ],
+    [
+     "Map",
+     "date not recorded"
+    ]
+   ],
+   "insights": [
+    {
+     "text": "<b>Jaibhawani Nagar, Paud Road</b>: 577 toilet-block users live 100 m+ from the nearest block (74% vs 27% for the admin ward).",
+     "basis": "Survey + map",
+     "years": [
+      2015,
+      2015
+     ]
+    },
+    {
+     "text": "<b>Kishkindha Nagar, Paud Road</b>: 480 households dump waste in the open, a gutter or a canal (33% vs 11% for the admin ward).",
+     "basis": "Household survey",
+     "years": [
+      2015,
+      2015
+     ]
+    },
+    {
+     "text": "<b>Laxminagar, Kothrud, S.N.26</b>: 472 households have no tap of their own (50% vs 20% for the admin ward).",
+     "basis": "Household survey",
+     "years": [
+      2015,
+      2015
+     ]
+    }
+   ],
+   "insightNote": "compared within this area",
+   "topics": [
+    {
+     "name": "Toilets",
+     "summary": "20 blocks \u00b7 2,340 still use one",
+     "items": [
+      [
+       "Community toilet block",
+       "20",
+       "5 slums"
+      ],
+      [
+       "Open defecation areas",
+       "5",
+       "2 slums"
+      ],
+      [
+       "Own toilet",
+       "1,641 hh",
+       "5 slums"
+      ],
+      [
+       "Toilet built under SBM",
+       "715 hh",
+       "3 slums"
+      ],
+      [
+       "Still use a toilet block",
+       "2,340 hh",
+       "6 slums"
+      ]
+     ]
+    },
+    {
+     "name": "Water",
+     "summary": "76 points \u00b7 80% own tap",
+     "items": [
+      [
+       "Water standposts",
+       "65",
+       "2 slums"
+      ],
+      [
+       "Water tanks",
+       "2",
+       "1 slum"
+      ],
+      [
+       "Borewells",
+       "9",
+       "1 slum"
+      ],
+      [
+       "Own tap",
+       "3,761 hh",
+       "6 slums"
+      ],
+      [
+       "Shared tap",
+       "757 hh",
+       "6 slums"
+      ],
+      [
+       "Standpost",
+       "185 hh",
+       "2 slums"
+      ]
+     ]
+    },
+    {
+     "name": "Waste",
+     "summary": "3 bins \u00b7 25 open spots",
+     "items": [
+      [
+       "Garbage bins",
+       "3",
+       "2 slums"
+      ],
+      [
+       "Open garbage",
+       "25",
+       "4 slums"
+      ],
+      [
+       "Door-to-door pickup",
+       "51 hh",
+       "1 slum"
+      ],
+      [
+       "Ghanta gaadi",
+       "1 hh",
+       "1 slum"
+      ],
+      [
+       "Dump in open space",
+       "535 hh",
+       "4 slums"
+      ]
+     ]
+    },
+    {
+     "name": "Roads",
+     "summary": "17.9 km \u00b7 4% unpaved",
+     "items": [
+      [
+       "Paving block",
+       "620 m",
+       "2 slums"
+      ],
+      [
+       "Coba road",
+       "8.2 km",
+       "5 slums"
+      ],
+      [
+       "Dambar road",
+       "7.7 km",
+       "6 slums"
+      ],
+      [
+       "Farshi",
+       "642 m",
+       "1 slum"
+      ],
+      [
+       "Kutcha road",
+       "753 m",
+       "2 slums"
+      ]
+     ]
+    },
+    {
+     "name": "Drainage",
+     "summary": "25.6 km \u00b7 6% open",
+     "items": [
+      [
+       "Existing Drainage Line",
+       "14.6 km",
+       "4 slums"
+      ],
+      [
+       "New drainage line under SBM",
+       "707 m",
+       "1 slum"
+      ],
+      [
+       "Open Gutter",
+       "1.6 km",
+       "2 slums"
+      ],
+      [
+       "Manholes",
+       "105",
+       "5 slums"
+      ],
+      [
+       "Chambers",
+       "1,480",
+       "5 slums"
+      ]
+     ]
+    },
+    {
+     "name": "Houses",
+     "summary": "5,820 houses \u00b7 12% kutcha",
+     "items": [
+      [
+       "House footprints",
+       "5,820",
+       "6 slums"
+      ],
+      [
+       "Shops",
+       "135",
+       "3 slums"
+      ],
+      [
+       "Pucca",
+       "76 hh",
+       "5 slums"
+      ],
+      [
+       "Semi-pucca",
+       "4,135 hh",
+       "6 slums"
+      ],
+      [
+       "Kutcha",
+       "547 hh",
+       "6 slums"
+      ]
+     ]
+    },
+    {
+     "name": "Electricity",
+     "summary": "134 light poles",
+     "items": [
+      [
+       "Light pole",
+       "134",
+       "2 slums"
+      ],
+      [
+       "Electric DP",
+       "8",
+       "1 slum"
+      ],
+      [
+       "Electricity question",
+       "too few answers",
+       "1 of 5,609 hh"
+      ]
+     ]
+    }
+   ],
+   "foot": "Numbers add up the slums below, using only data already public on each slum. Hidden: login-only layers. <a href=\"#\">How these are worked out</a>",
+   "keyNumbers": {
+    "rows": [
+     [
+      "Toilets"
+     ],
+     [
+      "Own toilet (incl. SBM)",
+      "50%",
+      "49%"
+     ],
+     [
+      "Toilets built under SBM",
+      "715 hh",
+      ""
+     ],
+     [
+      "Want their own toilet",
+      "783 hh",
+      ""
+     ],
+     [
+      "Households per toilet block",
+      "102",
+      "67"
+     ],
+     [
+      "Water"
+     ],
+     [
+      "Own tap",
+      "80%",
+      "89%"
+     ],
+     [
+      "No-tap households per water point",
+      "12",
+      "9"
+     ],
+     [
+      "Waste"
+     ],
+     [
+      "Door-to-door pickup",
+      "1%",
+      "24%"
+     ],
+     [
+      "Houses per garbage bin",
+      "150",
+      "376"
+     ],
+     [
+      "Houses and streets"
+     ],
+     [
+      "Houses per hectare",
+      "478",
+      "287"
+     ],
+     [
+      "Tenants",
+      "16%",
+      "15%"
+     ],
+     [
+      "Locked or empty houses",
+      "13%",
+      "19%"
+     ],
+     [
+      "Shops on the map",
+      "135",
+      ""
+     ],
+     [
+      "Light poles per 100 houses",
+      "7",
+      "5"
+     ]
+    ],
+    "parent": "Pune",
+    "note": "survey + map layers",
+    "foot": "Percentages use only slums where half or more of the households answered; \"per\" figures use only slums where that facility is mapped. Counts have no comparison."
+   },
+   "rank": {
+    "measure": "Toilet-block users 100 m+ from a block",
+    "childLabel": "slums",
+    "rows": [
+     {
+      "name": "Jaibhawani Nagar, Paud Road",
+      "value": 577,
+      "label": "577 \u00b7 74%",
+      "year": 2015
+     },
+     {
+      "name": "Kishkindha Nagar, Paud Road",
+      "value": 53,
+      "label": "53 \u00b7 8%",
+      "year": 2015
+     }
+    ]
+   }
+  },
+  "list": [
+   {
+    "name": "Kishkindha Nagar, Paud Road",
+    "hh": 1883,
+    "hhs": "1,883",
+    "houses": "1,883",
+    "year": 2015,
+    "ew": "Prabhag no.11 Electoral Ward"
+   },
+   {
+    "name": "Jaibhawani Nagar, Paud Road",
+    "hh": 1843,
+    "hhs": "1,843",
+    "houses": "1,843",
+    "year": 2015,
+    "ew": "Prabhag no.11 Electoral Ward"
+   },
+   {
+    "name": "Laxminagar, Kothrud, S.N.26",
+    "hh": 1127,
+    "hhs": "1,127",
+    "houses": "1,127",
+    "year": 2015,
+    "ew": "Prabhag no.12 Electoral Ward"
+   },
+   {
+    "name": "More Shramik Vasahat , Paud Phata",
+    "hh": 517,
+    "hhs": "517",
+    "houses": "517",
+    "year": 2015,
+    "ew": "Prabhag no.11 Electoral Ward"
+   },
+   {
+    "name": "Bhimnagar, Paud Phata",
+    "hh": 211,
+    "hhs": "211",
+    "houses": "422",
+    "year": 2016,
+    "ew": "Prabhag no.12 Electoral Ward"
+   },
+   {
+    "name": "Baltarun Mandal, Paud Phata",
+    "hh": 28,
+    "hhs": "28",
+    "houses": "28",
+    "year": 2018,
+    "ew": "Prabhag no.12 Electoral Ward"
+   },
+   {
+    "name": "Gadhve Colony",
+    "hh": 0,
+    "hhs": "0",
+    "houses": "0",
+    "year": null,
+    "ew": "Prabhag no.12 Electoral Ward"
+   },
+   {
+    "name": "slum near sutar clinic",
+    "hh": 0,
+    "hhs": "0",
+    "houses": "0",
+    "year": null,
+    "ew": "Prabhag no.12 Electoral Ward"
+   },
+   {
+    "name": "Sagar Colony, Shastri Nagar",
+    "hh": 0,
+    "hhs": "0",
+    "houses": "0",
+    "year": null,
+    "ew": "Prabhag no.10 Electoral Ward"
+   },
+   {
+    "name": "Parmahans Nagar, Lokmanya Colony",
+    "hh": 0,
+    "hhs": "0",
+    "houses": "0",
+    "year": null,
+    "ew": "Prabhag no.10 Electoral Ward"
+   },
+   {
+    "name": "Shastri Nagar, Behind Police Chowki",
+    "hh": 0,
+    "hhs": "0",
+    "houses": "0",
+    "year": null,
+    "ew": "Prabhag no.10 Electoral Ward"
+   },
+   {
+    "name": "Sutardara Kothrud",
+    "hh": 0,
+    "hhs": "0",
+    "houses": "0",
+    "year": null,
+    "ew": "Prabhag no.11 Electoral Ward"
+   },
+   {
+    "name": "Rajiv Gandhi Vasahat , Paud Phata",
+    "hh": 0,
+    "hhs": "0",
+    "houses": "0",
+    "year": null,
+    "ew": "Prabhag no.11 Electoral Ward"
+   },
+   {
+    "name": "Hanuman Nagar, Paud Phata",
+    "hh": 0,
+    "hhs": "0",
+    "houses": "0",
+    "year": null,
+    "ew": "Prabhag no.11 Electoral Ward"
+   },
+   {
+    "name": "Rautwadi, Paud Phata",
+    "hh": 0,
+    "hhs": "0",
+    "houses": "0",
+    "year": null,
+    "ew": "Prabhag no.11 Electoral Ward"
+   },
+   {
+    "name": "Kelewadi , Paud Phata",
+    "hh": 0,
+    "hhs": "0",
+    "houses": "0",
+    "year": null,
+    "ew": "Prabhag no.11 Electoral Ward"
+   }
+  ]
+ },
+ "slum": {
+  "panel": {
+   "name": "Kishkindha Nagar, Paud Road",
+   "dates": "<b>Survey data:</b> collected 2015\u20132026, mostly in 2015 (11 years ago). <b>97%</b> of the answers are more than 5 years old.",
+   "area_ha": 4.0,
+   "houses": "1,883",
+   "households": "1,883",
+   "occupancy": [
+    [
+     "Occupied",
+     1474
+    ],
+    [
+     "Locked",
+     276
+    ],
+    [
+     "Unoccupied",
+     109
+    ]
+   ],
+   "ownership": [
+    [
+     "Own house",
+     1190
+    ],
+    [
+     "Tenant",
+     283
+    ]
+   ],
+   "house_type": [
+    [
+     "Pucca",
+     12
+    ],
+    [
+     "Semi-pucca",
+     1309
+    ],
+    [
+     "Kutcha",
+     150
+    ]
+   ],
+   "toilets": [
+    [
+     "Own toilet",
+     664
+    ],
+    [
+     "Built under SBM",
+     146
+    ],
+    [
+     "Use toilet block",
+     662
+    ]
+   ],
+   "key": [
+    [
+     "Own toilet",
+     "55%",
+     "51%"
+    ],
+    [
+     "Own tap",
+     "70%",
+     "87%"
+    ],
+    [
+     "Door-to-door pickup",
+     "0%",
+     "0%"
+    ],
+    [
+     "Tenants",
+     "19%",
+     "18%"
+    ],
+    [
+     "Houses per hectare",
+     "467",
+     "499"
+    ],
+    [
+     "Households per toilet block",
+     "166",
+     "241"
+    ]
+   ],
+   "compare": [
+    [
+     "Use toilet block",
+     "45%",
+     "49%",
+     "51%",
+     false
+    ],
+    [
+     "No own tap",
+     "30%",
+     "13%",
+     "11%",
+     true
+    ],
+    [
+     "Dump waste in open",
+     "33%",
+     "14%",
+     "22%",
+     true
+    ],
+    [
+     "Kutcha houses",
+     "10%",
+     "6%",
+     "18%",
+     false
+    ],
+    [
+     "Near garbage / OD",
+     "6%",
+     "3%",
+     "2%",
+     false
+    ],
+    [
+     "Unpaved roads",
+     "15%",
+     "6%",
+     "6%",
+     true
+    ]
+   ],
+   "layers": {
+    "Slum boundary": {
+     "section": "General information",
+     "type": "C",
+     "value": 1.0,
+     "unit": "count"
+    },
+    "Structure": {
+     "section": "General information",
+     "type": "C",
+     "value": 1883.0,
+     "unit": "count"
+    },
+    "Houses": {
+     "section": "General information",
+     "type": "F",
+     "value": 1859,
+     "unit": "households"
+    },
+    "Shops": {
+     "section": "General information",
+     "type": "C",
+     "value": 28.0,
+     "unit": "count"
+    },
+    "Amenities": {
+     "section": "General information",
+     "type": "C",
+     "value": 18.0,
+     "unit": "count"
+    },
+    "Community toilet block": {
+     "section": "General information",
+     "type": "C",
+     "value": 4.0,
+     "unit": "count"
+    },
+    "Open defecation areas": {
+     "section": "General information",
+     "type": "C",
+     "value": 3.0,
+     "unit": "count"
+    },
+    "Individual home": {
+     "section": "Classification of the structure",
+     "type": "F",
+     "value": 27,
+     "unit": "households"
+    },
+    "Occupied house": {
+     "section": "Type of structure occupancy",
+     "type": "F",
+     "value": 1474,
+     "unit": "households"
+    },
+    "Locked house": {
+     "section": "Type of structure occupancy",
+     "type": "F",
+     "value": 276,
+     "unit": "households"
+    },
+    "Unoccupied house": {
+     "section": "Type of structure occupancy",
+     "type": "F",
+     "value": 109,
+     "unit": "households"
+    },
+    "Own house": {
+     "section": "Ownership status of structure",
+     "type": "F",
+     "value": 1190,
+     "unit": "households"
+    },
+    "Tenant": {
+     "section": "Ownership status of structure",
+     "type": "F",
+     "value": 283,
+     "unit": "households"
+    },
+    "Pucca": {
+     "section": "Type of structure of the house",
+     "type": "F",
+     "value": 12,
+     "unit": "households"
+    },
+    "Semi-pucca": {
+     "section": "Type of structure of the house",
+     "type": "F",
+     "value": 1309,
+     "unit": "households"
+    },
+    "Kutcha": {
+     "section": "Type of structure of the house",
+     "type": "F",
+     "value": 150,
+     "unit": "households"
+    },
+    "Own toilet": {
+     "section": "Status of sanitation (pre SBM)",
+     "type": "F",
+     "value": 664,
+     "unit": "households"
+    },
+    "Use CTB": {
+     "section": "Status of sanitation (pre SBM)",
+     "type": "F",
+     "value": 808,
+     "unit": "households"
+    },
+    "Shared toilet": {
+     "section": "Status of sanitation (pre SBM)",
+     "type": "F",
+     "value": 2,
+     "unit": "households"
+    },
+    "Household Toilet under SBM": {
+     "section": "Status of sanitation (post SBM)",
+     "type": "F",
+     "value": 146,
+     "unit": "households"
+    },
+    "Own Toilet Available": {
+     "section": "Status of sanitation (post SBM)",
+     "type": "F",
+     "value": 664,
+     "unit": "households"
+    },
+    "Remaining Use CTB's": {
+     "section": "Status of sanitation (post SBM)",
+     "type": "F",
+     "value": 662,
+     "unit": "households"
+    },
+    "Yes, interested in HH toilet": {
+     "section": "Status of sanitation (post SBM)",
+     "type": "F",
+     "value": 323,
+     "unit": "households"
+    },
+    "Dambar road": {
+     "section": "Road & access information",
+     "type": "C",
+     "value": 3511.1,
+     "unit": "m"
+    },
+    "Paving block": {
+     "section": "Road & access information",
+     "type": "C",
+     "value": 292.2,
+     "unit": "m"
+    },
+    "Kutcha road": {
+     "section": "Road & access information",
+     "type": "C",
+     "value": 649.1,
+     "unit": "m"
+    },
+    "Drainage line 12inch": {
+     "section": "Drainage/open gutter information",
+     "type": "C",
+     "value": 4570.8,
+     "unit": "m"
+    },
+    "Drainage line 18inch": {
+     "section": "Drainage/open gutter information",
+     "type": "C",
+     "value": 887.4,
+     "unit": "m"
+    },
+    "Existing Drainage Line": {
+     "section": "Drainage/open gutter information",
+     "type": "C",
+     "value": 5056.0,
+     "unit": "m"
+    },
+    "Manholes": {
+     "section": "Drainage/open gutter information",
+     "type": "C",
+     "value": 22.0,
+     "unit": "count"
+    },
+    "Chambers": {
+     "section": "Drainage/open gutter information",
+     "type": "C",
+     "value": 770.0,
+     "unit": "count"
+    },
+    "Open Gutter": {
+     "section": "Drainage/open gutter information",
+     "type": "C",
+     "value": 54.4,
+     "unit": "m"
+    },
+    "Location of the Water tanks": {
+     "section": "Locations of Water Sources",
+     "type": "C",
+     "value": 2.0,
+     "unit": "count"
+    },
+    "Location of the Water standposts": {
+     "section": "Locations of Water Sources",
+     "type": "C",
+     "value": 37.0,
+     "unit": "count"
+    },
+    "Data Not Available Water": {
+     "section": "Locations of Water Sources",
+     "type": "F",
+     "value": 2,
+     "unit": "households"
+    },
+    "HH's using Individual connection": {
+     "section": "Households Using Water Sources",
+     "type": "F",
+     "value": 1032,
+     "unit": "households"
+    },
+    "HH's using  Shared connection": {
+     "section": "Households Using Water Sources",
+     "type": "F",
+     "value": 437,
+     "unit": "households"
+    },
+    "HH's using  Water standpost": {
+     "section": "Households Using Water Sources",
+     "type": "F",
+     "value": 3,
+     "unit": "households"
+    },
+    "Location of the Open garbage": {
+     "section": "Facility of solid waste collection",
+     "type": "C",
+     "value": 17.0,
+     "unit": "count"
+    },
+    "HH's using  ULB service": {
+     "section": "Facility of solid waste collection",
+     "type": "F",
+     "value": 867,
+     "unit": "households"
+    },
+    "HH's using Garbage bin": {
+     "section": "Facility of solid waste collection",
+     "type": "F",
+     "value": 125,
+     "unit": "households"
+    },
+    "HH's using  Open space": {
+     "section": "Facility of solid waste collection",
+     "type": "F",
+     "value": 480,
+     "unit": "households"
+    },
+    "Data Not Available Waste": {
+     "section": "Facility of solid waste collection",
+     "type": "F",
+     "value": 2,
+     "unit": "households"
+    },
+    "Electric DP": {
+     "section": "Electricity information",
+     "type": "C",
+     "value": 8.0,
+     "unit": "count"
+    },
+    "Location of the Light pole": {
+     "section": "Electricity information",
+     "type": "C",
+     "value": 133.0,
+     "unit": "count"
+    },
+    "Location of the  Supply pole": {
+     "section": "Electricity information",
+     "type": "C",
+     "value": 15.0,
+     "unit": "count"
+    }
+   }
+  },
+  "list": [
+   {
+    "name": "Hanuman Nagar, Paud Phata",
+    "hhs": "0",
+    "houses": "0",
+    "year": null,
+    "current": false
+   },
+   {
+    "name": "Jaibhawani Nagar, Paud Road",
+    "hhs": "1,843",
+    "houses": "1,843",
+    "year": 2015,
+    "current": false
+   },
+   {
+    "name": "Kelewadi , Paud Phata",
+    "hhs": "0",
+    "houses": "0",
+    "year": null,
+    "current": false
+   },
+   {
+    "name": "Kishkindha Nagar, Paud Road",
+    "hhs": "1,883",
+    "houses": "1,883",
+    "year": 2015,
+    "current": true
+   },
+   {
+    "name": "More Shramik Vasahat , Paud Phata",
+    "hhs": "517",
+    "houses": "517",
+    "year": 2015,
+    "current": false
+   },
+   {
+    "name": "Rajiv Gandhi Vasahat , Paud Phata",
+    "hhs": "0",
+    "houses": "0",
+    "year": null,
+    "current": false
+   },
+   {
+    "name": "Rautwadi, Paud Phata",
+    "hhs": "0",
+    "houses": "0",
+    "year": null,
+    "current": false
+   },
+   {
+    "name": "Sutardara Kothrud",
+    "hhs": "0",
+    "houses": "0",
+    "year": null,
+    "current": false
+   }
+  ]
+ }
+};
+var q = new URLSearchParams(location.search), level = q.get('level') || 'city', phone = q.get('view') === 'phone';
+document.documentElement.setAttribute('data-theme', q.get('theme') || 'light');
+document.querySelectorAll('[data-t]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.t === (q.get('theme') || 'light'))); });
+if (q.get('swap')) document.body.classList.add('swap');
+if (q.get('pal')) document.body.classList.add('pal-' + q.get('pal'));
+if (phone) document.body.classList.add('phone', 'ps-' + (q.get('ps') || 'insights'));
+document.getElementById('mapimg').src = 'maps/' + (phone ? 'phone' : 'desk') + '-' + level + '.jpg';
+
+var SWAP = '<svg viewBox="0 0 24 24"><path d="M7 4 3 8l4 4"/><path d="M3 8h13"/><path d="m17 20 4-4-4-4"/><path d="M21 16H8"/></svg>';
+var HIDE = '<svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>';
+if (phone) HIDE = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+var SEARCH = '<div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+function ph(title, count) {
+  return '<div class="ph"><h2>' + title + (count ? '<small>' + count + '</small>' : '') + '</h2><button class="icon-btn swap" type="button" title="Swap sides" aria-label="Swap sides">' + SWAP + '</button><button class="icon-btn" type="button" title="Hide panel" aria-label="Hide panel">' + HIDE + '</button></div>';
+}
+function tiles(t) { return '<div class="tiles">' + t.map(function (x) { return '<div class="tile"><b>' + x[0] + '</b><span>' + x[1] + '</span></div>'; }).join('') + '</div>'; }
+function dl(rows) { return '<dl class="dl">' + rows.map(function (r) { return '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>'; }).join('') + '</dl>'; }
+var CHEV = '<svg class="chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>';
+function box(title, note, body, open) { return '<div class="box' + (open ? ' open' : '') + '"><button type="button" class="bh" aria-expanded="' + (open ? 'true' : 'false') + '">' + CHEV + '<b>' + title + '</b><small>' + (note || '') + '</small></button><div class="bb">' + body + '</div></div>'; }
+function age(y) { return y && 2026 - y > 5 ? ', <span class="age">' + (2026 - y) + ' yrs old</span>' : ''; }
+
+var crumbs = { city: ['<b>Pune</b>'], ward: ['<a href="#">Pune</a>', '<b>Kothrud Bawdhan</b>'],
+  slum: ['<a href="#">Pune</a>', '<a href="#">Kothrud Bawdhan</a>', '<a href="#">Prabhag no.11</a>', '<b>Kishkindha Nagar, Paud Road</b>'] }[level];
+document.getElementById('crumbs').innerHTML = '<a href="#">Home</a><span class="sep">›</span>' + crumbs.join('<span class="sep">›</span>');
+document.getElementById('ptitle').textContent = { city: 'Pune', ward: 'Kothrud Bawdhan', slum: 'Kishkindha Nagar' }[level];
+
+/* ---------- list panel ---------- */
+var L = document.getElementById('listPanel'), h = '';
+if (level === 'slum') {
+  var lay = DATA.slum.panel.layers;
+  function li(name, sw, on, label) { var v = lay[name] ? Math.round(lay[name].value) : 0; if (!v) return '';
+    return '<label class="litem"><input type="checkbox" role="switch" class="tg"' + (on ? ' checked' : '') + '><span class="sw" style="background:' + sw + '"></span>' + (label || name) + '<span class="ct">' + v.toLocaleString('en-IN') + '</span></label>'; }
+  var G = [
+    ['Occupancy', 'houses', li('Occupied house', 'var(--blue)', 1, 'Occupied') + li('Locked house', 'var(--yellow)', 1, 'Locked') + li('Unoccupied house', 'var(--grey-fill)', 1, 'Unoccupied'), true, '3 on'],
+    ['Ownership', 'households', li('Own house', '#7d8fb8') + li('Tenant', '#b8a27d'), false, '2 layers'],
+    ['Type of house', 'households', li('Pucca', '#8aa08f') + li('Semi-pucca', '#b9c4ae') + li('Kutcha', '#c9a98a'), false, '3 layers'],
+    ['Toilets', 'households', li('Own Toilet Available', '#8a92d4', 0, 'Own toilet') + li('Household Toilet under SBM', '#5e6ab8', 0, 'Built under SBM') + li("Remaining Use CTB's", '#c9a98a', 0, 'Use a toilet block') + li('Community toilet block', '#6f6f6f', 0, 'Toilet blocks (map)'), false, '4 layers'],
+    ['Water', 'households', li("HH's using Individual connection", '#7fa6c9', 0, 'Own tap') + li("HH's using  Shared connection", '#a9c3d9', 0, 'Shared tap') + li('Location of the Water standposts', '#4f7aa1', 0, 'Standposts (map)'), false, '3 layers'],
+    ['Roads and drains', 'metres', li('Dambar road', '#6d6d6d', 0, 'Dambar road') + li('Kutcha road', '#c9a98a', 0, 'Kutcha road') + li('Existing Drainage Line', '#7fa6c9', 0, 'Drainage line') + li('Open Gutter', '#c9a98a', 0, 'Open gutter'), false, '4 layers']];
+  h = ph('Kishkindha Nagar') + '<div class="tabs" role="tablist"><button role="tab" aria-selected="true">Map layers</button><button role="tab" aria-selected="false">Slums nearby <small>8</small></button></div><div class="pbody">' +
+    '<div class="tools">' + SEARCH + 'Find a layer or house number</div></div>' +
+    G.map(function (g) { return box(g[0], g[4], '<div class="note" style="margin:4px 0 2px">' + g[1] + '</div>' + g[2], g[3]); }).join('') +
+    '</div><div class="pfoot"><button class="btn" type="button" style="flex:1">View factsheet</button><button class="btn" type="button">Clear layers</button></div>';
+} else {
+  /* City and ward: the slum list is the main thing; everything else sits in one "More" drop-down at the bottom. */
+  var slums = level === 'city' ? DATA.city.slums : DATA.ward.list;
+  var maxh = Math.max.apply(null, slums.map(function (x) { return x.hh || 0; })) || 1;
+  var srow = function (x) {
+    var where = level === 'city' ? x.aw : x.ew.replace(' Electoral Ward', '');
+    return '<li class="' + (/Kishkindha/.test(x.name) && level === 'ward' ? 'cur' : '') + '"><div class="nm">' + x.name + '</div><div class="sub"><span>' + where + '</span><span>' +
+      (x.hh ? '<b>' + x.hhs + '</b> hh · ' + x.year : 'No survey') + '</span></div><div class="mbar"><i style="width:' + Math.max(2, Math.round(100 * (x.hh || 0) / maxh)) + '%"></i></div></li>';
+  };
+  var wards = DATA.city.list;
+  var wardRows = '<ul class="items">' + wards.map(function (x) { return '<li><div class="nm">' + x.name + '</div><div class="sub"><span><b>' + x.slums + '</b> slums</span><span><b>' + x.hhs + '</b> households</span></div></li>'; }).join('') + '</ul>';
+  var key = '<label class="litem"><input type="checkbox" role="switch" class="tg" checked><span class="sw" style="background:#BFFFD0"></span>Ward boundaries</label>' +
+    '<label class="litem"><input type="checkbox" role="switch" class="tg" checked><span class="sw" style="background:#FFA3A3;border:2px solid #FF0000"></span>Household data available</label>' +
+    '<label class="litem"><input type="checkbox" role="switch" class="tg" checked><span class="sw" style="background:#A3A3FF;border:2px solid #3232FF"></span>Household data not available</label>' +
+    '<label class="litem"><input type="checkbox" role="switch" class="tg" checked><span class="sw" style="background:#fff3a3;border:2px solid #e6c800"></span>Now in slum redevelopment</label>';
+  h = ph(level === 'city' ? 'Slums in Pune' : 'Slums in Kothrud Bawdhan', slums.length) +
+      '<div class="pbody slist"><div class="tools">' + SEARCH + 'Search slums</div><select aria-label="Sort"><option>Most households</option><option>Name</option><option>Oldest survey</option></select></div>' +
+      '<ul class="items">' + slums.map(srow).join('') + '</ul></div>' +
+      '<div class="more-wrap"><button type="button" class="more-btn" aria-expanded="false">' + CHEV.replace('class="chev"', 'class="chev up"') + '<b>More</b><small>' + (level === 'city' ? 'admin wards, map key, filters' : 'electoral wards, map key, filters') + '</small></button>' +
+      '<div class="more-menu">' +
+        box(level === 'city' ? 'Admin wards' : 'Electoral wards', level === 'city' ? wards.length : 3, level === 'city' ? wardRows : '<ul class="items"><li><div class="nm">Prabhag no.11</div></li><li><div class="nm">Prabhag no.10</div></li><li><div class="nm">Prabhag no.12</div></li></ul>', false) +
+        box('What the map shows', 'map key', key, false) +
+        box('Filter', 'survey year, status', '<div class="note">Survey year, household data, slum status</div>', false) +
+      '</div></div>';
+}
+L.innerHTML = h;
+
+/* ---------- stats panel ---------- */
+var P = document.getElementById('statsPanel'), s = '';
+if (level === 'slum') {
+  var d = DATA.slum.panel, occ = d.occupancy;
+  var cols = ['var(--blue)', 'var(--yellow)', 'var(--grey-fill)'];
+  function bars(rows, colours) { var t = rows.reduce(function (a, b) { return a + b[1]; }, 0) || 1;
+    return '<div class="stack">' + rows.map(function (r, i) { return '<i style="width:' + (100 * r[1] / t) + '%;background:' + colours[i] + '"></i>'; }).join('') + '</div><div class="lg">' +
+      rows.map(function (r, i) { return '<span><i class="sw" style="background:' + colours[i] + '"></i>' + r[0] + ' <b>' + r[1].toLocaleString('en-IN') + '</b></span>'; }).join('') + '</div>'; }
+  s = ph('Slum summary') + '<div class="pbody"><div class="eyebrow">Slum · Prabhag no.11 · Kothrud Bawdhan</div><div class="title">' + d.name + '</div>' +
+    '<p class="desc">Established in 1970; covers 38,274 sq m (3.8 hectares) with an estimated 9,160 people in 1,832 structures.</p>' +
+    tiles([['9,160', 'people (estimate)'], [d.houses, 'houses on the map'], [d.households, 'households surveyed'], ['467', 'houses per hectare']]) +
+    dl([['Survey', '2015–2026, mostly in 2015, <span class="age">11 yrs old</span>'], ['Old answers', '<b>97%</b> of answers 5+ yrs old'], ['Map', 'date not recorded']]) +
+    box('Occupancy', '1,474 occupied', bars(occ, cols), true) +
+    box('Toilets', '662 use a block', bars(d.toilets, ['#8a92d4', '#5e6ab8', '#c9a98a']), false) +
+    box('Type of house', '150 kutcha', bars(d.house_type, ['#8aa08f', '#b9c4ae', '#c9a98a']), false) +
+    box('Key numbers', 'vs Prabhag no.11', '<table class="kn"><tr><th></th><th>Here</th><th>Ward</th></tr>' +
+      d.key.map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td><td class="p">' + r[2] + '</td></tr>'; }).join('') + '</table>', false) +
+    '<div class="note" style="margin-top:6px"><span class="link">How this slum compares</span> with its ward and Pune</div></div>' +
+    '<div class="pfoot"><button class="btn" type="button" style="flex:1">View factsheet</button><button class="btn" type="button">Download</button></div>';
+} else {
+  var p = level === 'city' ? DATA.city.panel : DATA.ward.panel;
+  s = ph(level === 'city' ? 'City summary' : 'Ward summary') + '<div class="pbody"><div class="eyebrow">' + p.eyebrow + '</div><div class="title">' + p.title + '</div><div class="subt">' + p.subtitle + '</div>' +
+    tiles(p.tiles) + dl(p.dates);
+  if (p.insights && p.insights.length) s += box('What stands out', p.insights.length + ' findings', '<ul class="ins" style="margin-top:6px">' + p.insights.map(function (c) {
+      return '<li><p>' + c.text + '</p><div class="meta">' + c.basis + ' · ' + (c.years ? 'survey ' + (c.years[0] === c.years[1] ? c.years[0] : c.years[0] + '–' + c.years[1]) + age(c.years[0]) : 'map date not recorded') + '</div></li>'; }).join('') + '</ul>', true);
+  if (p.rank) { var mx = Math.max.apply(null, p.rank.rows.map(function (r) { return r.value; })) || 1;
+    s += box('Where to act first', p.rank.rows[0].name, '<div class="note">' + p.rank.measure + '</div><ol class="rank">' + p.rank.rows.map(function (r) {
+      return '<li><span class="nm">' + r.name + '</span><span class="v">' + r.label + '</span><span class="mbar"><i style="width:' + Math.max(3, Math.round(100 * r.value / mx)) + '%"></i></span></li>'; }).join('') + '</ol>', false); }
+  if (p.keyNumbers) { var kr = p.keyNumbers.rows.filter(function (r) { return r.length > 1; });
+    s += box('Key numbers', kr.length + ' figures', '<table class="kn">' + (p.keyNumbers.parent ? '<tr><th></th><th>Here</th><th>' + p.keyNumbers.parent + '</th></tr>' : '') +
+      kr.map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td>' + (p.keyNumbers.parent ? '<td class="p">' + r[2] + '</td>' : '') + '</tr>'; }).join('') + '</table>', false); }
+  s += box('By topic', 'toilets, water, waste…', '<div class="note">Totals of every map layer, by topic</div>', false) + '</div>';
+}
+P.innerHTML = s;
+document.querySelectorAll('.more-btn').forEach(function (b) { b.addEventListener('click', function () { var x = b.parentNode.classList.toggle('open'); b.setAttribute('aria-expanded', String(x)); }); });
+if (q.get('more')) document.querySelectorAll('.more-btn').forEach(function (b) { b.click(); });
+document.querySelectorAll('.box>button.bh').forEach(function (b) { b.addEventListener('click', function () { var x = b.parentNode.classList.toggle('open'); b.setAttribute('aria-expanded', String(x)); }); });
+
+/* ---------- legend ---------- */
+var lg = level === 'slum'
+  ? [['var(--blue)', 'Occupied'], ['var(--yellow)', 'Locked'], ['var(--grey-fill)', 'Unoccupied'], ['transparent;border:2px solid var(--yellow)', 'Slum boundary']]
+  : [['#FFA3A3;border:2px solid #FF0000', 'Household data available'], ['#A3A3FF;border:2px solid #3232FF', 'Household data not available'], ['#fff3a3;border:2px solid #e6c800', 'Now in slum redevelopment']];
+document.getElementById('legend').innerHTML = lg.map(function (x) { return '<span><i class="sw" style="background:' + x[0] + '"></i>' + x[1] + '</span>'; }).join('');
+</script>
+</body>
+</html>

@@ -1,0 +1,243 @@
+<title>Home Page Redesign</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700&display=swap">
+<style>
+/* Layout: one reading column for prose; a wide viewer for the screenshots; colours follow the proposal itself:
+   soft plain colours (no black, no pure white), Shelter blue and yellow as secondary. Light only, by the owner's choice; the viewer shows dark mode. */
+:root {
+  --bg: #e9ece8; --surface: #f6f7f4; --ink: #353b37; --ink-soft: #4f5651; --ink-faint: #78807a; --line: #d9ddd6;
+  --blue: #34429a; --blue-soft: #e1e4f0; --yellow: #e8b923; --yellow-soft: #f4ead0; --sel: #dde2da;
+  color-scheme: light;
+  --font-display: "Montserrat", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 64px;
+}
+.wrap { max-width: 1120px; margin: 0 auto; }
+.prose { max-width: 68ch; }
+h1, h2, h3 { font-family: var(--font-display); color: var(--ink); text-wrap: balance; line-height: 1.2; margin: 0; }
+h1 { font-size: clamp(2rem, 4.5vw, 2.9rem); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: clamp(1.4rem, 2.6vw, 1.8rem); font-weight: 700; margin-bottom: 12px; }
+h3 { font-size: 1.05rem; font-weight: 700; }
+p { margin: 0 0 14px; }
+.eyebrow { font-size: 0.78rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-faint); margin-bottom: 10px; display: flex; gap: 10px; align-items: center; }
+.eyebrow::before { content: ""; width: 3px; height: 16px; border-radius: 2px; background: var(--yellow); }
+header.top { padding-block: 44px 26px; border-bottom: 1px solid var(--line); margin-bottom: 40px; }
+header.top .lede { font-size: 1.15rem; color: var(--ink-soft); margin-top: 14px; max-width: 62ch; }
+.meta { font-size: 0.85rem; color: var(--ink-faint); margin-top: 14px; }
+section { margin-bottom: 56px; }
+figure { margin: 0; }
+figure img { display: block; width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); }
+figcaption { font-size: 0.85rem; color: var(--ink-soft); margin-top: 6px; }
+figcaption b { color: var(--ink); }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+/* viewer */
+.viewer { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-bottom: 12px; }
+.ctl { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--ink-faint); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { font: inherit; font-size: 0.86rem; padding: 5px 12px; border: 0; background: var(--surface); color: var(--ink-soft); cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--sel); color: var(--ink); font-weight: 600; }
+.seg button:disabled { opacity: .4; cursor: default; }
+.seg button:focus-visible, summary:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.stage { display: flex; justify-content: center; background: var(--bg); border-radius: 8px; padding: 10px; }
+.stage img { display: block; max-width: 100%; height: auto; border-radius: 6px; border: 1px solid var(--line); }
+.stage.phone img { max-width: 390px; }
+.caption { font-size: 0.9rem; color: var(--ink-soft); margin: 10px 2px 0; }
+
+/* lists and cards */
+.changes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.change { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+.change h3 { margin-bottom: 6px; }
+.change p { margin: 0; font-size: 0.93rem; color: var(--ink-soft); }
+.legend-row { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 0.9rem; color: var(--ink-soft); margin-top: 10px; }
+.legend-row span { display: inline-flex; align-items: center; gap: 7px; }
+.ic { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 4px; flex: none; }
+.ic svg { width: 12px; height: 12px; }
+.ic.sl { background: var(--blue-soft); color: var(--blue); }
+.ic.cw { background: var(--yellow-soft); color: #7a5c00; }
+
+.swatches { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.swatches th, .swatches td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.swatches th { font-weight: 600; color: var(--ink-faint); font-size: 0.8rem; text-transform: uppercase; letter-spacing: .05em; }
+.sw { display: inline-flex; align-items: center; gap: 8px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; }
+.sw i { width: 22px; height: 22px; border-radius: 5px; border: 1px solid var(--line); display: inline-block; }
+.scroll { overflow-x: auto; }
+
+.callout { border-left: 3px solid var(--yellow); background: var(--surface); padding: 14px 16px; border-radius: 0 8px 8px 0; margin: 18px 0 0; border-top: 1px solid var(--line); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.callout p:last-child { margin-bottom: 0; }
+table.simple { border-collapse: collapse; font-size: 0.9rem; width: 100%; }
+table.simple th, table.simple td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.simple th { font-size: 0.8rem; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .05em; }
+.decisions { display: grid; gap: 12px; }
+.decision { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; }
+.decision h3 { font-size: 1rem; margin-bottom: 4px; }
+.decision p { margin: 0; font-size: 0.93rem; color: var(--ink-soft); }
+.done { font-size: 0.8rem; font-weight: 600; color: var(--blue); margin-left: 8px; }
+ol.next { padding-left: 20px; }
+ol.next li { margin-bottom: 8px; }
+ol.next li b { color: var(--ink); }
+@media (max-width: 860px) {
+  .pair, .changes { grid-template-columns: minmax(0, 1fr); }
+}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">Shelter Associates · Public website · Proposal</div>
+    <h1>A new home page</h1>
+    <p class="lede">One screen that shows where we work: a map of India with our three states, and every city we have surveyed, in Shelter's own colours, in light and dark.</p>
+    <p class="meta">Prepared 29 November 2026 · Mockups use the real figures shown on the home page today · Nothing has been built yet</p>
+  </header>
+
+  <section>
+    <h2>Today and proposed</h2>
+    <div class="prose"><p>Today the page is a list of city cards in alphabetical order, with two bright blue buttons on every card and a separate column for the city-wide surveys. It doesn't say where in India we work, and two cities with survey data (Sangli, Ichalkaranji) have no card.</p></div>
+    <div class="pair">
+      <figure><img src="img/home-now-desktop.jpg" alt="Today's home page: statistics bar and city cards with blue Dashboard and Spatial Data buttons" loading="lazy" width="1440" height="1000"><figcaption><b>Today.</b> Navy and bright blue buttons on every card; no geography.</figcaption></figure>
+      <figure><img id="pairNew" src="img/home-new-light-1366.jpg" alt="Proposed home page: map of India on the left, all 14 city cards on the right" loading="lazy" width="1366" height="657"><figcaption><b>Proposed.</b> All 14 cities and the map of India on one laptop screen.</figcaption></figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>Try the views</h2>
+    <div class="prose"><p>Clicking a state zooms the map into it, lists its cities beside the map and shows only that state's cards. The All India button zooms back out. Cards size themselves to how many there are: nine Maharashtra cities sit five and four, and Tamil Nadu's single city keeps a normal card size instead of stretching across the page.</p></div>
+    <div class="viewer">
+      <div class="controls">
+        <div class="ctl">Map<div class="seg" role="group" aria-label="Map view">
+          <button type="button" data-k="view" data-v="" aria-pressed="true">All India</button>
+          <button type="button" data-k="view" data-v="-mh" aria-pressed="false">Maharashtra</button>
+          <button type="button" data-k="view" data-v="-up" aria-pressed="false">Uttar Pradesh</button>
+          <button type="button" data-k="view" data-v="-tn" aria-pressed="false">Tamil Nadu</button></div></div>
+        <div class="ctl">Theme<div class="seg" role="group" aria-label="Theme">
+          <button type="button" data-k="theme" data-v="light" aria-pressed="true">Light</button>
+          <button type="button" data-k="theme" data-v="dark" aria-pressed="false">Dark</button></div></div>
+        <div class="ctl">Screen<div class="seg" role="group" aria-label="Screen size">
+          <button type="button" data-k="size" data-v="1366" aria-pressed="true">Laptop</button>
+          <button type="button" data-k="size" data-v="1920" aria-pressed="false">Desktop</button>
+          <button type="button" data-k="size" data-v="mobile" aria-pressed="false">Phone</button></div></div>
+      </div>
+      <div class="stage" id="stage"><img id="shot" src="img/home-new-light-1366.jpg" alt=""></div>
+      <p class="caption" id="cap"></p>
+    </div>
+  </section>
+
+  <section>
+    <h2>What changes</h2>
+    <div class="changes">
+      <div class="change"><h3>Plain, soft colours</h3><p>No black and no pure white: a soft grey-green page, off-white cards and dark grey text. Shelter blue marks the states we work in and slum-level work; yellow marks the callouts and city-wide work. No bright buttons and no pill shapes.</p></div>
+      <div class="change"><h3>A map of India first</h3><p>"Our presence across geographies", drawn like the existing artwork: grey states, our three states in blue, callouts with a yellow bar. Each city is a dot.</p></div>
+      <div class="change"><h3>Every city on one screen</h3><p>Totals in one row, then all 14 cities grouped by state, five to a row, each with its households surveyed (the three city-wide towns included) and each state with its total. Checked on a 1366×768 laptop, a 1440×900 screen and a full HD desktop with no scrolling.</p></div>
+      <div class="change"><h3>One button per city</h3><p>Each card has a single "Open map" button. The Dashboard link is removed from the public page.</p></div>
+      <div class="change"><h3>What kind of work, at a glance</h3><p>An icon on every card and dot says whether we surveyed slum by slum or the whole town.</p>
+        <div class="legend-row">
+          <span><span class="ic sl"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5V20h-6.5v-5.5h-5V20H3z"/></svg></span>Slum-level: 11 cities</span>
+          <span><span class="ic cw"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 6.2 9 4l6 2.2L21 4v13.8L15 20l-6-2.2L3 20zM9 6.3v9.4l6 2.1V8.4z"/></svg></span>City-wide: Banthara, Mohanlalganj, RamSanehi Ghat</span>
+        </div></div>
+      <div class="change"><h3>Light and dark</h3><p>Light is the default. Dark mode is plain greys, and a Light | Dark switch in the header lets visitors choose.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>The map</h2>
+    <div class="pair">
+      <figure><img src="img/india-map-light.png" alt="Map of India in light mode with Maharashtra, Uttar Pradesh and Tamil Nadu in blue and callouts" loading="lazy" width="660" height="1150"><figcaption><b>Light.</b> Grey states, white borders, our states in Shelter blue.</figcaption></figure>
+      <figure><img src="img/india-map-dark.png" alt="The same map in dark mode" loading="lazy" width="660" height="1150"><figcaption><b>Dark.</b> Plain greys, with the same blue and yellow toned down slightly.</figcaption></figure>
+    </div>
+    <div class="callout prose">
+      <p><b>The border has to be the official one.</b> A map of India on a public Indian website must show the boundary as the Survey of India publishes it. The mockup uses boundaries from the DataMeet India community, which follow the Survey of India boundary, and credits them under the map as their licence requires. Before launch, someone at Shelter should compare the outline with the Survey of India map.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Colours</h2>
+    <div class="scroll">
+      <table class="swatches">
+        <thead><tr><th>Used for</th><th>Light</th><th>Dark</th></tr></thead>
+        <tbody>
+          <tr><td>Page / cards</td><td><span class="sw"><i style="background:#e9ece8"></i>#e9ece8 / #f6f7f4</span></td><td><span class="sw"><i style="background:#202020"></i>#202020 / #2a2a2a</span></td></tr>
+          <tr><td>Headings and numbers (not black)</td><td><span class="sw"><i style="background:#353b37"></i>#353b37</span></td><td><span class="sw"><i style="background:#ededed"></i>#ededed</span></td></tr>
+          <tr><td>Buttons and selected theme</td><td><span class="sw"><i style="background:#e2e6df"></i>#e2e6df</span></td><td><span class="sw"><i style="background:#333333"></i>#333333</span></td></tr>
+          <tr><td>Secondary blue: our states, slum-level work, selected tab</td><td><span class="sw"><i style="background:#34429a"></i>#34429a</span></td><td><span class="sw"><i style="background:#8a92d4"></i>#8a92d4</span></td></tr>
+          <tr><td>Secondary yellow: callouts, city-wide work</td><td><span class="sw"><i style="background:#e8b923"></i>#e8b923</span></td><td><span class="sw"><i style="background:#e9bd16"></i>#e9bd16</span></td></tr>
+          <tr><td>Other states on the map</td><td><span class="sw"><i style="background:#c3c8c1"></i>#c3c8c1</span></td><td><span class="sw"><i style="background:#575757"></i>#575757</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="caption">Blue and yellow are read off the "Our presence across geographies" artwork. If Shelter has a brand guide with exact values, those replace these.</p>
+  </section>
+
+  <section>
+    <h2>Data to fix first</h2>
+    <table class="simple">
+      <thead><tr><th>What</th><th>Problem</th></tr></thead>
+      <tbody>
+        <tr><td>State of each city</td><td>Missing for Pune, PCMC, Kolhapur, Navi Mumbai, Sangli, Thane and Panvel; misspelt for others; Nilgiri District is recorded under Maharashtra in one table.</td></tr>
+        <tr><td>Mohanlalganj City's boundary</td><td>Empty, so the mockup places its dot from the town's coordinates.</td></tr>
+        <tr><td>Sangli, Ichalkaranji</td><td>Have survey figures but no card today. The mockup shows them, so the cards add up to the 653 slums in the total.</td></tr>
+        <tr><td>Households for four cities</td><td>The home page data leaves out the households surveyed in Mohanlalganj City (11,241), Banthara Town (8,855), RamSanehi Ghat (5,878) and Ichalkaranji (5,550). Our survey records have them; the mockup shows them, so the total becomes 3,27,476.</td></tr>
+        <tr><td>Work type</td><td>The three city-wide cards are typed into the page. Recording "slum-level" or "city-wide" with each city keeps the icon and the map dot right.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Also proposed for the map page</h2>
+    <ol class="next prose">
+      <li><b>Close a data gap:</b> some household layers marked login-only are shown to public visitors.</li>
+      <li><b>Small fixes:</b> a typo in the map legend, a quieter breadcrumb, tidier slum descriptions.</li>
+      <li><b>Phone layout:</b> today the side panel falls off the screen on a phone.</li>
+      <li><b>Shareable links</b> to a ward or slum, and <b>search for a slum by name</b> on the map.</li>
+      <li><b>Survey age shading</b> to show where re-surveys are due, and <b>map upload dates</b>.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Decisions needed</h2>
+    <div class="decisions">
+      <div class="decision"><h3>Map style <span class="done">Decided: outline map</span></h3><p>Still needed: one person to check the border against the Survey of India map before launch.</p></div>
+      <div class="decision"><h3>Exact brand colours</h3><p>Confirm the blue and yellow values, or share the brand guide.</p></div>
+      <div class="decision"><h3>Cards for Sangli and Ichalkaranji</h3><p>Show them, as in the mockup, or keep them hidden.</p></div>
+      <div class="decision"><h3>"Toilets built"</h3><p>Confirm that the toilets total means toilets built.</p></div>
+      <div class="decision"><h3>Dark mode at launch <span class="done">Decided: light by default</span></h3><p>Dark mode in plain greys stays available from the switch; confirm it ships at launch or later.</p></div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  var state = { view: "", theme: "light", size: "1366" };
+  var VIEW = { "": "all of India", "-mh": "zoomed into Maharashtra", "-up": "zoomed into Uttar Pradesh", "-tn": "zoomed into Tamil Nadu" };
+  var SIZE = { "1366": "a 1366×768 laptop", "1920": "a full HD desktop", "mobile": "a phone" };
+  function render() {
+    var phone = state.size === "mobile";
+    var src = phone ? "img/home-new-mobile-" + state.theme + ".png" : "img/home-new-" + state.theme + "-" + state.size + state.view + ".jpg";
+    var shot = document.getElementById("shot");
+    shot.src = src;
+    shot.alt = "Proposed home page, " + state.theme + " mode, " + (phone ? "" : VIEW[state.view] + ", ") + "on " + SIZE[state.size];
+    document.getElementById("stage").classList.toggle("phone", phone);
+    document.getElementById("cap").textContent = (state.theme === "dark" ? "Dark" : "Light") + " mode on " + SIZE[state.size] +
+      (phone ? ". On a phone the map comes first and the cards follow, two to a row." : ", map " + VIEW[state.view] + ".");
+    document.querySelectorAll("[data-k]").forEach(function (b) {
+      b.setAttribute("aria-pressed", String(state[b.dataset.k] === b.dataset.v));
+      if (b.dataset.k === "view") b.disabled = phone && b.dataset.v !== "";
+    });
+    document.getElementById("pairNew").src = "img/home-new-" + state.theme + "-1366.jpg";
+  }
+  document.querySelectorAll("[data-k]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      state[b.dataset.k] = b.dataset.v;
+      if (state.size === "mobile") state.view = "";
+      render();
+    });
+  });
+  render();
+})();
+</script>

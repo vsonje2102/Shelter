@@ -1,0 +1,424 @@
+<title>Ward Summaries on the Map</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: one reading column (~68ch) for prose; wide figures break out to 1100px; walkthrough = level tabs with a large screenshot. */
+:root {
+  --bg: #f6f8fa;
+  --surface: #ffffff;
+  --ink: #1d2b36;
+  --ink-soft: #4f6170;
+  --ink-faint: #7b8b97;
+  --line: #dde4ea;
+  --brand: #1a5276;          /* the map's own heading blue */
+  --brand-soft: #e7f0f7;
+  --bar: #2e86c1;            /* single-hue data colour, same as the panel's ranking bars */
+  --attention: #9a6408;      /* "needs attention" / old-data amber (text-safe) */
+  --attention-bg: #fdf3e1;
+  --band: rgba(154, 100, 8, 0.08);
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1820; --surface: #16222c; --ink: #e4ebf0; --ink-soft: #a9b8c3; --ink-faint: #7f909c;
+    --line: #2a3945; --brand: #7fb6dc; --brand-soft: #1b2d3b; --bar: #5aa7dc;
+    --attention: #f0b54d; --attention-bg: #2d2412; --band: rgba(240, 181, 77, 0.10); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1820; --surface: #16222c; --ink: #e4ebf0; --ink-soft: #a9b8c3; --ink-faint: #7f909c;
+  --line: #2a3945; --brand: #7fb6dc; --brand-soft: #1b2d3b; --bar: #5aa7dc;
+  --attention: #f0b54d; --attention-bg: #2d2412; --band: rgba(240, 181, 77, 0.10); color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 64px;
+}
+.wrap { max-width: 1100px; margin: 0 auto; }
+.prose { max-width: 68ch; }
+h1, h2, h3 { font-family: var(--font-display); color: var(--ink); text-wrap: balance; line-height: 1.2; margin: 0; }
+h1 { font-size: clamp(2rem, 4.5vw, 3rem); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: clamp(1.45rem, 2.6vw, 1.9rem); font-weight: 600; margin-bottom: 12px; }
+h3 { font-size: 1.15rem; font-weight: 600; }
+p { margin: 0 0 14px; }
+.eyebrow { font-size: 0.78rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--brand); margin-bottom: 10px; }
+header.top { padding-block: 48px 28px; border-bottom: 1px solid var(--line); margin-bottom: 40px; }
+header.top .lede { font-size: 1.2rem; color: var(--ink-soft); margin-top: 14px; max-width: 60ch; }
+.meta { font-size: 0.85rem; color: var(--ink-faint); margin-top: 16px; }
+section { margin-bottom: 56px; }
+
+/* Before / after hero */
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 8px; }
+figure { margin: 0; }
+figure img { display: block; width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); }
+figcaption { font-size: 0.85rem; color: var(--ink-soft); margin-top: 6px; }
+figcaption b { color: var(--ink); }
+
+/* Three things the panel answers */
+.three { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 20px; }
+.three div { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; }
+.three h3 { font-size: 1rem; margin-bottom: 6px; color: var(--brand); }
+.three p { font-size: 0.93rem; color: var(--ink-soft); margin: 0; }
+
+/* Walkthrough tabs */
+.journey { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+.journey-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center; margin-bottom: 14px; }
+.path { font-size: 0.9rem; color: var(--ink-soft); }
+.path b { color: var(--ink); font-weight: 600; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.tabs button, .seg button {
+  font: inherit; font-size: 0.88rem; border: 1px solid var(--line); background: var(--bg); color: var(--ink-soft);
+  padding: 6px 12px; border-radius: 999px; cursor: pointer;
+}
+.tabs button[aria-selected="true"], .seg button[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: var(--surface); }
+.tabs button:focus-visible, .seg button:focus-visible, summary:focus-visible { outline: 3px solid var(--bar); outline-offset: 2px; }
+.level { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
+.level .shot { position: relative; }
+.seg { display: inline-flex; gap: 4px; margin-bottom: 8px; }
+.notes h3 { margin-bottom: 8px; }
+.notes ul { margin: 0 0 12px; padding-left: 18px; font-size: 0.93rem; color: var(--ink-soft); }
+.notes li { margin-bottom: 6px; }
+.notes li b { color: var(--ink); }
+details.panel-full { margin-top: 10px; font-size: 0.9rem; }
+details.panel-full summary { cursor: pointer; color: var(--brand); font-weight: 600; }
+details.panel-full img { width: 100%; max-width: 280px; margin-top: 10px; border-radius: 6px; border: 1px solid var(--line); }
+
+/* Findings */
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 14px 0 22px; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+.tile b { display: block; font-family: var(--font-display); font-size: 1.9rem; line-height: 1.1; color: var(--brand); font-variant-numeric: tabular-nums; }
+.tile span { font-size: 0.86rem; color: var(--ink-soft); }
+.finds { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.find { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; }
+.find h3 { margin-bottom: 10px; }
+.find ul { margin: 0; padding-left: 18px; font-size: 0.93rem; }
+.find li { margin-bottom: 8px; }
+.tag { display: inline-flex; align-items: center; gap: 4px; font-size: 0.78rem; font-weight: 600; color: var(--ink-soft); border: 1px solid var(--line); padding: 0 6px; border-radius: 4px; white-space: nowrap; }
+.tag svg { width: 12px; height: 12px; }
+
+/* Chart */
+.chart-box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px 18px 10px; margin: 18px 0; }
+.chart-box h3 { font-size: 1rem; }
+.chart-box .sub { font-size: 0.86rem; color: var(--ink-soft); margin: 2px 0 8px; }
+.chart-scroll { overflow-x: auto; }
+#ageChart { display: block; width: 100%; min-width: 520px; height: auto; }
+#ageChart text { font-family: var(--font-body); }
+#ageTip { position: fixed; pointer-events: none; background: var(--ink); color: var(--surface); font-size: 0.8rem; padding: 5px 8px; border-radius: 5px; white-space: nowrap; }
+.callout { border-left: 3px solid var(--attention); background: var(--attention-bg); padding: 14px 16px; border-radius: 0 8px 8px 0; margin: 18px 0; }
+.callout p:last-child { margin-bottom: 0; }
+
+table.simple { border-collapse: collapse; font-size: 0.88rem; width: 100%; }
+table.simple th, table.simple td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+table.simple td.n, table.simple th.n { text-align: right; font-variant-numeric: tabular-nums; }
+
+.list-plain { padding-left: 18px; }
+.list-plain li { margin-bottom: 8px; }
+.decisions { counter-reset: d; display: grid; gap: 12px; }
+.decision { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 18px; }
+.decision h3 { font-size: 1rem; margin-bottom: 4px; }
+.decision p { margin: 0; font-size: 0.93rem; color: var(--ink-soft); }
+.phases { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.phase { border-top: 3px solid var(--brand); background: var(--surface); border-radius: 0 0 8px 8px; padding: 14px 16px; border-left: 1px solid var(--line); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.phase.later { border-top-color: var(--line); }
+.phase h3 { font-size: 1rem; margin-bottom: 6px; }
+.phase p { font-size: 0.9rem; color: var(--ink-soft); margin: 0; }
+
+@media (max-width: 860px) {
+  .level { grid-template-columns: minmax(0, 1fr); }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .finds, .three, .phases, .pair { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">Shelter Associates · Public map · Proposal</div>
+    <h1>Ward summaries on the map</h1>
+    <p class="lede">Today the map explains a slum in detail but says nothing about a city or a ward. This proposal adds a short, dated summary at city, admin ward and electoral ward level, built only from information the map already shows.</p>
+    <p class="meta">Prepared 29 November 2026 · Examples use real data for Thane and Pune · Nothing has been built yet</p>
+  </header>
+
+  <section>
+    <h2>What changes</h2>
+    <div class="prose">
+      <p>When a visitor clicks a ward, the empty space to the right of the map will show what stands out in that ward, where to act first, and how old the information is. The map itself, the slum list and the slum panel stay as they are.</p>
+    </div>
+    <div class="pair">
+      <figure>
+        <img src="img/thane-admin-now.jpg" alt="Thane map at admin ward level today: map on the left, empty space on the right" loading="lazy" width="1170" height="1100">
+        <figcaption><b>Today.</b> Lokmanya Sawarkar Nagar, Thane. The right side is empty.</figcaption>
+      </figure>
+      <figure>
+        <img src="img/thane-admin-new.jpg" alt="Same view with the proposed summary filling the right side" loading="lazy" width="1170" height="1100">
+        <figcaption><b>Proposed.</b> The same view with the ward summary on the right.</figcaption>
+      </figure>
+    </div>
+    <div class="three">
+      <div><h3>What stands out</h3><p>Up to three places inside this area that are well above the area's own level on toilets, water, waste, roads or housing, and by how much.</p></div>
+      <div><h3>Where to act first</h3><p>The wards or slums with the most households affected, with the year each was surveyed. Click a row to go there on the map.</p></div>
+      <div><h3>Key numbers</h3><p>Thirteen everyday figures, each next to the ward above: own toilets, households per toilet block, own taps, door-to-door waste pickup, houses per hectare, tenants, locked or empty houses and more.</p></div>
+      <div><h3>How old the data is</h3><p>Every figure shows its survey year. Anything older than five years says so in plain words, so no one mistakes a 2016 survey for today.</p></div>
+    </div>
+    <div class="prose" style="margin-top:18px"><p>The panel uses the map's own plain style: white, grey lines and the map's dark blue. There are no warning colours, alert labels or symbols. A number that stands out is simply written in bold.</p></div>
+  </section>
+
+  <section>
+    <h2>Walk through it</h2>
+    <div class="prose"><p>Pick a city, then a level. Each view shows the real page with the proposed summary in place. Switch to "Today" to compare.</p></div>
+
+    <div class="journey" id="journey">
+      <div class="journey-head">
+        <div class="seg" role="group" aria-label="City">
+          <button type="button" id="city-thane" aria-pressed="true" data-city="thane">Thane</button>
+          <button type="button" id="city-pune" aria-pressed="false" data-city="pune">Pune</button>
+        </div>
+        <div class="tabs" role="tablist" aria-label="Level">
+          <button type="button" role="tab" id="tab-city" aria-selected="true" data-level="city">City</button>
+          <button type="button" role="tab" id="tab-admin" aria-selected="false" data-level="admin">Admin ward</button>
+          <button type="button" role="tab" id="tab-electoral" aria-selected="false" data-level="electoral">Electoral ward</button>
+          <button type="button" role="tab" id="tab-slum" aria-selected="false" data-level="slum">Slum</button>
+        </div>
+      </div>
+      <p class="path" id="path"></p>
+      <div class="level">
+        <div class="shot">
+          <div class="seg" role="group" aria-label="Version">
+            <button type="button" id="ver-new" aria-pressed="true" data-ver="new">Proposed</button>
+            <button type="button" id="ver-now" aria-pressed="false" data-ver="now">Today</button>
+          </div>
+          <figure><img id="shot" src="img/thane-city-new.jpg" alt="" width="1170" height="1100"></figure>
+        </div>
+        <div class="notes">
+          <h3 id="notes-title"></h3>
+          <ul id="notes"></ul>
+          <details class="panel-full" id="panel-details">
+            <summary>See the whole panel</summary>
+            <img id="panel-img" src="img/thane-city-panel.png" alt="The full summary panel" loading="lazy">
+          </details>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>What the summary already tells us</h2>
+    <div class="prose"><p>These are real results from the current data. They are the kind of statements the summary will make on its own, every night, for every ward.</p></div>
+    <div class="tiles">
+      <div class="tile"><b>1,25,496</b><span>houses mapped in Pune, in 301 of 423 slums</span></div>
+      <div class="tile"><b>54,289</b><span>houses mapped in Thane, in 34 of 204 slums</span></div>
+      <div class="tile"><b>38,838</b><span>Pune households still using a toilet block</span></div>
+      <div class="tile"><b>21,880</b><span>Thane households still using a toilet block</span></div>
+    </div>
+    <div class="chart-box">
+      <h3>Key numbers, city by city</h3>
+      <p class="sub">The same list appears for every admin ward and electoral ward, next to the figure for the area above it.</p>
+      <div class="chart-scroll"><table class="simple">
+        <thead><tr><th></th><th class="n">Thane</th><th class="n">Pune</th></tr></thead>
+        <tbody>
+          <tr><td>Households with their own toilet (incl. SBM)</td><td class="n">47%</td><td class="n">49%</td></tr>
+          <tr><td>Household toilets built under SBM</td><td class="n">7,565</td><td class="n">13,463</td></tr>
+          <tr><td>Households that want their own toilet</td><td class="n">15,431</td><td class="n">16,764</td></tr>
+          <tr><td>Households per toilet block</td><td class="n">126</td><td class="n">67</td></tr>
+          <tr><td>Households with their own tap</td><td class="n">90%</td><td class="n">89%</td></tr>
+          <tr><td>Households without a tap, per water point</td><td class="n">20</td><td class="n">9</td></tr>
+          <tr><td>Door-to-door waste pickup</td><td class="n">16%</td><td class="n">24%</td></tr>
+          <tr><td>Houses per garbage bin</td><td class="n">882</td><td class="n">376</td></tr>
+          <tr><td>Houses per hectare (how crowded: houses ÷ land inside the slum boundary)</td><td class="n">339</td><td class="n">287</td></tr>
+          <tr><td>Tenants</td><td class="n">26%</td><td class="n">15%</td></tr>
+          <tr><td>Locked or empty houses</td><td class="n">17%</td><td class="n">19%</td></tr>
+          <tr><td>Shops on the map</td><td class="n">4,269</td><td class="n">4,570</td></tr>
+          <tr><td>Light poles per 100 houses</td><td class="n">4</td><td class="n">5</td></tr>
+        </tbody>
+      </table></div>
+      <p class="sub">Percentages count only slums where at least half the families answered. "Per" figures count only slums where that facility is mapped. Like everything else here, most of these answers are 5+ years old (82% in Thane, 81% in Pune). One hectare is 10,000 sq m, about 2.5 acres; Ganesh Nagar in Thane covers 24.3 hectares.</p>
+    </div>
+    <div class="finds">
+      <div class="find">
+        <h3>Thane</h3>
+        <ul>
+          <li><b>Wagle Estate:</b> 7,476 households still use a toilet block, 82% against 53% for Thane. <span class="tag">Survey 2017–2023</span></li>
+          <li><b>Kalwa:</b> 710 households dump waste in the open, a gutter or a canal, 51% against 20%. <span class="tag">Survey 2024</span></li>
+          <li><b>Naupada:</b> 613 houses stand within 15 m of open garbage or an open-defecation spot, 9% against 4%.</li>
+          <li><b>83 Electoral Ward:</b> 355 families who use a toilet block live more than 100 m from the nearest one.</li>
+        </ul>
+      </div>
+      <div class="find">
+        <h3>Pune</h3>
+        <ul>
+          <li><b>Kasba Visheambagwada:</b> 3,188 households still use a toilet block, 86% against 51% for Pune.</li>
+          <li><b>Bhavani Peth:</b> 2,267 households dump waste in the open, 58% against 22%.</li>
+          <li><b>Warje Karvenagar:</b> 2,092 households have no tap of their own, 28% against 11%.</li>
+          <li><b>Bhim Nagar, Ghorpadi:</b> 456 households live in kutcha houses, 68% against 32% for its electoral ward. <span class="tag">Survey 2016</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>How old is our data?</h2>
+    <div class="prose">
+      <p>While building this, we checked when each family was actually surveyed. Most of what the map shows was collected years ago.</p>
+    </div>
+    <div class="tiles">
+      <div class="tile"><b>84%</b><span>of surveyed slums (257 of 306) were mostly surveyed more than 5 years ago</span></div>
+      <div class="tile"><b>81%</b><span>of all household answers in Pune and Thane are 5+ years old</span></div>
+      <div class="tile"><b>175</b><span>slums where the stored date gives the wrong survey year</span></div>
+      <div class="tile"><b>&lt;1%</b><span>of households answered the electricity question</span></div>
+    </div>
+
+    <div class="chart-box">
+      <h3>Slums by the year most of their families were surveyed</h3>
+      <p class="sub">Pune and Thane, 306 surveyed slums. The shaded part is more than five years old.</p>
+      <div class="chart-scroll"><svg id="ageChart" viewBox="0 0 760 270" role="img" aria-labelledby="ageChartTitle"><title id="ageChartTitle">Number of slums by main survey year, 2012 to 2026</title></svg></div>
+      <div id="ageTip" hidden></div>
+      <details class="panel-full">
+        <summary>Show as a table</summary>
+        <div class="chart-scroll"><table class="simple" id="ageTable"><thead><tr><th>Main survey year</th><th class="n">Slums</th><th class="n">Pune</th><th class="n">Thane</th></tr></thead><tbody></tbody></table></div>
+      </details>
+    </div>
+
+    <div class="callout prose">
+      <p><b>The date we were storing was the wrong date.</b> The system kept the day a record was loaded, not the day the family was surveyed. In Ganesh Nagar, Thane, 4,529 records carry 7 September 2021, the day they were imported, while the families were surveyed in 2018. The summary will use the real survey date and say so on screen.</p>
+      <p>The map layers (roads, drains, toilet blocks) have no date at all today. Until uploads start recording one, the summary will say "Map date: not recorded" rather than guess.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>What stays the same</h2>
+    <ul class="list-plain prose">
+      <li><b>Nothing new is made public.</b> Every number is a total of figures already shown on each slum's public panel. Sponsor layers and other login-only information are left out.</li>
+      <li><b>The slum panel is unchanged.</b> At slum level we add one line under the slum's description, above the map, saying when the survey was done, with a "How this slum compares" link below it. The link opens a pop-up just like the existing "View Tabular Data" ones. Nothing is added to the side panel.</li>
+      <li><b>Ward totals always match.</b> A ward's figures equal the sum of what anyone sees by clicking each of its slums.</li>
+      <li><b>Neutral wording.</b> Each finding states the number and the comparison, with no alert labels, never "worst", because elected representatives' names appear beside these wards.</li>
+      <li><b>Honest coverage.</b> Each summary says how many slums it covers, such as "34 of 204 slums" in Thane.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Decisions we need</h2>
+    <div class="decisions prose">
+      <div class="decision"><h3>1. Start with Pune and Thane</h3><p>Turn the summary on for these two cities first, then add others once the numbers have been checked by the city teams.</p></div>
+      <div class="decision"><h3>2. Public wording about named wards</h3><p>Approve the plain, factual style (for example "Wagle Estate: 7,476 households still use a toilet block, 82% vs 53% for Thane") before it goes live, since corporators and ward offices will see it.</p></div>
+      <div class="decision"><h3>3. Plan for re-surveys and mapping</h3><p>The summary makes gaps visible: 84% of surveyed slums are 5+ years old, and only 34 of Thane's 204 slums are mapped. Decide whether re-survey and mapping priorities should follow it.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>How it would roll out</h2>
+    <div class="phases">
+      <div class="phase"><h3>Phase 1 · This proposal</h3><p>Summary panel at city, admin ward and electoral ward level; date line and comparison at slum level; real survey dates. Pune and Thane.</p></div>
+      <div class="phase later"><h3>Phase 2 · Later</h3><p>Colour the wards on the map by the chosen measure, and show a layer such as water points across a whole ward.</p></div>
+      <div class="phase later"><h3>Phase 3 · Later</h3><p>Record the date of every map upload, so roads, drains and toilet blocks carry their own date.</p></div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  var LEVELS = {
+    thane: {
+      path: ["Thane", "Lokmanya Sawarkar Nagar", "96 Electoral Ward", "Ganesh Nagar/ Pareira Nagar/Shastri Nagar"],
+      city: { title: "Thane, whole city", notes: [
+        "<b>Covers 34 of 204 slums</b>, the ones mapped so far. 82% of household answers are 5+ years old.",
+        "<b>Wagle Estate</b> stands out: 7,476 households still use a toilet block (82% vs 53%).",
+        "<b>Where to act first</b> ranks admin wards by households still using a toilet block. Lokmanya Sawarkar Nagar has the most (11,355).",
+        "<b>Key numbers:</b> 126 households share each toilet block in Thane; 15,431 households want their own toilet."] },
+      admin: { title: "Admin ward: Lokmanya Sawarkar Nagar", notes: [
+        "20 slums, 15 mapped. Surveys from 2017 to 2021, 86% of answers 5+ years old.",
+        "<b>81 Electoral Ward:</b> 2,970 households still use a toilet block (67% vs 44%).",
+        "<b>83 Electoral Ward:</b> 355 families who use a toilet block live 100 m+ from the nearest one, a gap only the map can show.",
+        "<b>Key numbers</b> sit beside Thane's: own toilets 56% vs 47%, 114 vs 126 households per block."] },
+      electoral: { title: "Electoral ward: 96", notes: [
+        "This ward contains one slum, so instead of ranking it compares that slum with the admin ward and the city.",
+        "<b>Waste</b> stands out: 28% dump waste in the open against 18% for the admin ward.",
+        "Topics open to show the totals behind each figure, for example 24 toilet blocks and 1,748 households still using one.",
+        "<b>Key numbers</b> against the admin ward: own toilets 76% vs 56%, 73 vs 114 households per block, door-to-door pickup 35% vs 20%."] },
+      slum: { title: "Slum: Ganesh Nagar/ Pareira Nagar/Shastri Nagar", notes: [
+        "One line under the slum description, not in the side panel: survey data collected 2017–2026, mostly in 2018; 67% of answers are more than 5 years old.",
+        "Below it, <b>How this slum compares</b> opens a pop-up in the same style as “View Tabular Data”: slum, admin ward, city.",
+        "The side panel with the list of layers is exactly as it is today."] }
+    },
+    pune: {
+      path: ["Pune", "Dhole Pati Road", "Prabhag no.21 Electoral Ward", "Bhim Nagar, Ghorpadi"],
+      city: { title: "Pune, whole city", notes: [
+        "<b>Covers 301 of 423 slums.</b> 81% of household answers are 5+ years old.",
+        "<b>Kasba Visheambagwada:</b> 3,188 households still use a toilet block (86% vs 51%).",
+        "<b>Warje Karvenagar:</b> 2,092 households have no tap of their own (28% vs 11%)."] },
+      admin: { title: "Admin ward: Dhole Pati Road", notes: [
+        "This ward has only two electoral wards, so the summary compares its 51 slums directly.",
+        "<b>Bhimsanghtana Rajratan, Tadiwala Road:</b> 91% of households still use a toilet block.",
+        "One slum shows “few answers”: its count is shown, but no percentage, because fewer than half its families answered."] },
+      electoral: { title: "Electoral ward: Prabhag no.21", notes: [
+        "30 slums, 28 mapped; 90% of answers 5+ years old.",
+        "<b>Bhim Nagar, Ghorpadi:</b> 456 households live in kutcha houses (68% vs 32%).",
+        "Where to act first follows the top finding here: households in kutcha houses.",
+        "<b>Key numbers</b> against Dhole Pati Road: 42 vs 51 households per toilet block, 23% vs 21% of houses locked or empty."] },
+      slum: { title: "Slum: Bhim Nagar, Ghorpadi", notes: [
+        "Surveyed mostly in <b>2016</b>. The line under the description says so: “mostly in 2016 (10 years ago)”.",
+        "Kutcha houses (68%) and open dumping of waste (63%) are about double the electoral ward.",
+        "Toilet and water rows are hidden here: fewer than half the families answered those questions.",
+        "Door-to-door waste pickup reaches 10% of families here, against 34% in the electoral ward."] }
+    }
+  };
+  var state = { city: "thane", level: "city", ver: "new" };
+  var $ = function (id) { return document.getElementById(id); };
+
+  function render() {
+    var c = LEVELS[state.city], l = c[state.level];
+    var idx = ["city", "admin", "electoral", "slum"].indexOf(state.level);
+    $("path").innerHTML = c.path.slice(0, idx + 1).map(function (p, i) { return i === idx ? "<b>" + p + "</b>" : p; }).join(" › ");
+    $("shot").src = "img/" + state.city + "-" + state.level + "-" + state.ver + ".jpg";
+    $("shot").alt = (state.ver === "new" ? "Proposed: " : "Today: ") + l.title;
+    $("notes-title").textContent = l.title;
+    $("notes").innerHTML = l.notes.map(function (n) { return "<li>" + n + "</li>"; }).join("");
+    $("panel-img").src = "img/" + state.city + "-" + state.level + (state.level === "slum" ? "-compare-open.png" : "-panel.png");
+    document.querySelectorAll("[data-city]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.city === state.city)); });
+    document.querySelectorAll("[data-level]").forEach(function (b) { b.setAttribute("aria-selected", String(b.dataset.level === state.level)); });
+    document.querySelectorAll("[data-ver]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.ver === state.ver)); });
+  }
+  document.querySelectorAll("[data-city]").forEach(function (b) { b.addEventListener("click", function () { state.city = b.dataset.city; render(); }); });
+  document.querySelectorAll("[data-level]").forEach(function (b) { b.addEventListener("click", function () { state.level = b.dataset.level; render(); }); });
+  document.querySelectorAll("[data-ver]").forEach(function (b) { b.addEventListener("click", function () { state.ver = b.dataset.ver; render(); }); });
+  render();
+
+  /* Survey-age chart: one series, one hue; the >5-year band is a background, not a bar colour. */
+  var DATA = [[2012,1,0],[2013,0,0],[2014,0,0],[2015,33,0],[2016,55,0],[2017,1,11],[2018,59,7],[2019,66,6],[2020,17,1],[2021,7,3],[2022,10,1],[2023,12,2],[2024,4,1],[2025,2,0],[2026,7,0]];
+  var svg = $("ageChart"), NS = "http://www.w3.org/2000/svg";
+  var W = 760, H = 270, L = 44, R = 12, T = 20, B = 40, max = 80;
+  var cw = (W - L - R) / DATA.length, y = function (v) { return T + (H - T - B) * (1 - v / max); };
+  function el(name, attrs, text) { var e = document.createElementNS(NS, name); for (var k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; svg.appendChild(e); return e; }
+  var cut = DATA.findIndex(function (d) { return d[0] === 2021; });
+  el("rect", { x: L, y: T, width: cut * cw, height: H - T - B, fill: "var(--band)" });
+  el("text", { x: L + 8, y: T + 14, fill: "var(--attention)", "font-size": 12, "font-weight": 600 }, "More than 5 years old");
+  [0, 20, 40, 60, 80].forEach(function (v) {
+    el("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: "var(--line)", "stroke-width": 1 });
+    el("text", { x: L - 8, y: y(v) + 4, "text-anchor": "end", fill: "var(--ink-faint)", "font-size": 11 }, v);
+  });
+  var tip = $("ageTip");
+  DATA.forEach(function (d, i) {
+    var total = d[1] + d[2], x = L + i * cw, bw = Math.min(30, cw - 10);
+    if (total > 0) {
+      var top = y(total), h = H - B - top;
+      el("path", { d: "M" + (x + (cw - bw) / 2) + "," + (H - B) + "v" + (-(h - 4)) + "q0,-4 4,-4h" + (bw - 8) + "q4,0 4,4v" + (h - 4) + "z", fill: "var(--bar)" });
+      if (total >= 30) el("text", { x: x + cw / 2, y: top - 6, "text-anchor": "middle", fill: "var(--ink-soft)", "font-size": 11, "font-weight": 600 }, total);
+    }
+    el("text", { x: x + cw / 2, y: H - B + 18, "text-anchor": "middle", fill: "var(--ink-faint)", "font-size": 11 }, "’" + String(d[0]).slice(2));
+    var hit = el("rect", { x: x, y: T, width: cw, height: H - T - B + 24, fill: "transparent" });
+    var show = function (ev) {
+      tip.hidden = false;
+      tip.textContent = d[0] + ": " + total + " slum" + (total === 1 ? "" : "s") + " (Pune " + d[1] + ", Thane " + d[2] + ")";
+      tip.style.left = (ev.clientX + 12) + "px"; tip.style.top = (ev.clientY - 28) + "px";
+    };
+    hit.addEventListener("mousemove", show);
+    hit.addEventListener("mouseleave", function () { tip.hidden = true; });
+  });
+  el("line", { x1: L, x2: W - R, y1: H - B, y2: H - B, stroke: "var(--ink-faint)", "stroke-width": 1 });
+  var tb = document.querySelector("#ageTable tbody");
+  DATA.forEach(function (d) { if (d[1] + d[2]) { var tr = document.createElement("tr"); [d[0], d[1] + d[2], d[1], d[2]].forEach(function (v, i) { var td = document.createElement("td"); td.textContent = v; if (i) td.className = "n"; tr.appendChild(td); }); tb.appendChild(tr); } });
+})();
+</script>

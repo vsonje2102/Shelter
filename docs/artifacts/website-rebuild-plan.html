@@ -1,0 +1,261 @@
+<title>Website Rebuild Plan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700&display=swap">
+<style>
+/* Layout: a reading column with wide tables and figures; Shelter colours: soft plain colours, blue and yellow secondary.
+   Light only, by the owner's choice. */
+:root {
+  --bg: #e9ece8; --surface: #f6f7f4; --ink: #353b37; --ink-soft: #4f5651; --ink-faint: #78807a; --line: #d9ddd6;
+  --blue: #34429a; --blue-soft: #e1e4f0; --yellow: #e8b923; --yellow-soft: #f4ead0; --sel: #dde2da;
+  color-scheme: light;
+  --font-display: "Montserrat", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 64px;
+}
+.wrap { max-width: 1080px; margin: 0 auto; }
+.prose { max-width: 68ch; }
+h1, h2, h3 { font-family: var(--font-display); color: var(--ink); text-wrap: balance; line-height: 1.2; margin: 0; }
+h1 { font-size: clamp(2rem, 4.5vw, 2.8rem); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: clamp(1.4rem, 2.6vw, 1.75rem); font-weight: 700; margin-bottom: 12px; }
+h3 { font-size: 1.02rem; font-weight: 700; }
+p { margin: 0 0 14px; }
+a { color: var(--blue); }
+.eyebrow { font-size: 0.78rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-faint); margin-bottom: 10px; display: flex; gap: 10px; align-items: center; }
+.eyebrow::before { content: ""; width: 3px; height: 16px; border-radius: 2px; background: var(--yellow); }
+header.top { padding-block: 44px 26px; border-bottom: 1px solid var(--line); margin-bottom: 40px; }
+header.top .lede { font-size: 1.15rem; color: var(--ink-soft); margin-top: 14px; max-width: 62ch; }
+.meta { font-size: 0.85rem; color: var(--ink-faint); margin-top: 14px; }
+section { margin-bottom: 52px; }
+figure { margin: 0; }
+figure img { display: block; width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); }
+figcaption { font-size: 0.85rem; color: var(--ink-soft); margin-top: 6px; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; min-width: 0; }
+.card h3 { margin-bottom: 6px; }
+.card p { margin: 0; font-size: 0.93rem; color: var(--ink-soft); }
+.card .tag { display: block; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--blue); margin-bottom: 6px; }
+table.simple { border-collapse: collapse; font-size: 0.92rem; width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+table.simple th, table.simple td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.simple th { font-size: 0.78rem; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .05em; background: var(--bg); }
+table.simple tr:last-child td { border-bottom: 0; }
+.scroll { overflow-x: auto; }
+.phases { display: grid; gap: 10px; counter-reset: ph; }
+.phase { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.phase .n { width: 32px; height: 32px; border-radius: 6px; background: var(--sel); color: var(--ink); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; font-weight: 700; font-family: var(--font-display); }
+.phase h3 { margin-bottom: 4px; }
+.phase p { margin: 0; font-size: 0.93rem; color: var(--ink-soft); }
+.phase .see { font-size: 0.86rem; color: var(--ink-faint); margin-top: 6px; }
+.callout { border-left: 3px solid var(--yellow); background: var(--surface); padding: 14px 16px; border-radius: 0 8px 8px 0; border-top: 1px solid var(--line); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.callout p:last-child { margin-bottom: 0; }
+ul.plain { padding-left: 20px; margin: 0; }
+ul.plain li { margin-bottom: 8px; }
+.decision { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; }
+.decision h3 { font-size: 1rem; margin-bottom: 4px; }
+.decision p { margin: 0; font-size: 0.93rem; color: var(--ink-soft); }
+.decisions { display: grid; gap: 10px; }
+.opt-tag { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--blue); }
+@media (max-width: 860px) { .shot-grid, @media (max-width: 860px) { .grid2, .grid3 { grid-template-columns: minmax(0, 1fr); } }
+
+.viewer { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.vctl { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-bottom: 12px; }
+.vctl .lab { font-size: 0.85rem; color: var(--ink-faint); margin-right: 6px; }
+.vctl .palrow { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.vctl .palrow .lab { min-width: 150px; }
+.vctl .palrow .seg { flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg button { font: inherit; font-size: 0.86rem; padding: 5px 12px; border: 0; background: var(--surface); color: var(--ink-soft); cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--sel); color: var(--ink); font-weight: 600; }
+.seg button:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.stage { display: flex; justify-content: center; background: var(--bg); border-radius: 8px; padding: 10px; }
+.stage img { display: block; width: 100%; height: auto; border-radius: 6px; border: 1px solid var(--line); }
+.stage.phone img { width: auto; max-width: 100%; max-height: 760px; }
+.vcap { font-size: 0.9rem; color: var(--ink-soft); margin: 10px 2px 0; }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">Shelter Associates · Public website · Plan</div>
+    <h1>Rebuilding the public website</h1>
+    <p class="lede">The pages the public sees (the home page and the city maps) will be rebuilt as one modern web app, with one design and one way of building every page. Staff tools stay as they are.</p>
+    <p class="meta">Prepared 29 November 2026 · For management · The detailed technical plan is kept with the code (docs/ui-plan.md)</p>
+  </header>
+
+  <section>
+    <h2>Why</h2>
+    <div class="grid2">
+      <div class="card"><h3>Hard to change today</h3><p>The public pages mix page templates and long scripts. Small design changes take long and can break other parts of the map.</p></div>
+      <div class="card"><h3>Not built for phones</h3><p>On a phone the city map squeezes to a narrow strip and the side panel falls off the screen. Partners and field staff mostly open links on phones.</p></div>
+      <div class="card"><h3>No common look</h3><p>The home page, the map and the panels each look different, and none uses Shelter's own colours.</p></div>
+      <div class="card"><h3>New features are waiting</h3><p>Ward summaries, the India map, Marathi and Hindi, shareable links to a ward: each is easier to add on a clean base.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>What visitors will get</h2>
+    <div class="viewer">
+      <div class="vctl"><div><span class="lab">Theme</span><span class="seg"><button type="button" data-home="light" aria-pressed="true">Light</button><button type="button" data-home="dark" aria-pressed="false">Dark</button></span></div></div>
+      <div class="stage"><img id="homeShot" src="img/home-new-light-1366.jpg" alt="Proposed home page: map of India with Shelter's three states, and all 14 city cards" width="1366" height="657"></div>
+      <p class="vcap">The new home page on a laptop. <a href="https://claude.ai/artifact/8J6yf1djU97XRb37gYALtx">See the home page proposal</a> for every view.</p>
+    </div>
+    <div class="grid3" style="margin-top:14px">
+      <div class="card"><span class="tag">Home</span><h3>Where we work, at a glance</h3><p>A map of India with our three states, every city on one screen, households surveyed for each city (city-wide towns included), and one "Open map" button per city.</p></div>
+      <div class="card"><span class="tag">City map</span><h3>Summaries for every ward</h3><p>What stands out, where to act first and key numbers for a city, admin ward and electoral ward, each with the date of the data.</p></div>
+      <div class="card"><span class="tag">Phones</span><h3>Works on a phone</h3><p>The map and its panel stack on small screens. Nothing falls off the edge.</p></div>
+      <div class="card"><span class="tag">Language</span><h3>Marathi and Hindi</h3><p>All page text kept in language files from the start, so a translation is a new file, not a redesign.</p></div>
+      <div class="card"><span class="tag">Sharing</span><h3>Links to a ward or slum</h3><p>The address changes as you click into a ward, so staff can send a corporator or funder a link that opens exactly there.</p></div>
+      <div class="card"><span class="tag">Look</span><h3>Shelter's colours</h3><p>Plain, soft colours with Shelter blue and yellow used sparingly. Light by default; a simple grey dark mode for those who prefer it.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>The map page, after "Open map"</h2>
+    <div class="prose"><p>The map fills the screen and the page never scrolls. City and ward maps keep today's colours. On one side the list of slums comes first, with a search box at the top and a "More" drop-down at the bottom for wards, the map key and filters; the summary sits on the other side, each made of boxes that open and close with an arrow, so only one thing is open at first. Layers switch on and off with toggles. A button swaps the two sides. Try the colour options. The first row changes only the top bar and buttons (blue like the staff home page, the soft grey-green we started from, light with blue accents, graphite, warm sand). The second row also colours the panels: the panel title bars, the box headers, the figure tiles, the More bar and the footer, with a coloured edge on the open box. Dark mode is plain grey for all of them. Pictures use the live map and live figures for Pune.</p></div>
+    <div class="viewer" id="mapViewer">
+      <div class="vctl">
+        <div><span class="lab">Theme</span><span class="seg"><button type="button" data-g="map" data-k="theme" data-v="light" aria-pressed="true">Light</button><button type="button" data-g="map" data-k="theme" data-v="dark" aria-pressed="false">Dark</button></span></div>
+        <div id="palWrap" class="palrow"><span class="lab">Colours, top bar only</span><span class="seg"><button type="button" data-g="map" data-k="pal" data-v="blue" aria-pressed="false">Blue (staff home)</button><button type="button" data-g="map" data-k="pal" data-v="soft" aria-pressed="true">Soft grey-green</button><button type="button" data-g="map" data-k="pal" data-v="light" aria-pressed="false">Light, blue accents</button><button type="button" data-g="map" data-k="pal" data-v="graphite" aria-pressed="false">Graphite</button><button type="button" data-g="map" data-k="pal" data-v="sand" aria-pressed="false">Warm sand</button></span></div>
+        <div class="palrow"><span class="lab">Colours, panels too</span><span class="seg"><button type="button" data-g="map" data-k="pal" data-v="navy" aria-pressed="false">Navy and sand</button><button type="button" data-g="map" data-k="pal" data-v="graphitefull" aria-pressed="false">Graphite panels</button><button type="button" data-g="map" data-k="pal" data-v="steel" aria-pressed="false">Staff-home blue</button><button type="button" data-g="map" data-k="pal" data-v="sage" aria-pressed="false">Sage green</button><button type="button" data-g="map" data-k="pal" data-v="ochre" aria-pressed="false">Soft yellow</button><button type="button" data-g="map" data-k="pal" data-v="split" aria-pressed="false">Blue list, yellow summary</button></span></div>
+        <div><span class="lab">Level</span><span class="seg"><button type="button" data-g="map" data-k="level" data-v="city" aria-pressed="true">City</button><button type="button" data-g="map" data-k="level" data-v="ward" aria-pressed="false">Admin ward</button><button type="button" data-g="map" data-k="level" data-v="slum" aria-pressed="false">Slum</button></span></div>
+        <div><span class="lab">Screen</span><span class="seg"><button type="button" data-g="map" data-k="dev" data-v="desk" aria-pressed="true">Computer</button><button type="button" data-g="map" data-k="dev" data-v="phone" aria-pressed="false">Phone</button></span></div>
+        <div id="psWrap" hidden><span class="lab">Phone panel</span><span class="seg"><button type="button" data-g="map" data-k="ps" data-v="insights" aria-pressed="true">Insights (default)</button><button type="button" data-g="map" data-k="ps" data-v="list" aria-pressed="false">Closed: slum list</button></span></div>
+      </div>
+      <div class="stage" id="mapStage"><img id="mapShot" src="img/desk-city-light.jpg" alt=""></div>
+      <p class="vcap" id="mapCap"></p>
+    </div>
+    <div class="card" style="margin-top:14px"><h3>What changed from the earlier concept images</h3><p>Only real figures, each with its date (the concepts showed numbers we cannot back, such as "data completeness" and "average income"). One search box instead of three. Boxes that open one at a time instead of everything at once. Toggles for layers. Panels that swap sides and hide. The same design at every level.</p></div>
+  </section>
+
+  <section>
+    <h2>Staff pages, after login</h2>
+    <div class="prose"><p>The new staff layout already built (an icon menu on the left, a floating top bar, and a home page of figures and charts) stays. The question is colour. A (as built) is blue everywhere and B is all white. C to F each balance a neutral base (C and F are shortlisted) with Shelter blue and yellow as secondary colours, used only for where you are, the main action and the charts. Dark mode is plain greys for every option.</p></div>
+    <div class="viewer" id="staffViewer">
+      <div class="vctl">
+        <div><span class="lab">Theme</span><span class="seg"><button type="button" data-g="staff" data-k="theme" data-v="light" aria-pressed="true">Light</button><button type="button" data-g="staff" data-k="theme" data-v="dark" aria-pressed="false">Dark</button></span></div>
+        <div><span class="lab">Option</span><span class="seg"><button type="button" data-g="staff" data-k="opt" data-v="A" aria-pressed="false">A · as built</button><button type="button" data-g="staff" data-k="opt" data-v="B" aria-pressed="false">B · all light</button><button type="button" data-g="staff" data-k="opt" data-v="C" aria-pressed="false">C · light, blue accents · shortlisted</button><button type="button" data-g="staff" data-k="opt" data-v="D" aria-pressed="false">D · warm sand</button><button type="button" data-g="staff" data-k="opt" data-v="E" aria-pressed="false">E · Shelter blue</button><button type="button" data-g="staff" data-k="opt" data-v="F" aria-pressed="true">F · graphite · shortlisted</button></span></div>
+      </div>
+      <div class="stage"><img id="staffShot" src="img/staff-F.jpg" alt=""></div>
+      <p class="vcap" id="staffCap"></p>
+    </div>
+  </section>
+
+  <section>
+    <h2>What is included</h2>
+    <div class="scroll">
+      <table class="simple">
+        <thead><tr><th>Part of the website</th><th>In this rebuild</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td>Home page</td><td>Yes, first</td><td>As designed: India map, city cards, light and dark.</td></tr>
+          <tr><td>City map, wards and slum panel</td><td>Yes</td><td>Same numbers as today, then the ward summaries.</td></tr>
+          <tr><td>Factsheets</td><td>Linked</td><td>Open as today; rebuilt later if needed.</td></tr>
+          <tr><td>Staff tools (admin, mastersheet, dashboards, design studio, AVNI console)</td><td>Colours only</td><td>Same pages and layout; new colours (option A, B or C) and a Light | Dark switch. Login stays where it is.</td></tr>
+          <tr><td>Data and backend</td><td>No change</td><td>The new pages read the same public data the website already shows.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>How the work is organised</h2>
+    <div class="prose"><p>The aim is that anyone who opens the code, now or in five years, finds the same things in the same places. That matters for a project kept by one developer with occasional outside contributors.</p></div>
+    <div class="grid2">
+      <div class="card"><h3>One folder per page</h3><p>Each page (home, city map) has its own folder with the same set of files: the page, its building blocks, the part that fetches data, and the shared state.</p></div>
+      <div class="card"><h3>Shared building blocks</h3><p>Header, buttons, cards, pop-ups, loading placeholders and the light/dark switch are built once and reused on every page.</p></div>
+      <div class="card"><h3>One place for each kind of thing</h3><p>All page addresses in one file, all data addresses and settings in another, all messages in a third, all page text in the language files.</p></div>
+      <div class="card"><h3>New pages from a template</h3><p>A command creates a new page with all its files, its address and its data stub already in place, so every page starts the same way.</p></div>
+      <div class="card"><h3>Automatic checks</h3><p>Before any change is saved to the shared code, it is formatted and checked automatically. Each change is also tested and built before it can go live.</p></div>
+      <div class="card"><h3>Proven, widely used tools</h3><p>The app uses well-known open-source tools for maps, tables, charts, forms and translations. Nothing paid, nothing that needs a licence.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Steps</h2>
+    <div class="phases">
+      <div class="phase"><span class="n">0</span><div><h3>Foundation</h3><p>Set up the app, the shared building blocks, Shelter's colours, light and dark, languages, and the page template.</p><p class="see">You'll see: an empty site with the new header and colours.</p></div></div>
+      <div class="phase"><span class="n">1</span><div><h3>Home page</h3><p>The India map, the city cards and the state filter, exactly as in the proposal.</p><p class="see">You'll see: the new home page live; the city maps still open as today.</p></div></div>
+      <div class="phase"><span class="n">2</span><div><h3>City map, same as today</h3><p>Map, wards, slum panel and slum list rebuilt, with the same numbers as the current page for Thane and Pune.</p><p class="see">You'll see: the familiar map, now working on phones.</p></div></div>
+      <div class="phase"><span class="n">3</span><div><h3>Ward summaries</h3><p>What stands out, where to act first and key numbers at city and ward level; survey dates on slum pages.</p><p class="see">You'll see: the summaries from the ward summary proposal.</p></div></div>
+      <div class="phase"><span class="n">4</span><div><h3>Map improvements</h3><p>Shareable ward links, search for a slum by name, shading by survey age to plan re-surveys.</p></div></div>
+      <div class="phase"><span class="n">5</span><div><h3>Switch off the old pages</h3><p>Old public pages removed; old links forward to the new ones.</p></div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Safeguards</h2>
+    <ul class="plain prose">
+      <li><b>Nothing new is made public.</b> The new pages read only the data already on the public website.</li>
+      <li><b>A known gap is closed first.</b> Some household information marked "login only" can be seen by public visitors today. It is fixed before the city map moves over.</li>
+      <li><b>The map of India uses the official border.</b> Boundaries follow the Survey of India; one person at Shelter checks it before launch.</li>
+      <li><b>Old links keep working.</b> Links already shared (for example to the Thane map) forward to the new pages.</li>
+      <li><b>Same security rules.</b> The website's existing security checks apply to the new app; no passwords or keys are ever placed in the pages.</li>
+      <li><b>Step by step.</b> Each step goes live on its own; if something is wrong, that page goes back to the old version.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Risks</h2>
+    <div class="scroll">
+      <table class="simple">
+        <thead><tr><th>Risk</th><th>How we handle it</th></tr></thead>
+        <tbody>
+          <tr><td>One developer, a large job</td><td>Small steps that each go live; the page template and automatic checks keep the work consistent.</td></tr>
+          <tr><td>Numbers differ from today's pages</td><td>Step 2 is only done when the new map shows the same numbers as the old one for Thane and Pune.</td></tr>
+          <tr><td>Two versions of the site for a while</td><td>Clear split: rebuilt pages on the new app, everything else unchanged, one address for both.</td></tr>
+          <tr><td>Translations fall behind</td><td>English first; Marathi and Hindi files filled by a named person per language.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Decisions needed</h2>
+    <div class="decisions">
+      <div class="decision"><h3>1. Approve the rebuild, starting with the home page</h3><p>Step 0 and step 1 first, then review before the city map.</p></div>
+      <div class="decision"><h3>2. Brand colours</h3><p>Confirm the exact blue and yellow, or share the brand guide.</p></div>
+      <div class="decision"><h3>3. Border check</h3><p>Name the person who checks the India map against the Survey of India map.</p></div>
+      <div class="decision"><h3>4. Translations</h3><p>Who translates the page text into Marathi and Hindi.</p></div>
+      <div class="decision"><h3>5. Staff page colours</h3><p>Shortlisted: C (light with blue accents) and F (graphite). Pick one.</p></div>
+      <div class="decision"><h3>6. Map page defaults</h3><p>List on the left and summary on the right (swappable); at slum level open on the map layers; on phones open the summary at half height.</p></div>
+      <div class="decision"><h3>7. Cities on the home page</h3><p>Show Sangli and Ichalkaranji (they have survey data but no card today), and confirm "toilets built" as the label for the toilets total.</p></div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  var st = { map: { theme: "light", level: "city", dev: "desk", ps: "insights", pal: "soft" }, staff: { theme: "light", opt: "F" } };
+  var LV = { city: "Pune city", ward: "Kothrud Bawdhan admin ward", slum: "Kishkindha Nagar slum" };
+  var OPT = { A: "A, as built: blue everywhere (menu, buttons, links, charts).", B: "B, all light: calm, but nothing frames the page.", C: "C, light with blue accents: light menu; blue only for the current page, the main button and charts; a thin yellow line under the top bar.", D: "D, warm sand: warm neutral menu and page, blue main button, yellow marker on the current page.", E: "E, Shelter blue: deep Shelter-blue menu, yellow main button and marker; the work area stays light.", F: "F, graphite (recommended): neutral dark-grey menu as the frame; Shelter blue marks the current page and the main button, yellow the marker; charts blue, yellow and grey." };
+  function render() {
+    var m = st.map, img = document.getElementById("mapShot");
+    var usePal = m.dev === "desk" && m.theme === "light" && m.pal !== "soft";
+    img.src = "img/" + m.dev + "-" + m.level + "-" + m.theme + (m.dev === "phone" ? "-" + m.ps + ".png" : (usePal ? "-" + m.pal : "") + ".jpg");
+    document.querySelectorAll("[data-k=pal]").forEach(function (b) { b.disabled = m.dev !== "desk" || m.theme !== "light"; });
+    document.getElementById("psWrap").hidden = m.dev !== "phone";
+    img.alt = LV[m.level] + ", " + m.theme + " mode, " + (m.dev === "phone" ? "phone" : "computer");
+    document.getElementById("mapStage").classList.toggle("phone", m.dev === "phone");
+    var PAL = { blue: "Blue, like the staff home page on home-insights", soft: "Soft grey-green", light: "Light with blue accents", graphite: "Graphite top bar with blue accents", sand: "Warm sand", navy: "Navy and sand: navy top bar and panel titles, pale blue box headers, warm off-white body, yellow lines", graphitefull: "Graphite panels: graphite top bar and panel titles, light grey box headers, yellow marker on the open box", steel: "Staff-home blue: the home-insights blues on the top bar, panel titles, box headers and buttons", sage: "Sage green: deep sage top bar, soft sage panel titles and box headers, matching the green ward map", ochre: "Soft yellow: pale yellow top bar, panel titles and box headers, blue only for what is selected", split: "Blue list, yellow summary: the slum list panel is tinted blue and the summary panel yellow, so the two sides are easy to tell apart" };
+    document.getElementById("mapCap").textContent = LV[m.level] + " · " + (m.theme === "dark" ? "Dark mode (plain grey for every colour option)" : "Light · " + PAL[m.dev === "desk" ? m.pal : "soft"]) + " · " + (m.dev === "phone" ? (m.ps === "insights" ? "Phone: map on top; insights open below it by default. Close them to see the slum list." : "Phone: insights closed, the slum list (or layers at slum level) sits below the map; the Insights button on the map opens them as a side panel.") : "Computer, 1440×900.");
+    var f = st.staff, si = document.getElementById("staffShot");
+    si.src = f.theme === "dark" ? "img/staff-dark.jpg" : "img/staff-" + f.opt + ".jpg";
+    si.alt = "Staff home, " + (f.theme === "dark" ? "dark mode" : "option " + f.opt);
+    document.getElementById("staffCap").textContent = f.theme === "dark" ? "Dark mode: plain greys throughout, with the yellow marker on the current page." : OPT[f.opt];
+    document.querySelectorAll("[data-g]").forEach(function (b) {
+      b.setAttribute("aria-pressed", String(st[b.dataset.g][b.dataset.k] === b.dataset.v));
+      if (b.dataset.k === "opt") b.disabled = st.staff.theme === "dark";
+    });
+  }
+  document.querySelectorAll("[data-g]").forEach(function (b) { b.addEventListener("click", function () { st[b.dataset.g][b.dataset.k] = b.dataset.v; render(); }); });
+  render();
+  document.querySelectorAll("[data-home]").forEach(function (b) { b.addEventListener("click", function () {
+    document.getElementById("homeShot").src = "img/home-new-" + b.dataset.home + "-1366.jpg";
+    document.querySelectorAll("[data-home]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); }); }); });
+})();
+</script>
