@@ -190,7 +190,9 @@ class PageTests(ListCase):
 
     def test_the_cycle_list_starts_at_the_floor(self):
         html = self.client.get(reverse("monitoring:index")).content.decode()
-        self.assertIn("21 Nov-5 Dec 2026", html)
+        # the floor (1 Dec 2026) cuts into the cycle 21 Nov-5 Dec, which is named from the floor
+        self.assertIn(">1-5 Dec 2026</option>", html)
+        self.assertNotIn("21 Nov", html)
         self.assertNotIn("21 Oct", html)
 
 

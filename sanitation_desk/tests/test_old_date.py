@@ -1,5 +1,6 @@
 """The "Old-date limits lifted until" flag: set on one entry or from a file, ended early, shown, logged."""
 
+import datetime
 import io
 import json
 from datetime import timedelta
@@ -133,6 +134,22 @@ class PlanTests(TestCase):
         plan = self.plan({"set": {FLAG: ahead(10).isoformat()}})
         self.assertEqual(plan.fields[0]["old"], ahead(7).strftime("%d-%m-%Y"))
 
+    def test_from_a_file_a_day_already_held_that_is_the_same_or_later_is_kept(self):
+        self.api.routes[paths.program_encounter("trk-1")] = support.tracking_entry(**{FLAG: ahead(10).isoformat()})
+        said = "Already allowed until {}. Nothing was sent.".format(ahead(10).strftime("%d-%m-%Y"))
+        for count in (5, 10):
+            plan = self.plan({"set": {FLAG: ahead(count).isoformat()}, "only_longer": True})
+            self.assertEqual((plan.errors, plan.changes, plan.notes), ([], {}, [said]), count)
+        self.assertEqual(self.plan({"set": {FLAG: ahead(12).isoformat()}, "only_longer": True}).changes, {FLAG: ahead(12).isoformat()})
+        # on one entry "Change the day" is asked for that entry, so it may move the day earlier
+        self.assertEqual(self.plan({"set": {FLAG: ahead(5).isoformat()}}).changes, {FLAG: ahead(5).isoformat()})
+
+    def test_from_a_file_a_day_that_has_passed_or_no_day_is_replaced(self):
+        self.api.routes[paths.program_encounter("trk-1")] = support.tracking_entry(**{FLAG: ahead(-3).isoformat()})
+        self.assertEqual(self.plan({"set": {FLAG: ahead(2).isoformat()}, "only_longer": True}).changes, {FLAG: ahead(2).isoformat()})
+        self.api.routes[paths.program_encounter("trk-1")] = support.tracking_entry()
+        self.assertEqual(self.plan({"set": {FLAG: ahead(2).isoformat()}, "only_longer": True}).changes, {FLAG: ahead(2).isoformat()})
+
     def test_ending_early_removes_the_flag_and_nothing_else(self):
         self.api.routes[paths.program_encounter("trk-1")] = support.tracking_entry(**{FLAG: ahead(7).isoformat()})
         plan = self.plan({"clear": [FLAG]})
@@ -240,6 +257,24 @@ class OneEntryTests(DeskCase):
         self.assertNotIn(FLAG, self.api.writes[0][2]["observations"])
         self.assertEqual(FieldChange.objects.get().action, "clear")
 
+    def test_undoing_a_change_of_day_whose_earlier_day_has_passed_removes_the_day(self):
+        self.api.routes[paths.program_encounter("trk-1")] = support.tracking_entry(**{FLAG: ahead(-1).isoformat()})
+        self.client.force_login(self.writer)
+        result = self.allow(until=ahead(5))[1]
+        self.assertEqual(result["records"][0]["status"], "verified")
+        undo = self.post("revert", {}, result["records"][0]["id"]).json()
+        record = undo["records"][0]
+        self.assertEqual((record["errors"], record["changes"]), ([], {FLAG: None}))
+        self.assertEqual([(field["concept"], field["action"]) for field in record["fields"]], [(FLAG, "clear")])
+        self.assertTrue(undo["token"])
+
+    def test_undoing_a_change_of_day_whose_earlier_day_is_still_ahead_puts_it_back(self):
+        self.api.routes[paths.program_encounter("trk-1")] = support.tracking_entry(**{FLAG: ahead(3).isoformat()})
+        self.client.force_login(self.writer)
+        result = self.allow(until=ahead(9))[1]
+        record = self.post("revert", {}, result["records"][0]["id"]).json()["records"][0]
+        self.assertEqual((record["errors"], record["changes"]), ([], {FLAG: ahead(3).isoformat()}))
+
     def test_with_writes_off_it_is_a_dry_run_that_is_logged_and_sends_nothing(self):
         self.client.force_login(self.writer)
         with override_settings(SANITATION_DESK_WRITES_ENABLED=False):
@@ -309,10 +344,41 @@ REASON = "Late bill so the field team must correct it."
 class ReadUploadTests(SimpleTestCase):
     def test_csv_and_xlsx_are_read_with_flexible_headers(self):
         rows = old_date_upload.read_upload("a.csv", csv_file(["Slum ID,Household Number,Form,Days,Reason", "7,0578,tracking,7," + REASON]).read())
-        self.assertEqual(rows, [{"line": 2, "slum": "7", "household": "0578", "form": "tracking", "days": "7", "reason": REASON}])
+        self.assertEqual(rows, [{"line": 2, "slum": "7", "household": "0578", "form": "tracking", "days": "7", "reason": REASON,
+                                 "entry_date": ""}])
         rows = old_date_upload.read_upload("a.xlsx", xlsx_file([["slum", "household number", "form", "days", "reason"],
                                                                 ["Lokmanya Nagar", 578, "Daily", 7.0, REASON], [None, None, None, None, None]]).read())
-        self.assertEqual(rows, [{"line": 2, "slum": "Lokmanya Nagar", "household": "578", "form": "Daily", "days": "7", "reason": REASON}])
+        self.assertEqual(rows, [{"line": 2, "slum": "Lokmanya Nagar", "household": "578", "form": "Daily", "days": "7", "reason": REASON,
+                                 "entry_date": ""}])
+
+    def test_the_entry_date_column_is_read_and_a_date_cell_is_written_as_dd_mm_yyyy(self):
+        rows = old_date_upload.read_upload("a.csv", csv_file(["slum,household number,form,days,reason,Entry date",
+                                                              "7,0578,daily,7,{},03-10-2026".format(REASON)]).read())
+        self.assertEqual(rows[0]["entry_date"], "03-10-2026")
+        rows = old_date_upload.read_upload("a.xlsx", xlsx_file([["slum", "household number", "form", "days", "reason", "Visit date"],
+                                                                ["7", 578, "daily", 7, REASON, datetime.datetime(2026, 10, 3)]]).read())
+        self.assertEqual(rows[0]["entry_date"], "03-10-2026")
+
+    def test_a_long_spreadsheet_is_refused_at_the_first_row_over_the_limit_without_reading_the_rest(self):
+        heading = ["slum", "household number", "form", "days", "reason"] + ["note {}".format(n) for n in range(25)]
+        rows = [heading] + [["7", number, "daily", 7, REASON] + ["x"] * 25 for number in range(1, 31)]
+        pulled, real = [], old_date_upload.sheet_rows
+
+        def counted(book):
+            for row in real(book):
+                pulled.append(row)
+                yield row
+
+        with mock.patch.object(old_date_upload, "MAX_ROWS", 10), mock.patch.object(old_date_upload, "sheet_rows", counted):
+            with self.assertRaisesRegex(ValueError, "more than 10 rows"):
+                old_date_upload.read_upload("a.xlsx", xlsx_file(rows).read())
+        self.assertEqual(len(pulled), 12)       # the heading and 11 rows: the 11th is over the limit
+        self.assertTrue(all(len(row) <= old_date_upload.WIDTH for row in pulled))
+
+    def test_columns_after_the_first_20_of_a_spreadsheet_are_not_read(self):
+        heading = ["note {}".format(n) for n in range(20)] + ["slum", "household number", "form", "days", "reason"]
+        with self.assertRaisesRegex(ValueError, "Only the first 20 columns"):
+            old_date_upload.read_upload("a.xlsx", xlsx_file([heading, ["x"] * 20 + ["7", 1, "daily", 7, REASON]]).read())
 
     def test_a_file_without_the_columns_or_rows_or_of_another_kind_is_refused_with_a_reason(self):
         with self.assertRaisesRegex(ValueError, "Missing: days, reason"):
@@ -363,6 +429,7 @@ class BulkTests(DeskCase):
                          ("trk-1", "0578", "Tracking", ahead(7).isoformat(), "Lokmanya Nagar"))
         self.assertEqual(data["rows"][1]["entry_uuid"], "day-1")
         self.assertIn("2 tracking entries", data["rows"][4]["message"])
+        self.assertIn("add its entry date (DD-MM-YYYY)", data["rows"][4]["message"])
         self.assertEqual(data["counts"], {"rows": 16, "ready": 4, "not_ready": 12})
         self.assertEqual(self.api.writes, [])      # a preview writes nothing
         self.assertEqual(self.api.calls, [])       # and reads only the web app's copy
@@ -401,7 +468,24 @@ class BulkTests(DeskCase):
         rows = self.check([[self.slum.id, "578", "tracking", 7, REASON]]).json()["rows"]
         result = self.post("old_date_apply", {"rows": [row["raw"] for row in rows]}).json()["rows"]
         self.assertEqual(result[0]["state"], "unchanged")
+        self.assertEqual(result[0]["message"], "Already allowed until {}. Nothing was sent.".format(ahead(7).strftime("%d-%m-%Y")))
         self.assertEqual(self.api.writes, [])
+
+    def test_a_file_never_shortens_a_day_already_held(self):
+        self.api.routes[paths.program_encounter("trk-1")] = support.tracking_entry(**{FLAG: ahead(20).isoformat()})
+        rows = self.check([[self.slum.id, "578", "tracking", 7, REASON]]).json()["rows"]
+        result = self.post("old_date_apply", {"rows": [row["raw"] for row in rows]}).json()["rows"]
+        self.assertEqual((result[0]["state"], result[0]["state_label"], result[0]["message"]),
+                         ("unchanged", "Already allowed", "Already allowed until {}. Nothing was sent.".format(ahead(20).strftime("%d-%m-%Y"))))
+        self.assertEqual(self.api.writes, [])
+        self.assertFalse(ChangeSet.objects.exists())
+
+    def test_a_file_lengthens_a_shorter_day(self):
+        self.api.routes[paths.program_encounter("trk-1")] = support.tracking_entry(**{FLAG: ahead(2).isoformat()})
+        rows = self.check([[self.slum.id, "578", "tracking", 7, REASON]]).json()["rows"]
+        result = self.post("old_date_apply", {"rows": [row["raw"] for row in rows]}).json()["rows"]
+        self.assertEqual(result[0]["state"], "verified")
+        self.assertEqual(self.api.routes[paths.program_encounter("trk-1")]["observations"][FLAG], ahead(7).isoformat())
 
     def test_with_writes_off_the_rows_are_dry_runs(self):
         rows = self.check([[self.slum.id, "578", "tracking", 7, REASON]]).json()["rows"]
@@ -430,6 +514,61 @@ class BulkTests(DeskCase):
         html = self.client.get(self.url("old_date")).content.decode()
         self.assertIn('id="sd-olddate-page"', html)
         self.assertIn("slum, household number, form, days, reason", html)
+
+
+class EntryDateTests(DeskCase):
+    """Daily Reporting was often filled more than once: the optional entry date column chooses the entry."""
+
+    def setUp(self):
+        super().setUp()
+        self.first = Record.objects.get(external_id="day-1").record_datetime
+        self.later = self.first + timedelta(days=30)
+        Record.objects.create(provider="avni", kind="program_encounter", external_id="day-2", subject_external_id="hh-1",
+                              subject_type="Household", encounter_type="Daily Reporting", slum=self.slum, city=self.city,
+                              record_datetime=self.later, last_modified_at=self.later)
+        self.api.routes[paths.program_encounter("day-2")] = support.daily_entry("day-2", "hh-1")
+        self.client.force_login(self.writer)
+
+    def check(self, rows):
+        lines = ["slum,household number,form,days,reason,entry date"] + [",".join(str(cell) for cell in row) for row in rows]
+        return self.client.post(self.url("old_date_check"), {"file": csv_file(lines)}, **AJAX).json()["rows"]
+
+    def test_several_entries_without_an_entry_date_are_refused_with_their_dates(self):
+        row = self.check([[self.slum.id, "578", "daily", 7, REASON, ""]])[0]
+        self.assertEqual((row["state"], row["entry_uuid"]), ("several_entries", ""))
+        self.assertEqual(row["message"], "House 0578 has 2 daily reporting entries, of {} and {}: add its entry date (DD-MM-YYYY) in an "
+                                         "“entry date” column to choose one.".format(days.show(self.later), days.show(self.first)))
+
+    def test_the_entry_date_chooses_the_entry_and_only_that_one_is_written(self):
+        rows = self.check([[self.slum.id, "578", "daily", 7, REASON, days.show(self.first)],
+                           [self.slum.id, "578", "daily", 5, REASON, days.show(self.later)]])
+        self.assertEqual([(row["state"], row["entry_uuid"], row["entry_day"]) for row in rows],
+                         [("ready", "day-1", days.show(self.first)), ("ready", "day-2", days.show(self.later))])
+        result = self.post("old_date_apply", {"rows": [row["raw"] for row in rows]}).json()["rows"]
+        self.assertEqual([row["state"] for row in result], ["verified", "verified"])
+        self.assertEqual(self.api.routes[paths.program_encounter("day-1")]["observations"][FLAG], ahead(7).isoformat())
+        self.assertEqual(self.api.routes[paths.program_encounter("day-2")]["observations"][FLAG], ahead(5).isoformat())
+        self.assertEqual(len(self.api.writes), 2)
+
+    def test_an_entry_date_with_no_entry_two_entries_or_not_a_date_is_refused(self):
+        rows = self.check([
+            [self.slum.id, "578", "daily", 7, REASON, "01-01-2020"],                # no entry that day
+            [self.slum.id, "578", "daily", 7, REASON, "31-02-2026"],                # not a date
+            [self.slum.id, "42", "tracking", 7, REASON, days.show(self.first)],     # two tracking entries that same day
+            [self.slum.id, "578", "tracking", 7, REASON, days.show(self.first)],    # one entry, its own day
+            [self.slum.id, "12A", "tracking", 7, REASON, "01-01-2020"],             # one entry, another day
+        ])
+        self.assertEqual([row["state"] for row in rows], ["no_entry", "invalid_entry_date", "several_entries", "ready", "no_entry"])
+        self.assertEqual(rows[0]["message"], "House 0578 has no daily reporting entry of 01-01-2020. It has 2 daily reporting entries, "
+                                             "of {} and {}.".format(days.show(self.later), days.show(self.first)))
+        self.assertEqual(rows[1]["message"], "Entry date “31-02-2026” is not a date. Write it as DD-MM-YYYY.")
+        self.assertIn("2 tracking entries of {}: open it on the slum page".format(days.show(self.first)), rows[2]["message"])
+        self.assertIn("It has 1 tracking entry, of {}.".format(days.show(self.first)), rows[4]["message"])
+        self.assertEqual(self.api.writes, [])
+
+    def test_the_same_entry_named_with_and_without_its_date_is_a_repeated_row(self):
+        rows = self.check([[self.slum.id, "578", "tracking", 7, REASON, ""], [self.slum.id, "578", "tracking", 7, REASON, days.show(self.first)]])
+        self.assertEqual([row["state"] for row in rows], ["ready", "repeated"])
 
 
 class AcceptedValuesTests(DeskCase):

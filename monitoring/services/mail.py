@@ -13,7 +13,7 @@ from django.utils.text import slugify
 
 from helpers.services.send_email import send_email
 from monitoring import cycles
-from monitoring.models import CycleMail, Entry
+from monitoring.models import REMAINING, CycleMail, Entry
 from monitoring.services import book, build, plan, summary
 from notification.models import EmailPurpose, EmailRecipient, JobRun
 from notification.services import reporting
@@ -173,6 +173,31 @@ def moved_since(city, last):
     return set(found)
 
 
+def monitored_since(last, todo):
+    """House phases listed in the last mail that are now monitored: still on the list (is_current) and covered.
+    A phase that left the list for another reason (the listing day moved past it, its date was cleared in AVNI, the
+    agreement was cancelled) or moved to a later cycle is not counted."""
+    left = set(last.listed) - set(plan.listed_keys(todo))
+    if not left:
+        return 0
+    pairs = {tuple(key.rsplit(":", 1)) for key in left}
+    done = Entry.objects.filter(household_uuid__in={uuid for uuid, _ in pairs}, is_current=True).exclude(
+        state__in=REMAINING).values_list("household_uuid", "phase")
+    return len(pairs & set(done))
+
+
+def worth_an_update(city, houses, last):
+    """True when an update mail would have something to say since `last`: a house phase not in it, a date changed
+    since it, or a phase monitored since it. Phases that only left the list (for example when the listing day moved
+    to 1 Dec 2026) change the fingerprint but give the team nothing to do, so they alone send no mail."""
+    todo = [house for house in houses if house["combo"]]
+    if set(plan.listed_keys(todo)) - set(last.listed):
+        return True
+    if changed_rows(todo, moved_since(city, last)):
+        return True
+    return monitored_since(last, todo) > 0
+
+
 def context_of(city, cycle, kind, houses, now, last):
     todo = [house for house in houses if house["combo"]]
     carried = [house for house in todo if house["carried"]]
@@ -186,7 +211,7 @@ def context_of(city, cycle, kind, houses, now, last):
         "groups": groups_of(shown), "changed": changed_rows(todo, moved_since(city, last) if kind == "update" else None)[:MAX_CHANGED],
         "carried": len(carried), "carried_numbers": ", ".join(house["number"] for house in carried[:MAX_CARRIED]),
         "asof": sync_line(now), "home": link(city, cycle), "since": cycles.short(last.run_day) if last else "",
-        "now_done": len(set(last.listed) - set(plan.listed_keys(todo))) if kind == "update" else 0,
+        "now_done": monitored_since(last, todo) if kind == "update" else 0,
     }
 
 
@@ -231,7 +256,7 @@ def run_city(city, today):
     mails = CycleMail.objects.filter(city=city, cycle_start=cycle.start)
     houses = houses_for(city, cycle, today)
     last = mails.order_by("-sent_on").first()
-    changed = last is None or plan.fingerprint(houses) != last.fingerprint
+    changed = last is None or (plan.fingerprint(houses) != last.fingerprint and worth_an_update(city, houses, last))
     kind = plan.due(today, cycle, off, set(mails.values_list("kind", flat=True)), changed)
     if kind is None:
         return 0

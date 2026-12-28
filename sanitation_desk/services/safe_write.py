@@ -395,8 +395,13 @@ def revert_item(record):
     was = payload.current_values(form, before, names)
     dates = date_names(form)
     wanted = {"set": {}, "clear": []}
+    today = days.today()
     for name in names:
         if was.get(name) is None:
+            wanted["clear"].append(name)
+        elif name == old_date.FLAG and (days.to_day(was[name]) is None or days.to_day(was[name]) < today):
+            # the day held before has passed (or cannot be read): that entry was locked again, so undoing puts no
+            # day back, it removes the day (the same effect, which the plan cannot refuse as a day in the past)
             wanted["clear"].append(name)
         else:
             wanted["set"][name] = days.iso(was[name]) if name in dates else was[name]

@@ -1,6 +1,7 @@
 """Records become items; later changes in AVNI send them back; gaps open and close."""
 
 import datetime
+import json
 
 from django.test import SimpleTestCase, override_settings
 
@@ -348,6 +349,39 @@ class GapTests(Case):
         self.refresh()
         self.assertEqual(self.kinds(), [("no_challan", "p2")])
         self.assertEqual(Gap.objects.get(kind="no_challan").detail["given"], "2026-12-09")
+
+    def shifted_in(self, entry, phase, day):
+        """The tracking form's record of a phase that came by shifting from another household (2026-12-18)."""
+        self.answer(entry, facts.SHIFTED_IN, json.dumps({"ph": {phase: {"d": day.isoformat()}}}))
+
+    def test_a_phase_that_came_by_shifting_opens_no_challan_gap(self):
+        # it is on the giving household's challan; the desk does not ask for it either (W11)
+        entry = self.toilet(p1=DAY(2026, 12, 5), p2=DAY(2026, 12, 9))
+        self.shifted_in(entry, "Phase 2", DAY(2026, 12, 9))
+        self.challan(phase="Phase 1")
+        self.refresh()
+        self.assertEqual(self.kinds(), [])
+
+    def test_a_shifted_phase_whose_date_was_changed_since_is_chased_again(self):
+        entry = self.toilet(p1=DAY(2026, 12, 5), p2=DAY(2026, 12, 9))
+        self.shifted_in(entry, "Phase 2", DAY(2026, 12, 7))
+        self.challan(phase="Phase 1")
+        self.refresh()
+        self.assertEqual(self.kinds(), [("no_challan", "p2")])
+
+    def test_an_unreadable_shift_record_counts_as_no_shift(self):
+        entry = self.toilet(p1=DAY(2026, 12, 5))
+        self.answer(entry, facts.SHIFTED_IN, "{not json")
+        self.refresh()
+        self.assertEqual(self.kinds(), [("no_challan", "p1")])
+
+    def test_an_open_gap_closes_once_the_shift_is_recorded(self):
+        entry = self.toilet(p1=DAY(2026, 12, 5))
+        self.refresh()
+        self.assertEqual(self.kinds(), [("no_challan", "p1")])
+        self.shifted_in(entry, "Phase 1", DAY(2026, 12, 5))
+        self.refresh()
+        self.assertEqual(self.kinds(), [])
 
     def test_the_gap_closes_when_the_challan_arrives(self):
         self.toilet(p1=DAY(2026, 12, 5), p2=DAY(2026, 12, 9))

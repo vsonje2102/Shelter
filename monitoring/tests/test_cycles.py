@@ -34,6 +34,13 @@ class CycleOfTests(SimpleTestCase):
         self.assertEqual(cycles.label(cycles.cycle_of(D(2026, 12, 25))), "21 Dec 2026-5 Jan 2027")
         self.assertEqual(cycles.label(cycles.cycle_of(D(2026, 11, 25))), "21 Nov-5 Dec 2026")
 
+    def test_label_starts_at_a_floor_inside_the_cycle(self):
+        cycle = cycles.cycle_of(D(2026, 11, 25))
+        self.assertEqual(cycles.label(cycle, D(2026, 12, 1)), "1-5 Dec 2026")
+        self.assertEqual(cycles.label(cycle, D(2026, 11, 21)), "21 Nov-5 Dec 2026")
+        self.assertEqual(cycles.label(cycles.cycle_of(D(2026, 12, 10)), D(2026, 12, 1)), "6-20 Dec 2026")
+        self.assertEqual(cycles.label(cycle, D(2026, 12, 5)), "5 Dec 2026")
+
 
 class MailDaysTests(SimpleTestCase):
     def days(self, day, holidays=frozenset()):

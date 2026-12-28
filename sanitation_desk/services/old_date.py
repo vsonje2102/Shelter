@@ -70,6 +70,10 @@ def state(fetched, today=None):
             "ended": bool(day and day < today)}
 
 
+def already_text(day):
+    return "Already allowed until {}. Nothing was sent.".format(days.show(day))
+
+
 def asks(wanted):
     return FLAG in (wanted.get("set") or {}) or FLAG in (wanted.get("clear") or ())
 
@@ -108,6 +112,10 @@ def build(plan, fetched, wanted, context):
         return plan
     if day > last:
         plan.errors.append("Old-date corrections can be allowed for at most {} days, until {}.".format(MAX_DAYS, days.show(last)))
+        return plan
+    if wanted.get("only_longer") and now is not None and now >= day:
+        # from a file: a day already held is never shortened (only the one-entry "Change the day" may shorten)
+        plan.notes.append(already_text(now))
         return plan
     if now == day:
         return plan

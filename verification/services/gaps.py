@@ -19,8 +19,10 @@ def wanted(picture, drafts, start, today):
     listed = {(uuid, challan["phase"]) for challan in challans for uuid in challan["households"]} | picture.get("listed", set())
     for uuid, toilet in picture["toilets"].items():
         number = houses[uuid]["number"]
+        shifted_in = set(toilet.get("came_by_shifting") or ())
         for phase, day in toilet["dates"].items():
-            if day and day >= start and (uuid, phase) not in listed:
+            # a phase that came by shifting is on the giving household's challan (desk rule W11): no gap here
+            if day and day >= start and (uuid, phase) not in listed and phase not in shifted_in:
                 found[("no_challan", uuid, phase, "")] = (number, {"given": day.isoformat(), "form": toilet["form"]})
         late = settings.VERIFICATION_FACTSHEET_DAYS
         if toilet["completed"] and (today - toilet["completed"]).days > late and uuid not in picture["factsheets"]:

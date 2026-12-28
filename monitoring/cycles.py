@@ -87,8 +87,14 @@ def cycles_from(floor, today):
     return found[::-1]
 
 
-def label(cycle):
+def label(cycle, floor=None):
+    """'6-20 Dec 2026'. With `floor` falling inside the cycle, the cycle is named from the floor: nothing earlier is
+    listed (1 Dec 2026 makes 21 Nov-5 Dec read '1-5 Dec 2026')."""
     start, end = cycle.start, cycle.end
+    if floor is not None and start < floor <= end:
+        start = floor
+    if start == end:
+        return "{} {} {}".format(start.day, start.strftime("%b"), start.year)
     if start.year != end.year:
         return "{} {} {}-{} {} {}".format(start.day, start.strftime("%b"), start.year, end.day, end.strftime("%b"), end.year)
     if start.month != end.month:

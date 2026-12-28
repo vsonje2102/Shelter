@@ -125,9 +125,21 @@
     var oldRender = function () {
       $("#sd-olddate-rows").html(O.rows.map(oldRowHtml).join(""));
       var ready = O.rows.filter(function (row) { return row.state === "ready"; }).length;
+      var saving = O.rows.filter(function (row) { return row.state === "applying"; }).length;
       var notReady = O.rows.filter(function (row) { return row.checked !== "ready"; }).length;
-      $("#sd-olddate-counts").text(plural(O.rows.length, "row", "rows") + " in the file: " + plural(O.checkedReady, "row", "rows") +
-        " ready to apply, " + plural(notReady, "row", "rows") + " not ready (left out, nothing is sent for them)." +
+      /* After an apply, the rows that were ready are counted by what happened to them (saved, already allowed, not written…). */
+      var outcome = {}, order = [];
+      O.rows.forEach(function (row) {
+        if (row.checked !== "ready" || row.state === "ready" || row.state === "applying") return;
+        var label = row.state_label || row.state;
+        if (!outcome[label]) { outcome[label] = 0; order.push(label); }
+        outcome[label] += 1;
+      });
+      var parts = order.map(function (label) { return label + ": " + plural(outcome[label], "entry", "entries"); });
+      if (saving) parts.push(plural(saving, "entry", "entries") + " being saved");
+      if (ready) parts.push(plural(ready, "row", "rows") + " ready to apply");
+      if (notReady) parts.push(plural(notReady, "row", "rows") + " not ready (left out, nothing is sent for them)");
+      $("#sd-olddate-counts").text(plural(O.rows.length, "row", "rows") + " in the file: " + (parts.join(", ") || "nothing to apply") + "." +
         (O.dryRun ? " Saving is switched off on this server: applying is a dry run, checked and logged, with nothing sent to AVNI." : ""));
       $("#sd-olddate-apply").prop("disabled", !ready || O.applying).removeClass("sd-busy")
         .text(O.applying ? "Applying…" : ready ? (O.dryRun ? "Dry run: check " : "Apply to ") + plural(ready, "entry", "entries") : "Nothing to apply");
@@ -145,7 +157,7 @@
       $("#sd-olddate-counts").html(bar(60)); $("#sd-olddate-rows").html(skeletonRows(7, 6)); $("#sd-olddate-apply").prop("disabled", true);
       $.ajax({ url: urls.old_date_check, method: "POST", data: data, processData: false, contentType: false, dataType: "json",
                headers: { "X-Requested-With": "XMLHttpRequest" } }).done(function (answer) {
-        O.rows = answer.rows; O.dryRun = answer.dry_run; O.checkedReady = answer.counts.ready;
+        O.rows = answer.rows; O.dryRun = answer.dry_run;
         O.rows.forEach(function (row) { row.checked = row.state; });
         oldRender();
       }).fail(function (xhr) {
@@ -997,7 +1009,7 @@
       if (index >= again.length || T.entries !== all) return;
       var entry = again[index];
       getJSON(urls.entry.replace("KIND", encodeURIComponent(kind)).replace("UUID", encodeURIComponent(entry.uuid)))
-        .done(function (data) { entry.data = data; }).fail(function (xhr) { entry.error = message(xhr); })
+        .done(function (data) { entry.data = readNow(data); }).fail(function (xhr) { entry.error = message(xhr); })
         .always(function () { renderTracking(); next(index + 1); });
     };
     next(0);
@@ -1292,7 +1304,7 @@
         var entry = T.entries[index];
         if (T.entries[index] !== entry) return;
         getJSON(urls.entry.replace("KIND", encodeURIComponent(T.kind)).replace("UUID", encodeURIComponent(entry.uuid))).done(function (data) {
-          entry.data = data; restoreTrackDraft(entry); if (mode === "one") loadEntryNotes(entry);
+          entry.data = readNow(data); restoreTrackDraft(entry); if (mode === "one") loadEntryNotes(entry);
         }).fail(function (xhr) { entry.error = message(xhr); }).always(function () { renderTracking(); next(index + 1); });
       };
       next(0);       // one after the other: each read is two AVNI calls
@@ -1308,7 +1320,7 @@
       var entry = entries[index];
       getLatest(kind, entry.uuid).then(function () {
         return getJSON(urls.entry.replace("KIND", encodeURIComponent(kind)).replace("UUID", encodeURIComponent(entry.uuid)));
-      }).done(function (data) { entry.data = data; entry.latestError = ""; restoreTrackDraft(entry); })
+      }).done(function (data) { entry.data = readNow(data); entry.latestError = ""; restoreTrackDraft(entry); })
         .fail(function (xhr) { entry.latestError = "This entry could not be read again: " + message(xhr, true) + " What is shown is from " + (entry.data ? entry.data.read_at : "before") + "."; })
         .always(function () { next(index + 1); });
     };
@@ -1365,6 +1377,15 @@
     var count = Number(value);
     return count >= od.min && count <= od.max ? count : 0;
   }
+  function istDay(ms) { return new Date(ms + 330 * 60000).toISOString().slice(0, 10); }
+  function readNow(data) { if (data) data.readMs = Date.now(); return data; }
+  function oldToday(d) {
+    /* The India day now: the server's day when the entry was read, moved on by the days passed since then on this
+       computer's clock, so an editor left open over midnight does not offer days counted from yesterday. */
+    if (!d || !d.today) return "";
+    var shift = Math.round((Date.parse(istDay(Date.now())) - Date.parse(istDay(d.readMs || Date.now()))) / 86400000);
+    return addDays(d.today, Math.max(0, shift));
+  }
   function addDays(iso, count) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ""));
     return m ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + count)).toISOString().slice(0, 10) : "";
@@ -1376,24 +1397,25 @@
   function oldDateHtml(entry) {
     var d = entry.data, od = config.old_date, st = d.old_date;
     if (!od || !st || od.kinds.indexOf(T.kind) < 0) return "";
-    var closed = d.voided || d.cancelled;
-    var html = '<div class="sd-olddate' + (st.active ? " is-on" : "") + '" role="group" aria-label="Old-date corrections">';
-    if (st.active) {
+    var closed = d.voided || d.cancelled, today = oldToday(d);
+    var active = !!st.until && st.until >= today, ended = !!st.until && st.until < today;      /* as of now, not as of the read */
+    var html = '<div class="sd-olddate' + (active ? " is-on" : "") + '" role="group" aria-label="Old-date corrections">';
+    if (active) {
       html += '<div class="sd-olddate-title">Old-date corrections allowed until ' + esc(st.until_shown) + "</div>" +
         '<div class="sd-muted">Until that day (India time, included) the field team can correct this entry in the app although it is old. After it, the entry is locked as before.</div>';
     } else {
       html += '<div class="sd-olddate-title">Old-date corrections</div><div class="sd-muted">' +
-        (st.ended ? "They were allowed until " + esc(st.until_shown) + "; that day has passed. " : "") +
+        (ended ? "They were allowed until " + esc(st.until_shown) + "; that day has passed. " : "") +
         "The app's time limits and locks apply to this entry. Allow corrections for a few days when the field team must correct it although it is old.</div>";
     }
     if (config.can_save && !closed) {
       var typed = T.oldDays === undefined ? String(od["default"]) : T.oldDays, count = oldDays(typed);
-      html += '<div class="sd-olddate-row"><label for="sd-olddate-days">' + (st.active ? "Change to" : "Allow for") + "</label>" +
+      html += '<div class="sd-olddate-row"><label for="sd-olddate-days">' + (active ? "Change to" : "Allow for") + "</label>" +
         '<input type="number" class="ph-input" id="sd-olddate-days" min="' + od.min + '" max="' + od.max + '" step="1" value="' + esc(typed) + '"> days' +
-        '<span class="sd-muted" id="sd-olddate-until">' + esc(oldUntilText(d.today, count)) + "</span>" +
+        '<span class="sd-muted" id="sd-olddate-until">' + esc(oldUntilText(today, count)) + "</span>" +
         '<button type="button" class="ph-btn ph-btn--sm" id="sd-olddate-allow"' + (count ? "" : " disabled") + ">" +
-        (st.active ? "Change the day…" : "Allow old-date corrections…") + "</button>" +
-        (st.active ? '<button type="button" class="ph-btn ph-btn--sm" id="sd-olddate-end">End early…</button>' : "") + "</div>" +
+        (active ? "Change the day…" : "Allow old-date corrections…") + "</button>" +
+        (active ? '<button type="button" class="ph-btn ph-btn--sm" id="sd-olddate-end">End early…</button>' : "") + "</div>" +
         (T.oldError ? '<div class="sd-error">' + esc(T.oldError) + "</div>" : "");
     }
     return html + "</div>";
@@ -1694,13 +1716,13 @@
   $("#sd-track-body").on("input change", "#sd-olddate-days", function () {
     var entry = T.entries[0], count = oldDays(this.value);
     T.oldDays = this.value;
-    $("#sd-olddate-until").text(oldUntilText(entry && entry.data ? entry.data.today : "", count));
+    $("#sd-olddate-until").text(oldUntilText(entry && entry.data ? oldToday(entry.data) : "", count));
     $("#sd-olddate-allow").prop("disabled", !count);
   }).on("click", "#sd-olddate-allow", function () {
     var entry = T.entries[0], count = oldDays(T.oldDays === undefined ? config.old_date["default"] : T.oldDays);
     if (!count || !entry || !entry.data) return;
     var wanted = { set: {} };
-    wanted.set[config.old_date.flag] = addDays(entry.data.today, count);
+    wanted.set[config.old_date.flag] = addDays(oldToday(entry.data), count);
     startOldDate(wanted, $(this));
   }).on("click", "#sd-olddate-end", function () {
     startOldDate({ clear: [config.old_date.flag] }, $(this));

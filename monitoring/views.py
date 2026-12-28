@@ -88,7 +88,8 @@ def mails_text(first, second):
 def cycle_facts(cycle):
     off = build.holidays()
     first, second, update = cycles.mail_days(cycle, off)
-    return {"start": cycle.start.isoformat(), "end": cycle.end.isoformat(), "label": cycles.label(cycle), "short": cycles.label(cycle).rsplit(" ", 1)[0] if cycle.start.year == cycle.end.year else cycles.label(cycle),
+    named = cycles.label(cycle, build.floor_day())
+    return {"start": cycle.start.isoformat(), "end": cycle.end.isoformat(), "label": named, "short": named.rsplit(" ", 1)[0] if cycle.start.year == cycle.end.year else named,
             "start_text": cycle.start.strftime("%-d %b"), "end_text": cycle.end.strftime("%-d %b"),
             "closing": cycles.closing_day(cycle).strftime("%a %-d %b"), "first": first.strftime("%a %-d %b"),
             "second": second.strftime("%a %-d %b"), "update": update.strftime("%a %-d %b"),
@@ -121,7 +122,7 @@ def index(request):
               "unassigned": reverse("monitoring:unassigned_json") if covered is None else ""}
     context = {
         "cycle": cycle_facts(found["cycle"]), "found": found, "config": config, "slums": slums,
-        "cycles": [{"start": cycle.start.isoformat(), "label": cycles.label(cycle) + (" (running)" if cycle == running else "")}
+        "cycles": [{"start": cycle.start.isoformat(), "label": cycles.label(cycle, build.floor_day()) + (" (running)" if cycle == running else "")}
                    for cycle in cycles.cycles_from(build.floor_day(), today)],
         "cities": [{"id": city.id, "name": str(city)} for city in cities], "built": built_text(request.user), "synced": pull.synced_text(), "synced_short": pull.synced_short(),
         "can_refresh": True, "can_sync": bool(found["city"]) or bool(covered is None or covered), "all_cities": covered is None, "no_cities": covered is not None and not covered,

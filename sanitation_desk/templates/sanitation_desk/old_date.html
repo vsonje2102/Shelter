@@ -32,8 +32,12 @@
       <li><strong>form</strong>: tracking, daily or factsheet.</li>
       <li><strong>days</strong>: a whole number from {{ min_days }} to {{ max_days }}.</li>
       <li><strong>reason</strong>: at least {{ min_reason }} characters; it is kept in the change log.</li>
+      <li><strong>entry date</strong> (optional): the day of the visit, DD-MM-YYYY. Needed when the house has several
+        entries of that form (Daily reporting was often filled more than once): it chooses the entry. Without it such
+        a row is not taken and lists the entries' dates.</li>
     </ul>
-    <p class="sd-muted">At most {{ max_rows }} rows per file. Every row is shown first; nothing is sent to AVNI until you apply.</p>
+    <p class="sd-muted">At most {{ max_rows }} rows per file. Every row is shown first; nothing is sent to AVNI until you apply.
+      A file never shortens a day: an entry already allowed until the same day or a later one is left as it is.</p>
     <div class="sd-note-form">
       <input type="file" class="ph-input sd-grow" id="sd-olddate-file" accept=".csv,.xlsx,.xlsm" aria-label="CSV or XLSX file">
       <button type="button" class="ph-btn ph-btn--primary" id="sd-olddate-check" disabled>Check the file</button>

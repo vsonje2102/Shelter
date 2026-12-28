@@ -13,6 +13,7 @@ from mastersheet.models import ToiletConstruction
 from mastersheet.sheet import visits
 from mastersheet.sheet.challans import PHASE_NAMES, REGISTER_PHASES
 from mastersheet.sheet.legacy import normalize_household_number
+from sanitation_desk.services import register, register_rules
 from survey.models import Answer, Record
 from survey.versions import current_version
 
@@ -36,6 +37,9 @@ AGREEMENT_DATE = "Date of agreement"
 CANCELLED_DATE = "Date on which agreement is cancelled"
 COMPLETED_DATE = "Date on which toilet construction is complete"
 SHIFTED = "Is the material is shifted ?"
+# Filled by the tracking form when material shifted to this household from another (2026-12-18): JSON text
+# {"ph": {phase name: {"d": original delivery day}}}. Such a phase is on the giving household's challan.
+SHIFTED_IN = register.SHIFTED       # "Shifted material (locked)"
 AGREEMENT_PHOTOS = ("Photo of Agreement - Front", "Photo of Agreement - Back", "Photo of Agreement")
 PHASE_DATES = {
     "p1": "Phase 1 delivery date (latest)",
@@ -43,7 +47,7 @@ PHASE_DATES = {
     "p3": "Date on which door is given",
     "st": "Date on which septic tank is given",
 }
-TOILET_QUESTIONS = (AGREEMENT_DATE, CANCELLED_DATE, COMPLETED_DATE, SHIFTED) + AGREEMENT_PHOTOS + tuple(PHASE_DATES.values())
+TOILET_QUESTIONS = (AGREEMENT_DATE, CANCELLED_DATE, COMPLETED_DATE, SHIFTED, SHIFTED_IN) + AGREEMENT_PHOTOS + tuple(PHASE_DATES.values())
 TOILET_ROW_DATES = {
     "p1": "phase_one_material_date", "p2": "phase_two_material_date",
     "p3": "phase_three_material_date", "st": "septic_tank_date",
@@ -148,6 +152,17 @@ def toilet_rows(slum_id, numbers):
     }
 
 
+def came_by_shifting(found):
+    """Phases ("p1"...) that came to the household by shifting, read as the desk reads them
+    (sanitation_desk.services.register_rules.came_by_shifting, rule W11): the entry's own date of the phase, as an
+    India day, is still the day recorded in "Shifted material (locked)". The mastersheet's dates do not count."""
+    observations = {register.SHIFTED: text(found, SHIFTED_IN)}
+    names = {phase: PHASE_NAMES[phase] for phase in PHASE_DATES}
+    for phase, name in names.items():
+        observations[register.PHASE_DATE[name]] = day_of(found, PHASE_DATES[phase])
+    return sorted(phase for phase, name in names.items() if register_rules.came_by_shifting(observations, name))
+
+
 def toilet_of(row, found, legacy):
     """One household's toilet record: agreement, phase dates and where they came from."""
     dates = {phase: day_of(found, question) for phase, question in PHASE_DATES.items()}
@@ -166,6 +181,7 @@ def toilet_of(row, found, legacy):
         "completed": completed,
         "dates": dates,
         "shifted": text(found, SHIFTED).lower().startswith("yes"),
+        "came_by_shifting": came_by_shifting(found),
         "photos": photos(found, AGREEMENT_PHOTOS),
         "by": (row or {}).get("created_by") or "",
         "on": (row or {}).get("created_at"),

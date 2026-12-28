@@ -66,7 +66,7 @@ when the data is corrected, go to the city team every week and hold the househol
 
 | Gap | Meaning |
 |---|---|
-| Material given, no challan | The toilet form (or Daily Reporting) gives a date for Phase 1, Phase 2, door or septic tank on or after the start day, and no challan lists the house for that phase |
+| Material given, no challan | The toilet form (or Daily Reporting) gives a date for Phase 1, Phase 2, door or septic tank on or after the start day, and no challan lists the house for that phase. A phase that came to the house by shifting from another house ("Shifted material (locked)" on the tracking entry, while the entry's date of that phase is still the recorded day) is on the giving house's challan and opens no gap; the desk uses the same rule (W11, `register_rules.came_by_shifting`) |
 | Challan, not marked as given | A challan lists the house for a phase the toilet form does not mark as given |
 | Dates differ | See S13 |
 | No photo | A challan, agreement or factsheet without a photo |

@@ -30,6 +30,8 @@ When the closing day is a Friday the mails go on Monday and Tuesday. The pure da
 One line per household and phase (Phase 1, Phase 2, Door/phase 3; the septic tank is never monitored). A phase is on
 the list when its material was given on or after **1 Dec 2026** (`settings.MONITORING_LIST_FROM`; owner, 28-12-2026; it was
 21 Nov 2026, the start of the cycle that holds 1 Dec; the AVNI dashboard card uses the same day) and no monitoring visit ticking that phase was made on or after the day it was given.
+The cycle the listing day falls in is named from that day on the page (drop-down and heading): "1-5 Dec 2026", not
+"21 Nov-5 Dec 2026"; mails and Excel file names keep the cycle's own name.
 
 - A visit waiting for the data team's check counts as done; a visit the checker sent back does not.
 - A visit the data team linked to the household, and a "no monitoring" exception accepted on the desk, count as done.
@@ -143,8 +145,13 @@ subject.
 |---|---|---|
 | First | first mail day, 9 AM | Date changed, then one table per phase group (slum, house numbers, houses), the count carried forward, Excel attached |
 | Second | next working day | the same list as it stands, subject "updated 23 Dec" |
-| Update | at most once, in the window after the second day, only if the list changed | what changed since the last mail: date changes, newly listed households, how many were monitored since |
+| Update | at most once, in the window after the second day, only if the list changed and there is something to say: a newly listed house phase, a date changed since the last mail, or a phase monitored since | what changed since the last mail: date changes, newly listed households, how many were monitored since |
 | All done | in place of the first, when nothing remains | five lines, no Excel |
+
+"Monitored since that mail" counts only house phases still on the list (`is_current`) and now done (visit made,
+waiting for check, linked or excepted). A phase that left the list for another reason (the listing day moved to
+1 Dec 2026, its date was cleared in AVNI, the agreement was cancelled) or moved to a later cycle is not counted, and
+such leaving alone sends no update mail.
 
 A mail the job missed is made good on the next run (one second mail if both days were missed). The body shows at most
 40 house numbers in 8 slums per group, then "and 12 more houses in 5 other slums: all in the Excel". It carries slum

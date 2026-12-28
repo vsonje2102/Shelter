@@ -92,15 +92,26 @@ class LegacyTests(MonitoringCase):
         self.assertEqual(entries[("hh-42", "p2")].challan_state, "n/a")
 
     def test_days_before_verification_started_are_read_the_old_way_in_a_city_that_has_it(self):
-        self.toilet(p2=DAY(2026, 12, 3))
-        ToiletConstruction.objects.create(slum=self.slum, household_number="42", phase_one_material_date=DAY(2026, 11, 27))
+        # the listing floor is 1 Dec 2026; verification starts later here, so 1-9 Dec is read the old way
+        CitySetting.objects.filter(city=self.city).update(verify_from=DAY(2026, 12, 10))
+        self.toilet(p2=DAY(2026, 12, 12))
+        ToiletConstruction.objects.create(slum=self.slum, household_number="42", phase_one_material_date=DAY(2026, 12, 3))
         self.refresh()
         self.build()
         entries = self.entries()
+        self.assertEqual(set(entries), {("hh-42", "p1"), ("hh-42", "p2")})
+        self.assertEqual(entries[("hh-42", "p1")].given, DAY(2026, 12, 3))
         self.assertEqual(entries[("hh-42", "p1")].cycle_start, DAY(2026, 11, 21))
         self.assertEqual(entries[("hh-42", "p1")].challan_state, "n/a")
-        self.assertEqual(entries[("hh-42", "p2")].cycle_start, DAY(2026, 11, 21))
+        self.assertEqual(entries[("hh-42", "p2")].cycle_start, DAY(2026, 12, 6))
         self.assertEqual(entries[("hh-42", "p2")].challan_state, "no_challan")
+
+    def test_the_old_way_stops_at_the_floor(self):
+        CitySetting.objects.filter(city=self.city).update(verify_from=DAY(2026, 12, 10))
+        ToiletConstruction.objects.create(slum=self.slum, household_number="42", phase_one_material_date=DAY(2026, 11, 27),
+                                          phase_two_material_date=DAY(2026, 12, 1))
+        self.build()
+        self.assertEqual(list(Entry.objects.values_list("phase", flat=True)), ["p2"])
 
 
 class FilingRuleTests(MonitoringCase):

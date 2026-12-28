@@ -203,15 +203,26 @@ the desk never writes or clears it, and every desk write carries it through unch
   when. "Allow old-date corrections…" takes a number of days (1 to 30, 7 by default) and sets today + days; while it
   is on, "Change the day…" and "End early…" (removes the day). Each goes through the usual review with the reason
   "Allow old-date corrections" and a written reason, and is logged like every other change (who, when, why, before
-  and after, read back from AVNI). It is saved on its own, never together with other corrections.
+  and after, read back from AVNI). It is saved on its own, never together with other corrections. "Change the day…"
+  may move the day earlier (it is asked for on that one entry). The days are counted from the India day at the moment
+  of the click, not from the day the entry was opened. Undoing a change whose earlier day has passed since removes
+  the day (the entry was locked again by then; a day in the past cannot be set).
 - **Many entries:** the page "Old-date corrections" (desk header; only for those who can save) takes a CSV or XLSX
-  with the columns slum (name or id), household number, form (tracking, daily or factsheet), days, reason. Every row
-  is checked against the web app's copy first and shown (ready, slum or household not found, several households
-  with the number, several entries, no entry, invalid days, unknown form, reason too short, repeated row); nothing is
-  sent until "Apply" is confirmed. Ready rows are then saved five at a time, each as its own logged change with its
-  row's reason. A row whose live reading has a warning (for example a change in AVNI in the last 24 hours) or an
-  error is not written; allow it from the entry, where the warning can be read and ticked. House numbers are matched
-  as everywhere on the desk (whole numbers; leading zeros, spaces and case ignored).
+  with the columns slum (name or id), household number, form (tracking, daily or factsheet), days, reason, and an
+  optional **entry date** (DD-MM-YYYY, the day of the visit; also read under "visit date" or "encounter date").
+  When the household has several entries of the form (Daily reporting was often filled more than once) the entry
+  date chooses one; without it the row is refused and lists the entries' dates ("2 daily reporting entries, of …:
+  add its entry date …"). Two entries on that same day are refused (allow the right one from the slum page). A date
+  the household has no entry on is refused and lists the dates it has. Every row is checked against the web app's
+  copy first and shown (ready, slum or household not found, several households with the number, several entries,
+  no entry, invalid days, invalid entry date, unknown form, reason too short, repeated row); nothing is sent until
+  "Apply" is confirmed. Ready rows are then saved five at a time, each as its own logged change with its row's
+  reason. A file never shortens a day: when the entry already holds the same day or a later one, the row says
+  "Already allowed until DD-MM-YYYY" and nothing is written. A row whose live reading has a warning (for example a
+  change in AVNI in the last 24 hours) or an error is not written; allow it from the entry, where the warning can be
+  read and ticked. House numbers are matched as everywhere on the desk (whole numbers; leading zeros, spaces and
+  case ignored). After the apply the counts line says what happened to the rows (saved, already allowed, not
+  written, …). An XLSX is read row by row and only its first 20 columns; reading stops past 500 rows.
 - The write does not need the form cache to know the new question: the entry is sent back whole with the answer
   under its concept name and the read-back compares it as a day. Writes off (`SANITATION_DESK_WRITES_ENABLED`) makes
   both a dry run, as for every other save.

@@ -115,8 +115,26 @@ class SendTests(ListCase):
         self.assertEqual(update.subject, "Thane: monitoring changes since 23 Dec, 6-20 Dec 2026")
         html = update.alternatives[0][0]
         self.assertIn("31", html)
-        self.assertIn("Monitored since that mail: 1", html)
+        self.assertIn("Monitored since that mail: 1 house phase.", html)
         self.assertEqual(self.run_day(D(2026, 12, 24)), 0)
+
+    def test_a_phase_that_only_left_the_list_is_not_monitored_and_sends_no_update(self):
+        # 28-12-2026: the listing day moved to 1 Dec, so rows of 21-30 Nov became not current; nobody monitored them
+        self.run_day(D(2026, 12, 22))
+        self.run_day(D(2026, 12, 23))
+        Entry.objects.filter(household_uuid="hh-7").update(is_current=False)
+        self.assertEqual(self.run_day(D(2026, 12, 24)), 0)
+        self.assertEqual(len(outbox.outbox), 2)
+
+    def test_monitored_since_counts_only_current_rows_that_are_now_done(self):
+        self.run_day(D(2026, 12, 22))
+        self.run_day(D(2026, 12, 23))
+        Entry.objects.filter(household_uuid="hh-7").update(is_current=False)
+        Entry.objects.filter(household_uuid="hh-12", phase="p2").update(state="missing", is_current=False)
+        Entry.objects.filter(household_uuid="hh-14").update(state="waiting")
+        self.run_day(D(2026, 12, 24))
+        html = outbox.outbox[2].alternatives[0][0]
+        self.assertIn("Monitored since that mail: 1 house phase.", html)
 
     def test_the_update_mail_names_a_changed_date_with_old_and_new(self):
         self.run_day(D(2026, 12, 22))
