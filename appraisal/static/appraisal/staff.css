@@ -39,7 +39,7 @@ button { cursor: pointer; }
 .ap-message { margin-top: 24px; }
 .ap-message h1 span, .ap-message p span { display: block; }
 .ap-hello { margin: 4px 0 16px; }
-.ap-hello form { margin-top: 8px; }
+.ap-out { margin-top: 8px; }
 .ap-hello p { margin-bottom: 8px; color: var(--ap-soft); }
 .ap-links { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-bottom: 8px; }
 .ap-links a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }

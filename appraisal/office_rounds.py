@@ -1,4 +1,4 @@
-"""The office's pages for a round: prepare, start, send links, follow, change one form, close and show the results."""
+"""The office's pages for a round: prepare, start, mail, follow, change one form, close and show the results."""
 
 from collections import Counter
 
@@ -15,9 +15,9 @@ from django.views.decorators.http import require_GET, require_POST
 from appraisal import access
 from appraisal import constants as c
 from appraisal.forms import RoundForm
-from appraisal.models import Access, Feedback, Form, Link, Part, Password, Person, Review, Round
+from appraisal.models import Access, Feedback, Form, Link, Part, Person, Review, Round
 from appraisal.office_people import NOT_YOURS, UPLOADS, office
-from appraisal.services import evaluators, excel, feedback, mail, paths
+from appraisal.services import evaluators, excel, feedback, logins, mail, paths
 from appraisal.services import rounds as round_service
 from appraisal.services.answers import Refused
 from appraisal.services.audit import note
@@ -36,7 +36,7 @@ def rounds(request, viewer):
     return office(request, viewer, "rounds.html", {"rows": rows}, "rounds")
 
 
-STEPS = ("Prepare and start", "Mail the links", "People answer", "Close the evaluation", "Show the results")
+STEPS = ("Prepare and start", "Mail everybody", "People answer", "Close the evaluation", "Show the results")
 
 
 def way_of(round):
@@ -46,7 +46,7 @@ def way_of(round):
     if not round.started_at:
         place, text = 0, "{}Put right what is marked, then press Start the evaluation.".format("Set who evaluates whom. " if round.together else "")
     elif round.is_open and not sent.filter(Q(mailed_at__isnull=False) | Q(opened_at__isnull=False)).exists():
-        place, text = 1, "Nobody has the link yet. Press Mail the links."
+        place, text = 1, "Nobody has been mailed yet. Press Mail the login page."
     elif round.is_open and timezone.localdate() <= until:
         place, text = 2, "People fill in their forms until {}. Mail a reminder to those who are not ready. When everybody has sent, close the evaluation.".format(day_words(until, c.ENGLISH))
     elif round.is_open:
@@ -118,7 +118,7 @@ def round_page(request, viewer, pk):
             "round": round, "way": way_of(round), "plan": plan, "given": given,
             "gone": [row["person"] for row in evaluators.table(round, access.own_entry(viewer)) if row["person"].pk not in planned] if round.together else [],
             "mine": any(row["is_mine"] for row in plan) and round.together, "no_entry": without_entry() if round.together else [], "topics": evaluators.english_topics() if round.together else [],
-            "no_mail": [person for person, _ in given if not person.personal_email] if round.together else [], "few": sum(bool(row["few"]) for row in plan), "points": points, "stops": any(point["stops"] for point in points) or not plan,
+            "no_mail": [person for person, _ in given if not person.personal_email] if round.together else [], "no_login": without_login(round, plan, given), "few": sum(bool(row["few"]) for row in plan), "points": points, "stops": any(point["stops"] for point in points) or not plan,
             "to_settle": any(point["question"].to_settle for point in points),
             "bad": sum(bool(row["problems"]) for row in plan),
             "for_nobody": Part.objects.filter(is_active=True, audiences__isnull=True)}, "rounds")
@@ -146,9 +146,15 @@ def round_page(request, viewer, pk):
     return office(request, viewer, "round.html", {
         "total": total, "close_text": close_text(round, total, rows), "near": no_whatsapp(viewer, round),
         "round": round, "way": way_of(round), "others": list(of_person.values()), "rows": rows, "counts": counts, "people": len(forms) - counts[c.OUT], "late": sum(row["late"] for row in rows),
-        "links": links, "changed": round_service.changed_paths(round) if round.is_open else [],
+        "links": links, "no_login": [row["person"] for row in links if not row["can_sign_in"]], "changed": round_service.changed_paths(round) if round.is_open else [],
         "not_in": round_service.not_in(round) if round.is_open else [], "sending": jobs.pending(mail.JOB_KEY).exists(), "password_choices": mail.PASSWORD_CHOICES,
         "remind": mail.people_for(mail.REMINDER, round).count() if round.is_open else 0}, "rounds")
+
+
+def without_login(round, plan, given):
+    """Who cannot get in yet: everybody with a form, who evaluates, and who checks."""
+    people = {row["person"] for row in plan} | {person for person, _ in given} | {one for row in plan if not round.together for one in row["checkers"]}
+    return sorted((person for person in people if not person.user_id), key=lambda person: person.name.lower())
 
 
 def without_entry():
@@ -233,17 +239,16 @@ def no_whatsapp(viewer, round):
 
 
 def link_rows(round, me=None):
-    """Everybody who needs a link, with what was mailed, opened and is missing. Evaluators need no form of their own, so
+    """Everybody with something to do, with what was mailed, opened and is missing. Evaluators need no form of their own, so
     somebody who is here only because of the viewer's form is left out: the list would name them."""
     people = mail.people_for(mail.RESULT if round.results_at else mail.LINK, round)
     if round.together and me:
         on_others = mail.open_feedback(round).exclude(form__person=me).values("person_id")
         people = people.filter(Q(pk__in=Review.objects.filter(form__round=round).values("person_id")) | Q(pk__in=on_others))
     have = {link.person_id: link for link in Link.objects.filter(round=round)}
-    known = set(Password.objects.values_list("person_id", flat=True))
-    return [{"person": person, "link": have.get(person.pk), "has_password": person.pk in known,
+    return [{"person": person, "link": have.get(person.pk), "can_sign_in": logins.can_sign_in(person),
              "mailed": getattr(have.get(person.pk), "result_mailed_at" if round.results_at else "mailed_at", None)}
-            for person in people.order_by("name")]
+            for person in people.select_related("user").order_by("name")]
 
 
 def chosen_people(post):
@@ -261,12 +266,11 @@ def send_mails(viewer, round, post):
         raise Refused("This evaluation is not open.")
     if jobs.pending(mail.JOB_KEY).exists():
         raise Refused("Mails are still on their way. Wait until they have gone.")
-    people = mail.people_for(kind, round).exclude(personal_email="")
-    if choice != mail.NEW:
-        people = people.exclude(pk__in=mail.have_it(kind, round))
+    choice = choice if kind == mail.LINK else mail.MISSING
+    people = mail.to_mail(kind, round, choice)
     if not people:
         raise Refused("Everybody was reminded in the last {} hours.".format(mail.REMIND_AGAIN_HOURS) if kind == mail.REMINDER else
-                      "There is nobody left to mail. Use a person's own page to send again.")
+                      "There is nobody left to mail. Who has no login or no personal email gets none. Use a person's own page to send again.")
     mail.queue(viewer.user, kind, round, choice)
     note(viewer.name, "mails asked for", round=round, kind=kind, people=len(people), password=choice)
     if kind == mail.REMINDER:
@@ -328,7 +332,7 @@ def add_people(viewer, round, post):
         raise Refused("Pick somebody first.")
     for person in people:
         round_service.add_late(viewer.name, round, person)
-    return "{} added. Send the link next.".format(", ".join(person.name for person in people))
+    return "{} added. Mail the login page next.".format(", ".join(person.name for person in people))
 
 
 @transaction.atomic
@@ -532,7 +536,7 @@ def form_act(request, viewer, key):
         "skip": lambda: round_service.skip_answers(viewer.name, form.pk, reason) and "The form goes on without the person's own answers.",
         "out": lambda: round_service.take_out(viewer.name, form.pk, reason) and "{} is taken out of the evaluation.".format(form.name),
         "back": lambda: round_service.put_back(viewer.name, form.pk) and "{} is back in the evaluation.".format(form.name),
-        "ask": lambda: feedback.add(viewer.name, form.pk, list(chosen_people(post)), role=role_of(form, post)) or "They are asked for feedback. Mail a reminder or the link next.",
+        "ask": lambda: feedback.add(viewer.name, form.pk, list(chosen_people(post)), role=role_of(form, post)) or "They are asked for feedback. Mail a reminder or the login page next.",
         "unask": lambda: feedback.remove(viewer.name, form.pk, int(post.get("number") or 0)) or "This colleague is no longer asked.",
     }
     if post.get("act") not in acts or not (post.get("number") or "0").isdecimal():

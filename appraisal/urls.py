@@ -7,11 +7,10 @@ KEY = r"(?P<key>[A-Za-z0-9_-]{8,24})"
 PK = r"(?P<pk>\d+)"
 
 urlpatterns = [
-    # staff: also open with a mailed link
+    # staff: everybody on the staff list with their Shelter login
     url(r"^$", staff_views.home, name="home"),
-    url(r"^open/$", staff_views.open_link, name="open"),
-    url(r"^password/$", staff_views.password, name="password"),
-    url(r"^leave/$", staff_views.leave, name="leave"),
+    url(r"^open/$", staff_views.old_link, name="old_link"),
+    url(r"^password/$", staff_views.old_link, name="old_password"),
     url(r"^language/$", staff_views.choose_language, name="language"),
     url(r"^form/" + KEY + r"/$", staff_views.form, name="form"),
     url(r"^form/" + KEY + r"/answer\.json$", staff_views.save, name="save"),
@@ -26,7 +25,7 @@ urlpatterns = [
     url(r"^feedback/" + KEY + r"/decline/$", staff_views.feedback_decline, name="feedback_decline"),
     url(r"^my-result/" + KEY + r"/$", staff_views.my_result, name="my_result"),
     url(r"^my-result/" + KEY + r"/report\.pdf$", result_views.my_report, name="my_report"),
-    # results: signed in to the site
+    # results: seniors, the office and management
     url(r"^results/$", result_views.results, name="results"),
     url(r"^results/all\.xlsx$", result_views.export, name="results_export"),
     url(r"^results/" + KEY + r"/$", result_views.result, name="result"),
@@ -39,6 +38,7 @@ urlpatterns = [
     url(r"^office/people/" + PK + r"/$", office_people.person, name="person"),
     url(r"^office/people/" + PK + r"/act/$", office_people.person_act, name="person_act"),
     url(r"^office/people/" + PK + r"/whatsapp/(?P<round_pk>\d+)/$", office_people.whatsapp, name="whatsapp"),
+    url(r"^office/people/logins/$", office_people.new_logins, name="logins"),
     url(r"^office/people/excel/$", office_people.people_excel, name="people_excel"),
     url(r"^office/people/template\.xlsx$", office_people.people_template, name="people_template"),
     url(r"^office/lists/$", office_people.lists, name="lists"),

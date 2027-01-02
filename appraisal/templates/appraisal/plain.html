@@ -15,7 +15,7 @@
 <header class="ap-top">
   <img class="ap-logo" src="{% static "images/shelter.png" %}" alt="Shelter Associates" width="104" height="39">
   {% block top %}<div class="ap-top-end">
-    {% if viewer and viewer.user %}<a class="ap-top-link" href="{% url "login_success" %}">{{ w.site }}</a>{% endif %}
+    {% if viewer and not viewer.only_here %}<a class="ap-top-link" href="{% url "login_success" %}">{{ w.site }}</a>{% endif %}
     {% if viewer and languages %}<form class="ap-languages" method="post" action="{% url "appraisal:language" %}">{% csrf_token %}<input type="hidden" name="back" value="{{ request.get_full_path }}">
       {% for code, name in languages %}{% if code != language %}<button class="ap-top-link" name="language" value="{{ code }}" lang="{{ code }}">{{ name }}</button>{% endif %}{% endfor %}</form>{% endif %}
   </div>{% endblock %}

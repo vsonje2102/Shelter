@@ -1,8 +1,8 @@
-"""The appraisal's mails: the personal link (the first time with the password), a reminder, and "your result is ready".
+"""The appraisal's mails: where to sign in (with a password for a login made here), a reminder, and "your result is ready".
 
 Each goes to one person's personal email in their language. Nothing here runs by itself: the office presses Send.
 With DEBUG on, every mail goes to the development address instead, as everywhere on this site.
-Addresses, links and passwords are never written to the log, nor to a job's record.
+Addresses and passwords are never written to the log, nor to a job's record.
 """
 
 import logging
@@ -18,17 +18,19 @@ from django.utils.dateparse import parse_datetime
 
 from appraisal import constants as c
 from appraisal.models import Feedback, Form, Link, Person, Review, Round
-from appraisal.services import links, passwords
+from appraisal.services import logins
 from appraisal.services.audit import note
 from appraisal.words import WORDS, day_words, words_for
 from notification.services import contacts
 
 logger = logging.getLogger(__name__)
 
-LINK, REMINDER, RESULT = "link", "reminder", "result"
-# Whether a mail carries a password: for people who were never sent one, a new one for everybody, or never.
-MISSING, NEW, NO = "missing", "new", "no"
-PASSWORD_CHOICES = ((MISSING, "Yes, for everybody who was not sent one yet"), (NEW, "Yes, a new password for everybody"), (NO, "No, only the link"))
+# ACCOUNT: only username and password, outside an evaluation.
+LINK, REMINDER, RESULT, ACCOUNT = "link", "reminder", "result", "account"
+# Whom a mail brings a password. Only logins made for the appraisal ever get one; the others are not touched.
+MISSING, NEW = "missing", "new"
+PASSWORD_CHOICES = ((MISSING, "Only for new logins that have none yet"), (NEW, "A new password for every login that opens only the appraisal"))
+RESULT_DAYS = 60
 JOB_KEY = "appraisal_mails"
 REMIND_AGAIN_HOURS = 12
 
@@ -41,6 +43,15 @@ def receivers(person):
     if not found:
         raise RuntimeError("DEBUG is on and there is no development address (purpose dev_redirect)")
     return found
+
+
+def is_current(round):
+    """Open, or its results were shown not long ago: then there is something to mail about."""
+    return round.is_open or bool(round.results_at and timezone.now() < round.results_at + timedelta(days=RESULT_DAYS))
+
+
+def row_of(round, person):
+    return Link.objects.get_or_create(round=round, person=person)[0]
 
 
 def deliver(person, subject, context):
@@ -72,6 +83,9 @@ def task_counts(round, person):
 
 def text_of(kind, round, person):
     """(subject, paragraphs, button words) in the person's language."""
+    if kind == ACCOUNT:
+        words = WORDS[person.language]
+        return words["mail_account_subject"], [words["mail_account"]], words["mail_account_button"]
     words = words_for(person.language, round.together)
     own, others, colleagues = task_counts(round, person)
     todo = []
@@ -88,44 +102,52 @@ def text_of(kind, round, person):
     return subject, [start] + todo, words["mail_button"]
 
 
-def needs_password(person, choice, since=None):
-    """since: a job that runs again makes no second password for somebody it already did."""
-    row = passwords.kept(person)
-    if choice == NEW:
-        return not (row and since and row.set_at >= since)
-    return choice == MISSING and row is None
+def needs_password(person, choice=MISSING):
+    return logins.may_reset(person.user) and (choice == NEW or not person.user.has_usable_password())
+
+
+def sign_in_words(person, password, words):
+    """(more paragraphs, [(label, value)] shown big, small print): how this person signs in."""
+    if not logins.is_limited(person.user):
+        return [words["mail_own_login"]], [], [words["mail_private"]]
+    shown = [(words["mail_username"], person.user.get_username())]
+    if password:
+        return [], shown + [(words["mail_password"], password)], [words["mail_private_password"]]
+    return [words["mail_password_known"]], shown, [words["mail_private"]]
 
 
 def send_to(kind, round, person, who, password=""):
-    """Sends one mail with the person's link and notes when. Returns "" or why it could not go.
+    """Sends one mail with Shelter's login page and notes when. Returns "" or why it could not go.
 
-    password: the words to set and mail along; they are stored as a hash only."""
+    password: the words to set and mail along; they are stored as a hash only. round: None for ACCOUNT."""
     if not person.personal_email:
         return "no personal email"
-    link = links.for_person(round, person)
-    if not links.is_usable(link):
-        return "the link is over"
+    if not logins.can_sign_in(person):
+        return "no login yet"
+    if round and not is_current(round):
+        return "the evaluation is over"
+    if password and not logins.may_reset(person.user):
+        return "this login gets no password from here"
     subject, paragraphs, button = text_of(kind, round, person)
-    words = WORDS[person.language]
-    if password:
-        passwords.check(password)
+    more, shown, small = sign_in_words(person, password, WORDS[person.language])
+    row = row_of(round, person) if round else None
     try:
-        deliver(person, subject, {"paragraphs": paragraphs + ([] if password else [words["mail_password_known"]]), "button": button,
-                                  "address": links.address(link), "password": password, "password_label": words["mail_password"],
-                                  "small": [words["mail_private_password" if password else "mail_private"]]})
+        deliver(person, subject, {"paragraphs": paragraphs + more, "shown": shown, "button": button, "address": logins.address(), "small": small})
     except Exception as error:  # noqa: BLE001 - one bad address must not stop the others; the kind of error is shown
         logger.error("Appraisal mail %s for person %s failed: %s", kind, person.pk, type(error).__name__)
-        Link.objects.filter(pk=link.pk).update(mail_error="Not sent ({})".format(type(error).__name__))
+        if row:
+            Link.objects.filter(pk=row.pk).update(mail_error="Not sent ({})".format(type(error).__name__))
         return "not sent ({})".format(type(error).__name__)
     if password:
         # Only now, so a mail that could not go leaves the password of before working.
-        passwords.save(person, password, who, mailed_at=timezone.now())
-        note(who, "password set and mailed", round=round, person=person)
+        logins.set_password(who, person, password, logins.MAILED, round)
+    if row is None:
+        return ""
     now = timezone.now()
-    Link.objects.filter(pk=link.pk).update(mail_error="")
-    if kind != REMINDER or link.mailed_at is None:
+    Link.objects.filter(pk=row.pk).update(mail_error="")
+    if kind != REMINDER or row.mailed_at is None:
         # A reminder changes no day on the office's page: it would show who has not written about the one who looks.
-        Link.objects.filter(pk=link.pk).update(**{"result_mailed_at" if kind == RESULT else "mailed_at": now})
+        Link.objects.filter(pk=row.pk).update(**{"result_mailed_at" if kind == RESULT else "mailed_at": now})
     if kind == REMINDER:
         for review in Review.objects.filter(form__round=round, person=person, state=c.OPEN):
             review.reminded_at, review.reminders = now, review.reminders + 1
@@ -134,11 +156,12 @@ def send_to(kind, round, person, who, password=""):
     return ""
 
 
-def whatsapp(link):
-    """An address that opens WhatsApp with the message written; the office presses send there."""
-    words = WORDS[link.person.language]
-    text = words["whatsapp" if link.person.personal_email else "whatsapp_no_mail"].format(name=link.person.name, round=link.round.name, address=links.address(link))
-    return "https://wa.me/{}?text={}".format(link.person.mobile, quote(text))
+def whatsapp(round, person):
+    """An address that opens WhatsApp with the message written; the office presses send there. Never a password."""
+    words = WORDS[person.language]
+    name = "whatsapp_own" if not logins.is_limited(person.user) else "whatsapp" if person.personal_email else "whatsapp_no_mail"
+    text = words[name].format(name=person.name, round=round.name, address=logins.address())
+    return "https://wa.me/{}?text={}".format(person.mobile, quote(text))
 
 
 def people_for(kind, round):
@@ -155,6 +178,13 @@ def people_for(kind, round):
     if kind != RESULT:
         wanted |= Q(id__in=open_feedback(round).values("person_id"))
     return Person.objects.filter(wanted, is_active=True)
+
+
+def to_mail(kind, round, choice=MISSING):
+    """Whom a button mails now: who can sign in and was not mailed yet, and who gets a password with it."""
+    people = people_for(kind, round).filter(user__is_active=True).exclude(personal_email="").select_related("user")
+    done = have_it(kind, round)
+    return [person for person in people.order_by("pk") if person.pk not in done or needs_password(person, choice)]
 
 
 def queue(user, kind, round, choice=MISSING):
@@ -180,14 +210,15 @@ def run(recorder, params):
     """The job: one mail at a time."""
     round = Round.objects.get(pk=params["round"])
     kind, choice, since = params["kind"], params.get("password", MISSING), parse_datetime(params["asked_at"])
-    done = have_it(kind, round)
+    mailed_since = set(Link.objects.filter(round=round, mailed_at__gte=since).values_list("person_id", flat=True))
     with recorder.step("mails") as step:
-        for number, person in enumerate(people_for(kind, round).exclude(personal_email="").order_by("pk"), 1):
-            new = needs_password(person, choice, since)
-            if person.pk in done and not new:
+        for number, person in enumerate(to_mail(kind, round, choice), 1):
+            # A job that runs again makes no second password for somebody it already did.
+            new = needs_password(person, choice if person.pk not in mailed_since else MISSING)
+            if person.pk in mailed_since and not new:
                 step.skip(reason="already sent")
                 continue
             with step.record(key="mail {}".format(number)) as record:
-                problem = send_to(kind, round, person, params["who"], passwords.make() if new else "")
+                problem = send_to(kind, round, person, params["who"], logins.new_word(person.user) if new else "")
                 if problem:
                     record.mark_failed(problem)

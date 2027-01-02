@@ -120,7 +120,7 @@ def report_pdf(request, viewer, key):
 @access.task_page
 @require_GET
 def my_report(request, viewer, key):
-    """The viewer's own report, from the moment their result shows. Also open with the mailed link."""
+    """The viewer's own report, from the moment their result shows."""
     form = access.old_forms(viewer).filter(key=key, round__together=True, round__results_at__isnull=False).first()
     if form is None:
         raise Http404

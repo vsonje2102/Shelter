@@ -8,8 +8,8 @@ from django.test import override_settings
 from django.urls import reverse
 
 from appraisal import constants as c
-from appraisal.models import Event, Feedback, Link, Password, Person, Review
-from appraisal.services import feedback, links, mail, passwords, rounds
+from appraisal.models import Event, Feedback, Link, Person, Review
+from appraisal.services import feedback, logins, mail, rounds
 from appraisal.tests.support import WORD, Case
 from notification.models import JobRequest
 from notification.services import queue as jobs
@@ -19,6 +19,8 @@ class MailTests(Case):
     def setUp(self):
         super().setUp()
         self.start()
+        for name in self.people:
+            self.give_login(name)
         self.office = self.sign_in("office", c.FULL)
 
     def press(self, kind, password=mail.MISSING):
@@ -34,47 +36,71 @@ class MailTests(Case):
         sent, outbox.outbox[:] = list(outbox.outbox), []
         return sent
 
-    def password_in(self, message):
-        line = next((line for line in message.body.splitlines() if line.startswith(("Your password", "तुमचा पासवर्ड"))), "")
+    def word_in(self, message, *labels):
+        line = next((line for line in message.body.splitlines() if line.startswith(labels)), "")
         return line.partition(": ")[2]
 
-    def test_the_first_mail_has_the_link_and_a_password_that_opens_it(self):
+    def password_in(self, message):
+        return self.word_in(message, "Your password", "तुमचा पासवर्ड")
+
+    def hashes(self):
+        return dict(Person.objects.values_list("name", "user__password"))
+
+    def test_the_first_mail_has_shelters_login_page_and_what_to_type_there(self):
         self.press(mail.LINK)
         sent = self.work()
         self.assertEqual(sorted(message.to[0] for message in sent), sorted(person.personal_email for person in self.people.values()))
         self.assertEqual(len({self.password_in(message) for message in sent}), 7)
         esha = next(message for message in sent if message.to == ["esha@example.org"])
         self.assertIn("नमस्कार Esha Example", esha.body)
-        self.assertIn(links.address(self.link("esha")), esha.body)
-        self.client.logout()
-        self.post_json("open", token=links.secret_of(self.link("esha")))
-        response = self.client.post(reverse("appraisal:password"), {"password": self.password_in(esha)})
-        self.assertEqual(response.url, reverse("appraisal:home"))
+        self.assertIn("/accounts/login/?next=/appraisal/\n", esha.body)
+        self.assertEqual(self.word_in(esha, "तुमचे युजरनेम"), "esha.example")
+        self.assertEqual(self.log_in("esha", self.password_in(esha)).url, reverse("appraisal:home"))
         request = JobRequest.objects.get()
         for message in sent:
             word = self.password_in(message)
             self.assertNotIn(word, str(request.params))
             self.assertFalse(Event.objects.filter(detail__contains=word).exists())
-            self.assertNotIn(word, "".join(Password.objects.values_list("hash", flat=True)))
+            self.assertNotIn(word, "".join(self.hashes().values()))
 
-    def test_later_mails_have_the_link_only_unless_a_new_password_is_asked_for(self):
+    def test_whoever_has_a_login_of_before_keeps_it_and_gets_no_password(self):
+        user = self.user("deepak-login")
+        Person.objects.filter(pk=self.people["deepak"].pk).update(user=user)
+        self.press(mail.LINK)
+        deepak = next(message for message in self.work() if message.to == ["deepak@example.org"])
+        self.assertEqual(self.password_in(deepak), "")
+        self.assertNotIn("deepak-login", deepak.body + deepak.alternatives[0][0])
+        self.assertIn("as always", deepak.body)
+        self.press(mail.LINK, mail.NEW)
+        self.assertEqual(len(self.work()), 6, "not mailed again, because nothing is new for them")
+        self.assertTrue(self.person("deepak").user.check_password("pw-of-the-site"))
+
+    def test_nobody_without_a_login_is_mailed(self):
+        Person.objects.filter(pk=self.people["esha"].pk).update(user=None)
+        self.press(mail.LINK)
+        self.assertEqual(len(self.work()), 6)
+        self.assertEqual(mail.send_to(mail.LINK, self.round, self.person("esha"), "office"), "no login yet")
+        logins.make("office", self.person("esha"), "esha.late")
+        self.press(mail.LINK)
+        self.assertEqual([self.word_in(message, "तुमचे युजरनेम") for message in self.work()], ["esha.late"], "only the one who was not mailed yet")
+
+    def test_later_mails_bring_no_password_unless_a_new_one_is_asked_for(self):
         self.press(mail.LINK)
         self.work()
-        before = set(Password.objects.values_list("hash", flat=True))
+        before = self.hashes()
         self.press(mail.REMINDER)
         sent = self.work()
         self.assertEqual(len(sent), 7)
         self.assertEqual([self.password_in(message) for message in sent], [""] * 7)
-        self.assertEqual(set(Password.objects.values_list("hash", flat=True)), before)
+        self.assertEqual(self.hashes(), before)
         self.press(mail.LINK, mail.NEW)
         sent = self.work()
         self.assertEqual(len([message for message in sent if self.password_in(message)]), 7)
-        self.assertFalse(set(Password.objects.values_list("hash", flat=True)) & before)
-
-    def test_link_only(self):
-        self.press(mail.LINK, mail.NO)
-        self.assertEqual({self.password_in(message) for message in self.work()}, {""})
-        self.assertFalse(Password.objects.exists())
+        self.assertFalse(set(self.hashes().values()) & set(before.values()))
+        now = self.hashes()
+        JobRequest.objects.filter(pk=JobRequest.objects.first().pk).update(status="queued")
+        self.assertEqual(len(self.work()), 0, "a job that runs again makes no second password")
+        self.assertEqual(self.hashes(), now)
 
     def test_pressing_twice_mails_nobody_twice(self):
         self.press(mail.LINK)
@@ -88,11 +114,11 @@ class MailTests(Case):
         self.assertEqual(len(self.work()), 0, "a job that runs again sends nothing again")
 
     def test_a_mail_that_cannot_go_leaves_the_old_password_working_and_says_so(self):
-        passwords.save(self.person("esha"), WORD, "office")
+        self.give_login("esha", WORD)
         with mock.patch("appraisal.services.mail.EmailMultiAlternatives.send", side_effect=OSError("esha@example.org refused")):
             problem = mail.send_to(mail.LINK, self.round, self.person("esha"), "office", "a-new-word-5")
         self.assertEqual(problem, "not sent (OSError)")
-        self.assertTrue(passwords.is_right(self.person("esha"), WORD))
+        self.assertTrue(self.person("esha").user.check_password(WORD))
         self.assertEqual(Link.objects.get(person=self.people["esha"]).mail_error, "Not sent (OSError)")
         self.assertEqual(mail.send_to(mail.LINK, self.round, self.person("esha"), "office"), "")
 
@@ -135,7 +161,7 @@ class MailTests(Case):
         self.finish("esha")
         rounds.close("office", self.round.pk)
         rounds.show_results("office", self.round.pk)
-        self.press(mail.RESULT, mail.NO)
+        self.press(mail.RESULT)
         sent = self.work()
         self.assertEqual([message.to for message in sent], [["esha@example.org"]], "only people with a result")
         self.assertNotIn("%", sent[0].body, "the mark itself is never in a mail")
@@ -146,34 +172,34 @@ class MailTests(Case):
         self.assertEqual(len(self.work()), 1, "told again after the round was opened again")
 
     def test_office_buttons_for_one_person(self):
-        person = self.people["esha"].pk
-        address = reverse("appraisal:person_act", args=[person])
-        self.client.post(address, {"act": "mail_password", "round": self.round.pk})
-        self.assertTrue(self.password_in(outbox.outbox[-1]))
-        self.client.post(address, {"act": "mail_password", "round": self.round.pk, "password": "typed-by-office-7"})
-        self.assertEqual(self.password_in(outbox.outbox[-1]), "typed-by-office-7")
+        address = reverse("appraisal:person_act", args=[self.people["esha"].pk])
+        self.client.post(address, {"act": "mail", "round": self.round.pk})
+        first = self.password_in(outbox.outbox[-1])
+        self.assertTrue(self.person("esha").user.check_password(first), "a new login gets its password with the first mail")
         self.client.post(address, {"act": "mail", "round": self.round.pk})
         self.assertEqual(self.password_in(outbox.outbox[-1]), "")
-        self.assertTrue(passwords.is_right(self.person("esha"), "typed-by-office-7"))
-        count = len(outbox.outbox)
-        self.client.post(address, {"act": "mail_password", "round": self.round.pk, "password": "12345678"})
-        self.assertEqual(len(outbox.outbox), count, "a password that is too easy is not set")
-        self.assertTrue(passwords.is_right(self.person("esha"), "typed-by-office-7"))
-        page = self.get("person", person)
-        self.assertNotContains(page, "typed-by-office-7")
-        self.assertContains(page, links.address(self.link("esha")))
+        self.assertTrue(self.person("esha").user.check_password(first))
+        self.client.post(address, {"act": "mail_password"})
+        second = self.password_in(outbox.outbox[-1])
+        self.assertNotEqual(first, second)
+        self.assertEqual(outbox.outbox[-1].subject, "तुमचे शेल्टर लॉगिन", "also without an evaluation")
+        self.assertTrue(self.person("esha").user.check_password(second))
+        self.assertNotContains(self.get("person", self.people["esha"].pk), second)
 
-    def test_whatsapp_has_the_link_and_never_a_password(self):
-        passwords.save(self.person("esha"), WORD, "office")
+    def test_whatsapp_has_the_login_page_and_never_a_password(self):
+        self.give_login("esha", WORD)
         response = self.get("whatsapp", self.people["esha"].pk, self.round.pk)
         self.assertTrue(response.url.startswith("https://wa.me/910000000005?text="))
         text = unquote(response.url)
-        self.assertIn(links.address(self.link("esha")), text)
+        self.assertTrue(text.endswith(": " + logins.address()))
         self.assertNotIn(WORD, text)
         Person.objects.filter(pk=self.people["farhan"].pk).update(personal_email="")
-        self.assertIn("The appraisal office tells you the password", unquote(self.get("whatsapp", self.people["farhan"].pk, self.round.pk).url))
-        Person.objects.filter(pk=self.people["esha"].pk).update(mobile="")
-        self.assertEqual(self.get("whatsapp", self.people["esha"].pk, self.round.pk).url, reverse("appraisal:person", args=[self.people["esha"].pk]))
+        self.assertIn("The appraisal office tells you both", unquote(self.get("whatsapp", self.people["farhan"].pk, self.round.pk).url))
+        Person.objects.filter(pk=self.people["farhan"].pk).update(user=self.user("farhan-login"))
+        self.assertIn("your usual username", unquote(self.get("whatsapp", self.people["farhan"].pk, self.round.pk).url))
+        for change in ({"user": None}, {"mobile": "", "user": self.user("more")}):
+            Person.objects.filter(pk=self.people["esha"].pk).update(**change)
+            self.assertEqual(self.get("whatsapp", self.people["esha"].pk, self.round.pk).url, reverse("appraisal:person", args=[self.people["esha"].pk]))
 
     def test_a_test_machine_mails_only_the_development_address(self):
         with override_settings(DEBUG=True), mock.patch("appraisal.services.mail.contacts.recipients_for", return_value=(["dev@example.org"], [], [])):
@@ -183,8 +209,7 @@ class MailTests(Case):
             self.assertIn("not sent", mail.send_to(mail.LINK, self.round, self.person("esha"), "office"))
 
     def test_made_passwords(self):
-        words = {passwords.make() for _ in range(300)}
-        self.assertEqual(len(words), 300)
+        words = {logins.new_word(self.person("esha").user) for _ in range(200)}
+        self.assertEqual(len(words), 200)
         for word in words:
-            self.assertRegex(word, r"^[a-z0-9]{4}-[a-z0-9]{4}$")
-            passwords.check(word)
+            self.assertRegex(word, r"^[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}$")

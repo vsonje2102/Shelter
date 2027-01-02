@@ -1,7 +1,7 @@
 """Yearly staff appraisal: who reports to whom, the questions, and each person's form with the seniors' marks.
 
 Answers and marks are private staff data. None of these tables is registered in Django admin: every page, export and
-mailed link goes through appraisal/access.py.
+login goes through appraisal/access.py.
 """
 
 import secrets
@@ -410,11 +410,10 @@ class FeedbackAnswer(models.Model):
 
 
 class Link(models.Model):
-    """A person's own link for one round. The link itself is never stored: appraisal/services/links.py works it out."""
+    """One person in one round: when they were mailed Shelter's login page, and when they last came in."""
 
     round = models.ForeignKey(Round, on_delete=models.CASCADE, related_name="links")
     person = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="links")
-    serial = models.PositiveIntegerField(default=1, help_text="Goes up when the link is replaced; older links stop working")
     mailed_at = models.DateTimeField(null=True, blank=True)
     result_mailed_at = models.DateTimeField(null=True, blank=True)
     mail_error = models.CharField(max_length=200, blank=True)
@@ -422,20 +421,6 @@ class Link(models.Model):
 
     class Meta:
         unique_together = (("round", "person"),)
-
-
-class Password(models.Model):
-    """The password of a person's links, set by the office. Only its hash is kept; it has nothing to do with the login
-    of the site."""
-
-    person = models.OneToOneField(Person, on_delete=models.CASCADE, related_name="password")
-    hash = models.CharField(max_length=128)
-    serial = models.PositiveIntegerField(default=1, help_text="Goes up with every change; older visits end")
-    set_at = models.DateTimeField(default=timezone.now)
-    set_by = models.CharField(max_length=150)
-    wrong_tries = models.PositiveSmallIntegerField(default=0)
-    tried_at = models.DateTimeField(null=True, blank=True)
-    mailed_at = models.DateTimeField(null=True, blank=True)
 
 
 class Access(models.Model):

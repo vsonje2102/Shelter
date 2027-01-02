@@ -53,10 +53,10 @@ class TogetherCase(FeedbackCase):
 
 
 class EvaluatorTests(TogetherCase):
-    def test_somebody_without_a_form_opens_the_link_and_sees_only_whom_to_evaluate(self):
+    def test_somebody_without_a_form_signs_in_and_sees_only_whom_to_evaluate(self):
         self.start()
         self.assertFalse(Form.objects.filter(person=self.people["deepak"]).exists())
-        self.assertEqual(self.enter("deepak").url, reverse("appraisal:home"))
+        self.enter("deepak")
         home = self.get("home")
         self.assertEqual((home.context["own"], home.context["others"], home.context["colleagues"]), ([], [], []))
         self.assertEqual([entry["row"].form.name for entry in home.context["evaluations"]], ["Esha Example", "Farhan Example"])
@@ -119,7 +119,7 @@ class EvaluatorTests(TogetherCase):
 
 
 class MailsTests(TogetherCase):
-    def test_link_and_reminder_go_to_evaluators_without_a_form_too(self):
+    def test_the_first_mail_and_reminder_go_to_evaluators_without_a_form_too(self):
         self.start()
         everybody = {self.people[name] for name in ("esha", "farhan", "deepak", "hema", "gauri")}
         self.assertEqual(set(mail.people_for(mail.LINK, self.round)), everybody)
@@ -130,6 +130,8 @@ class MailsTests(TogetherCase):
 
     def test_mails_and_whatsapp_speak_of_evaluating_and_name_nobody(self):
         self.start()
+        self.give_login("deepak")
+        self.user("farhan-login", person="farhan")
         for language in (c.ENGLISH, c.MARATHI, c.HINDI):
             Person.objects.update(language=language)
             for name in ("deepak", "farhan"):
@@ -137,7 +139,7 @@ class MailsTests(TogetherCase):
                     self.assertEqual(mail.send_to(kind, self.round, self.person(name), "office"), "")
                     sent = outbox.outbox[-1]
                     self.assertTellsNobody(sent.subject + sent.body + sent.alternatives[0][0], but=(name,))
-                text = unquote(mail.whatsapp(self.link(name)))
+                text = unquote(mail.whatsapp(self.round, self.person(name)))
                 self.assertTellsNobody(text, but=(name,))
         Person.objects.update(language=c.ENGLISH)
         mail.send_to(mail.LINK, self.round, self.person("deepak"), "office")
@@ -387,7 +389,7 @@ class HindiTests(TogetherCase):
         for kind in (mail.LINK, mail.REMINDER, mail.RESULT):
             self.assertEqual(mail.send_to(kind, self.round, self.person("farhan"), "office", "a-new-word-5"), "")
             self.assertIn("नमस्ते Farhan Example", outbox.outbox[-1].body)
-        self.assertIn("नमस्ते", unquote(mail.whatsapp(self.link("farhan"))))
+        self.assertIn("नमस्ते", unquote(mail.whatsapp(self.round, self.person("farhan"))))
         self.show()
         self.enter("esha")
         page = self.get("my_result", self.form("esha").key)
@@ -402,10 +404,10 @@ class HindiTests(TogetherCase):
         refused = self.post_json("feedback_save", self.row("hema", "esha").key, code="1", value="99", base="")
         self.assertEqual(refused.json()["text"], HINDI_TEXTS["no_pick"])
 
-    def test_the_link_page_has_every_language(self):
-        page = self.client.get(reverse("appraisal:open"))
+    def test_the_page_behind_old_links_has_every_language(self):
+        page = self.client.get(reverse("appraisal:old_link"))
         for language, _ in c.LANGUAGES:
-            self.assertContains(page, '<span lang="{}">{}</span>'.format(language, WORDS[language]["opening"]), html=True)
+            self.assertContains(page, '<span lang="{}">{}</span>'.format(language, WORDS[language]["old_link"]), html=True)
 
 
 class HindiInRoundsOfBeforeTests(Case):

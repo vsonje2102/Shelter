@@ -13,7 +13,7 @@ from appraisal.services.audit import note
 
 
 def runs(request):
-    return request.user.is_active and Viewer(None, user=request.user).office
+    return request.user.is_active and Viewer(None, request.user).office
 
 
 def is_last(row):

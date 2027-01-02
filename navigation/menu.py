@@ -2,6 +2,7 @@
 
 from django.urls import reverse
 
+from appraisal.services.logins import is_limited
 from navigation.items import BADGES, ITEMS, SECTIONS, Who, default_position
 
 BADGE_WORDS = dict(BADGES)
@@ -36,10 +37,11 @@ def menu_for(user):
     except DatabaseError:
         rows = {}
     who = Who(user)
+    only_appraisal = is_limited(user)
     items = []
     for index, entry in enumerate(ITEMS):
         row = rows.get(entry.key)
-        if (row.placement if row else entry.placement) == "hidden" or not entry.can_see(who):
+        if (row.placement if row else entry.placement) == "hidden" or not entry.can_see(who) or (only_appraisal and entry.key != "appraisal"):
             continue
         items.append(shown(entry, row, index))
     sections = []

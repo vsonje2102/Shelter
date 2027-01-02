@@ -15,9 +15,9 @@ from django.urls import reverse
 from appraisal import constants as c
 from appraisal.management.commands.seed_appraisal import example
 from appraisal.models import Access, Form, Person, Review, Round
-from appraisal.services import answers, links, passwords, rounds
+from appraisal.services import answers, logins, mail, rounds
 
-WORD = "khr4-mw7p"
+WORD = "khr4-mw7p-t6xa"
 
 
 @override_settings(CACHES={name: {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": "appraisal-" + name}
@@ -51,6 +51,7 @@ class Case(TestCase):
             Access.objects.create(user=user, level=level, given_by="test")
         if person:
             Person.objects.filter(pk=self.people[person].pk).update(user=user)
+            self.people[person].user = user
         return user
 
     def fill(self, name, by=None, send=True, **values):
@@ -87,16 +88,29 @@ class Case(TestCase):
         self.client.force_login(user)
         return user
 
-    def link(self, name):
-        return links.for_person(self.round, self.person(name))
+    def mail_row(self, name):
+        """What is kept about the mails of this person in the round."""
+        return mail.row_of(self.round, self.person(name))
 
-    def enter(self, name, word=WORD):
-        """Opens the personal link and types the password, as on a phone."""
-        if passwords.kept(self.person(name)) is None:
-            passwords.save(self.person(name), WORD, "office")
+    def give_login(self, name, word=""):
+        """The login of this person; one that opens only the appraisal is made where there is none."""
+        person = self.person(name)
+        user = person.user or logins.make("office", person, name + ".example")
+        if word:
+            user.set_password(word)
+            user.save()
+        self.people[name].user = user
+        return user
+
+    def enter(self, name):
+        """Signs in as this person, as after the login page."""
         self.client.logout()
-        self.post_json("open", token=links.secret_of(self.link(name)))
-        return self.client.post(reverse("appraisal:password"), {"password": word})
+        self.client.force_login(self.give_login(name))
+
+    def log_in(self, name, word=WORD):
+        """Types username and password on the login page, from the address in a mail."""
+        self.client.logout()
+        return self.client.post(logins.address(), {"username": self.give_login(name).get_username(), "password": word})
 
     def post_json(self, view, *args, **body):
         return self.client.post(reverse("appraisal:" + view, args=args), json.dumps(body), content_type="application/json")

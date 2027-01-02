@@ -34,8 +34,8 @@ NEAR_LOCKED = ("personal_email", "mobile", "username", "boss", "level", "is_acti
 
 
 class PersonForm(forms.ModelForm):
-    username = forms.CharField(label="Login of this site", required=False, max_length=150,
-                               help_text="Only for somebody who signs in to this site. Others use their mailed link.")
+    username = forms.CharField(label="Shelter login", required=False, max_length=150,
+                               help_text="The username this person signs in to Shelter with. One that several people share does not belong here.")
     groups = forms.ModelMultipleChoiceField(StaffGroup.objects.all(), required=False, widget=forms.CheckboxSelectMultiple)
     field_names = forms.CharField(label="AVNI names", required=False, widget=forms.TextInput, max_length=600,
                                   help_text="The login name on the challans and agreements this person fills. Several with a comma.")
@@ -44,7 +44,7 @@ class PersonForm(forms.ModelForm):
         model = Person
         fields = ("name", "designation", "personal_email", "mobile", "boss", "level", "team", "language", "is_active")
         labels = {"personal_email": "Personal email", "mobile": "Personal mobile", "boss": "Reports to", "is_active": "Works here"}
-        help_texts = {"personal_email": "The link and the password go here. Shown only on this page.",
+        help_texts = {"personal_email": "The mails of the appraisal go here. Shown only on this page.",
                       "mobile": "For the WhatsApp button. Shown only on this page.", "boss": "Empty for the top of the hierarchy."}
 
     def __init__(self, *args, own=False, near=False, me=None, **kwargs):

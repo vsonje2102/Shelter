@@ -28,10 +28,11 @@
         {% for form, now, wanted in changed %}<li><label class="ao-tick"><input type="checkbox" name="form" value="{{ form.key }}"><span><b>{{ form.name }}</b><br>Now {{ now|join:", then "|default:"nobody" }}. New: {% for one in wanted %}{{ one.name }}{% if not forloop.last %}, then {% endif %}{% empty %}nobody{% endfor %}</span>
             </label></li>{% endfor %}</ul><button class="ph-btn">Use the new path</button></form></section>{% endif %}
 
-{% if links %}<section class="ao-card" id="mail"><h2>{% if round.results_at %}Mail the results{% else %}Mail the links{% endif %}</h2>
+{% if links %}<section class="ao-card" id="mail"><h2>{% if round.results_at %}Mail the results{% else %}Mail the login page{% endif %}</h2>
+  {% if no_login %}<p><span class="ao-warn">No login yet, so no mail and no way in:</span> {% for one in no_login %}{{ one.name }}{% if not forloop.last %}, {% endif %}{% endfor %}. <a href="{% url "appraisal:logins" %}">Make logins</a></p>{% endif %}
   {% if sending %}<p class="ao-warn">Mails are on their way.</p>{% endif %}
-  <div class="ao-send">{% if round.results_at %}{% include "appraisal/office/send.html" with kind="result" words="Mail: your result is ready" text="Everybody who was not told yet gets a mail with the link." %}
-  {% else %}{% include "appraisal/office/send.html" with kind="link" words="Mail the links" text="Everybody in this evaluation who was not mailed yet gets their own link." primary=1 %}
+  <div class="ao-send">{% if round.results_at %}{% include "appraisal/office/send.html" with kind="result" words="Mail: your result is ready" text="Everybody who was not told yet gets a mail with Shelter's login page." %}
+  {% else %}{% include "appraisal/office/send.html" with kind="link" words="Mail the login page" text="Everybody in this evaluation who was not mailed yet gets a mail with Shelter's login page. After signing in they see their own forms." primary=1 %}
   {% if remind %}{% include "appraisal/office/send.html" with kind="reminder" words="Mail a reminder" text="Only people with something open get it." %}
   {% endif %}{% endif %}</div></section>{% endif %}
 
@@ -39,7 +40,7 @@
     <input class="ph-input" type="search" id="find" aria-label="Find" data-find="#forms [data-words]" placeholder="Find a name{% if round.together %} or team{% else %}, team or senior{% endif %}">
     <p class="ao-help" data-found aria-live="polite"></p></div>
   <table class="ao-table" id="forms"><thead><tr><th>Name</th>{% if round.together %}<th>Own answers</th><th>From others</th>{% else %}<th>State</th>
-        <th>Waiting for</th><th>Checking path</th>{% if round.feedback_on %}<th>360 feedback</th>{% endif %}{% endif %}{% if links %}<th>Mailed</th><th>Opened</th><th>Password</th><th>Send by hand</th>{% endif %}</tr></thead><tbody>{% for row in rows %}
+        <th>Waiting for</th><th>Checking path</th>{% if round.feedback_on %}<th>360 feedback</th>{% endif %}{% endif %}{% if links %}<th>Mailed</th><th>Opened</th><th>Login</th><th>Send by hand</th>{% endif %}</tr></thead><tbody>{% for row in rows %}
         <tr data-words="{{ row.form.name|lower }} {{ row.form.team_name|lower }} {% for one in row.path %}{{ one.name|lower }} {% endfor %}{{ row.form.get_state_display|lower }}">
           <td data-label="Name"><a href="{% url "appraisal:office_form" row.form.key %}"><b>{{ row.form.name }}</b></a>{% if row.form.team_name %} <span class="ao-soft">{{ row.form.team_name }}</span>{% endif %}
           </td>{% if round.together %}<td data-label="Own answers">{% if row.form.state == "out" %}Taken out{% else %}{{ row.first.get_state_display }}{% if row.late %} <span class="ao-warn">late</span>{% endif %}{% endif %}</td>

@@ -15,36 +15,43 @@ from django.utils import timezone
 from appraisal import access
 from appraisal import constants as c
 from appraisal.models import Evaluator, Feedback, Form, PdfToEmpty, Person, Question
-from appraisal.services import answers, feedback, mail, passwords, pdf, person_report, rounds
+from appraisal.services import answers, feedback, logins, mail, pdf, person_report, rounds
 from appraisal.tests.test_report import Service
 from appraisal.tests.test_together import Together
 from utils.uploads import validate_spreadsheet
 
 
 class RunTest(Together):
-    def test_a_password_set_by_an_evaluated_person_ends_at_the_start(self):
+    def test_a_password_seen_by_an_evaluated_person_ends_at_the_start(self):
         self.user("esha", c.FULL, person="esha")
-        for name, who in (("hema", "Esha Example"), ("irfan", "esha"), ("farhan", "office"), ("jaya", "Esha Example")):
-            passwords.save(self.people[name], "khr4-mw7p", who)
+        for name, who, how in (("hema", "Esha Example", logins.SHOWN), ("irfan", "esha", logins.BY_ADMIN), ("farhan", "office", logins.SHOWN),
+                               ("jaya", "Esha Example", logins.SHOWN), ("gauri", "Esha Example", logins.MAILED)):
+            self.give_login(name)
+            logins.set_password(who, self.person(name), "khr4-mw7p-t6xa", how)
         self.begin()
-        self.assertEqual([name for name in ("hema", "irfan", "farhan", "jaya") if passwords.kept(self.people[name])], ["farhan", "jaya"])
+        self.assertEqual([name for name in ("hema", "irfan", "farhan", "jaya", "gauri") if self.person(name).user.has_usable_password()], ["farhan", "jaya", "gauri"])
 
     def test_the_person_page_says_nothing_about_passwords(self):
         self.people["esha"].user = self.sign_in("esha", c.FULL)
         self.people["esha"].save()
         self.begin()
-        for name in ("hema", "jaya"):
-            passwords.save(self.people["hema"], "khr4-mw7p", "office")
-            page = self.get("person", self.people[name].pk)
-            self.assertIsNone(page.context["password"])
-            self.assertContains(page, "does not say whether")
-        self.close()
-        self.assertIsNone(self.get("person", self.people["hema"].pk).context["password"])
+        self.give_login("hema", "khr4-mw7p-t6xa")
+        self.give_login("jaya")
+        for closed in (False, True):
+            if closed:
+                self.close()
+            for name in ("hema", "jaya"):
+                page = self.get("person", self.people[name].pk)
+                self.assertContains(page, "opens only the appraisal")
+                for words in ("It has a password", "no password yet"):
+                    self.assertNotContains(page, words)
 
     def test_the_mail_job_names_nobody(self):
         Person.objects.filter(pk__in=[self.people[name].pk for name in ("farhan", "hema", "jaya")]).update(personal_email="")
         for name in ("farhan", "hema"):
             Person.objects.filter(pk=self.people[name].pk).update(personal_email=name + "@example.org")
+        for name in ("farhan", "hema"):
+            self.give_login(name)
         self.begin()
         request = mail.queue(self.user("office", c.FULL), mail.LINK, self.round)
         self.assertNotIn("people", request.params)
@@ -61,9 +68,9 @@ class RunTest(Together):
         Evaluator.objects.create(round=self.round, person=self.people["farhan"], giver=self.people["hema"])
         self.begin()
         rounds.take_out("office", self.form("farhan").pk, "On leave")
-        self.assertEqual(access.my_feedback(access.Viewer(self.people["farhan"])).count(), 1)
+        self.assertEqual(access.my_feedback(access.Viewer(self.people["farhan"], None)).count(), 1)
         self.assertTrue(mail.open_feedback(self.round).filter(person=self.people["farhan"]).exists())
-        self.assertEqual(access.my_feedback(access.Viewer(self.people["hema"])).count(), 1, "nobody evaluates who is out")
+        self.assertEqual(access.my_feedback(access.Viewer(self.people["hema"], None)).count(), 1, "nobody evaluates who is out")
         self.assertIn(self.people["farhan"], feedback.in_round(self.round))
 
     def test_nobody_joins_after_the_evaluations_are_over(self):

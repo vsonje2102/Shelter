@@ -3,7 +3,7 @@
 {% block page %}
 <p class="ao-back"><a href="{% url "appraisal:round" round.pk %}">{{ round }}</a></p>
 <div class="ao-head"><div><h1>{{ form.name }}</h1><p>{{ form.get_state_display }}.{% if form.team_name %} {{ form.team_name }}.{% endif %}
-    </p></div><div class="ao-acts"><a class="ph-btn" href="{% url "appraisal:person" form.person_id %}#link">Link and password</a>{% if not is_mine %}<a class="ph-btn" href="{% url "appraisal:result" form.key %}">Answers and marks</a>
+    </p></div><div class="ao-acts"><a class="ph-btn" href="{% url "appraisal:person" form.person_id %}#login">Login and mail</a>{% if not is_mine %}<a class="ph-btn" href="{% url "appraisal:result" form.key %}">Answers and marks</a>
     {% endif %}</div></div>
 <div class="ao-two"><section class="ao-card"><h2>{% if round.together %}Own answers{% else %}Steps{% endif %}</h2><ol class="ao-list ao-steps">{% for review in reviews %}
       <li><div><b>{{ review.name }}</b> <span class="ao-soft">{% if review.step == 0 %}own answers{% elif forloop.last %}final{% else %}checks{% endif %}</span><br>{{ review.get_state_display }}{% if review.sent_at and review.state == "sent" %} on {{ review.sent_at|date:"j M Y, H:i" }}{% endif %}{% if review.reminders %}, {{ review.reminders }} reminder{{ review.reminders|pluralize }}

@@ -7,10 +7,10 @@ colleagues below and on the same level give feedback without their name, and man
 
 | Who | How they get in | What they can do |
 | --- | --- | --- |
-| Appraisal office (appraisal access "Runs the appraisal and sees everything") | Login of the site | People, questions, evaluations, links, all results except their own |
-| Management (appraisal access "Only reads and exports results") | Login of the site | Reads and exports all results except their own; changes nothing |
-| Everybody on the staff list | Personal link and the password mailed by the office, or the login of the site | Own form, forms given to them to check, feedback about colleagues, own earlier forms |
-| Seniors with a login of the site | Login of the site | Also the results of the people below them |
+| Appraisal office (appraisal access "Runs the appraisal and sees everything") | Shelter login | People, logins, questions, evaluations, mails, all results except their own |
+| Management (appraisal access "Only reads and exports results") | Shelter login | Reads and exports all results except their own; changes nothing |
+| Everybody on the staff list | Shelter login: the one they already use, or one the office makes for them that opens only the appraisal | Own form, forms given to them to check, feedback about colleagues, own earlier forms |
+| Seniors | Shelter login | Also the results of the people below them |
 
 - **Access** is a right of its own (`appraisal.models.Access`). Being a super user gives nothing: no menu entry, no results,
   no set-up. Somebody with full access gives or takes it in admin under Appraisal access; nobody else sees that page. The
@@ -19,12 +19,14 @@ colleagues below and on the same level give feedback without their name, and man
 - While an evaluation runs, a senior never sees marks given above them, also when the path leaves them out.
 - Nobody of the office changes their own form, its path, who gives feedback about them, or their own place in the
   hierarchy, and they put nobody on their own level or under themselves or their boss. They also cannot change the email,
-  mobile, login, password, link, level or boss, or switch off anybody who marks them or could be
+  mobile, login, password, level or boss, or switch off anybody who marks them or could be
   asked about them: everybody above, their checking path, their direct reports, the same boss, the same level
   (`access.could_write_on`). The page says the same whether or not somebody was asked. An office of one person needs a
   superuser without an entry on the staff list for this. Tie every login of the office and of management to its person
   on the staff list: that is how the site knows which form is their own.
-- Whoever sets passwords could enter as somebody else. Each visit with a link is noted in that person's history.
+- Whoever can set passwords could enter as somebody else. That is the appraisal office for logins it made, and every Shelter
+  administrator who may change users. The history of a person says when they opened the appraisal, when a password was mailed or
+  shown, and when an administrator set one.
 
 `appraisal/access.py` is the only place that decides this. Every page is guarded there and `tests/test_access.py` walks
 all addresses, so a new page without a guard fails the tests. Nothing is registered in Django admin.
@@ -37,25 +39,29 @@ what, and who can open the pages. Staff find a short version on their own first 
 
 - **People**: one line per person, with a search box and a choice to see only entries where something is missing. A
   person's page has the whole staff list beside it, so the next person is one press away.
+- **Logins** (People > Make logins): everybody who has no Shelter login, with a username ready and the logins that may already be
+  theirs. Make or tie them one by one or all at once. Nobody is mailed from there.
 - **Questions**: English and Marathi side by side. A question's page has the three languages in three columns, all
   questions beside it, and Save and open the next one.
-- **Evaluations**: every evaluation shows its five steps (prepare and start, mail the links, people answer, close, show the results)
+- **Evaluations**: every evaluation shows its five steps (prepare and start, mail everybody, people answer, close, show the results)
   and one line that says what the office does now (`office_rounds.way_of`). Before the start the page of the evaluation holds the
-  open points and the table of who evaluates whom; after it, where each person stands together with their mail and link.
+  open points and the table of who evaluates whom; after it, where each person stands together with their mail and login.
 
 Everything is small with a mouse and large enough for a finger on a phone or tablet (`office.css`, `staff.css`).
 
 ## An evaluation, step by step
 
 1. **People**: name, level, team, groups, who they report to, personal email and personal mobile. One by one or from Excel.
-2. **Levels and teams**: the order of the levels, and a checking path for a level, team or group if the usual way up does not fit.
-3. **Questions**: parts, and who gets each part (everybody, a level, a level and above, a team, a group, a person). One by one
+2. **Logins**: People > Make logins. Without a login nobody can open the appraisal, and nobody can be mailed.
+3. **Levels and teams**: the order of the levels, and a checking path for a level, team or group if the usual way up does not fit.
+4. **Questions**: parts, and who gets each part (everybody, a level, a level and above, a team, a group, a person). One by one
    or from Excel. A question can depend on earlier answers ("show only if").
-4. **Evaluations > New evaluation**: days, the period in which papers are counted, whether every answer locks at once, and 360 feedback.
-5. Look at the list (who gets what, who checks, who is asked for feedback), then **Start**. Questions and checking paths are copied to each form.
-6. **Mail the links**. The first mail carries the link and a password; later ones only the link. The WhatsApp button opens
-   WhatsApp with the message and link written; the password is never in it.
-7. Follow the evaluation on its page, send reminders, **Close**, then **Show results to staff** if wanted.
+5. **Evaluations > New evaluation**: days, the period in which papers are counted, whether every answer locks at once, and 360 feedback.
+6. Look at the list (who gets what, who checks, who is asked for feedback), then **Start**. Questions and checking paths are copied to each form.
+7. **Mail the login page**. Everybody gets the address of Shelter's login page; after signing in they see their own form. A
+   login made for the appraisal gets its username and, the first time, its password in the same mail. The WhatsApp button
+   opens WhatsApp with the message and the login page written; the password is never in it.
+8. Follow the evaluation on its page, send reminders, **Close**, then **Show results to staff** if wanted.
 
 ## The checking path
 
@@ -130,8 +136,7 @@ time, count alike, and the person answers the same questions about themselves.
   (`person_report.in_lines`).
   Questions stand in English and Marathi, and in Hindi where there is some; what people wrote stays as they wrote it. Nobody
   who evaluated is named and no role is mentioned. Office and management download it under Results once the evaluation is closed,
-  one by one or all together, never their own there. The person gets it under My result once results are shown, also with the
-  mailed link. Seniors do not see it: the supervisor is one of the evaluators.
+  one by one or all together, never their own there. The person gets it under My result once results are shown. Seniors do not see it: the supervisor is one of the evaluators.
 - **Nothing is kept**: the PDF is made fresh each time by the PDF service under a random id and written over with an empty
   page straight after. The id is noted (`PdfToEmpty`) until that is done, so a later download cleans up after a broken one.
 - **The office itself**: who evaluates a member of the office is neither shown to them nor set by them, and while such a
@@ -139,8 +144,8 @@ time, count alike, and the person answers the same questions about themselves.
   else of the office has to start, follow, mail and close it. So the office needs at least one person who is not evaluated.
 - **Logins**: every login with office or management rights should be set on that person's staff entry. Without it the site
   cannot tell which form is theirs. The page before the start lists logins without an entry.
-- **Passwords at the start**: a password of an evaluator that was set by somebody evaluated in the evaluation ends. The first
-  mail brings a new one. Until an evaluation is sent, the evaluator's link and password open it, and the page says so.
+- **Passwords at the start**: a password of an evaluator that somebody evaluated in the evaluation has seen or set ends, if the login opens
+  only the appraisal. The first mail brings a new one. Until an evaluation is sent, the evaluator's login opens it, and the page says so.
 - **What counts**: only questions that both the person and the evaluators answer count in the two percentages.
 
 Logic: `services/evaluators.py`, `services/feedback.py` (`named`, `picked`, `result_of`), `services/person_report.py`,
@@ -152,16 +157,34 @@ Questions, explanations, topics, parts and answers have English, Marathi and Hin
 together evaluation can start. Hindi is optional and is offered on a form once every question of it has a Hindi text. Page words
 are in `words.py`; a missing text falls back to English. Changing the language never changes an answer.
 
-## Links and passwords
+## Logins and passwords
 
-- The link's secret is worked out from `SECRET_KEY` and stands after `#`, so it reaches no server log. It opens only a
-  page that asks for the password. Changing `SECRET_KEY` ends all links.
-- The password is set by the office: made by the site or typed. Only its hash is stored (`appraisal.models.Password`). It is
-  separate from the login of the site: it never changes, reveals or stands in for it, and a link visit has no site rights.
-- Five wrong tries stop that person for 15 minutes. A new password ends open visits. A changed personal email ends the
-  links and the password; a changed mobile does not. A visit ends after 30 minutes without a press; saved answers stay.
+Only a Shelter login opens the appraisal (`services/logins.py`). Mails and WhatsApp carry the address of the login page, the same
+for everybody: `/accounts/login/?next=/appraisal/`.
+
+- **Somebody who already uses Shelter** keeps that login. The office ties it to their entry. What it opens and its password are never
+  changed here, and the mail only says to use it as always. If it is lost, a Shelter administrator sets a new password.
+- **Somebody without a login** gets one from the office. It is in the group **Appraisal only** and opens nothing else of this site:
+  `appraisal/middleware.py` sends every other page back to the appraisal, the menu shows nothing else, and the login gets no API token and no
+  HTTP Basic sign-in (`shelter/auth_throttle.py`). To let it open more, an administrator takes the user out of that group. From then on the
+  appraisal office cannot change its password any more. Never rename or delete the group itself: every login in it would then open what any login opens.
+- A new login has no password. One is made with the first mail; later mails bring one only if the office asks for it. Where there is no
+  personal email, the office sees a new password once and tells it. Shelter stores the hash only.
+- Five wrong tries stop a username for 15 minutes, as everywhere in Shelter. A new password ends open visits. A changed personal email ends the
+  password of a login made here. A visit ends after 8 hours without a press or when the browser closes; on a shared phone people press Sign out.
 - `shelter/middleware.py` masks every posted or asked value under `/appraisal/` in the request log.
 - Mails go through the job `appraisal_mails` (queue). With `DEBUG` on they go only to the `dev_redirect` address.
+
+### Coming from personal links
+
+Before, mails carried a personal link and a separate password. With this version:
+
+- Those links still open a page, which says to sign in to Shelter and that the old password is over. The old passwords are deleted by the migration.
+- Nothing is lost in an evaluation that is running: answers belong to the person, not to the link. What was typed but not yet sent from a phone
+  goes out after the next sign-in on that phone.
+- Nobody without a login can go on. So tie the logins that are there before the change (People > the person, or the column Site username in
+  Excel), make the others right after it and press Mail the login page. Whoever was mailed an old link and had a login tied before the change is
+  not mailed by that button: press Mail a reminder as well. Give more days if needed.
 
 ## Setting up a server
 
@@ -172,7 +195,7 @@ are in `words.py`; a missing text falls back to English. Changing the language n
    8 questions for leaders go to the group "Leads a team"; put people into it on their page.
 3. Once, on the server: `python manage.py appraisal_access <login> <login>` with the first logins that get full access. It
    refuses while somebody active has it. From then on access is given in admin.
-4. `BASE_APP_URL` must be the public address of the site, because the links in the mails use it.
+4. `BASE_APP_URL` must be the public address of the site, because the address in the mails uses it.
 5. The reports need the PDF service: `PDF_SERVICE_URL`, `PDF_FETCH_URL` and `PDF_SECRET_KEY`.
 
 To try it on an empty test database with `DEBUG` on: `python manage.py seed_appraisal --example` (made-up people only).

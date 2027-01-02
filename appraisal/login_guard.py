@@ -1,10 +1,14 @@
-"""Keeps a login with appraisal access out of the hands of super users without it: a new password would let them in."""
+"""Keeps a login with appraisal access out of the hands of super users without it: a new password would let them in.
+And where an administrator sets the password of somebody on the staff list, the history of that person says so."""
 
 from django.contrib import messages
 from django.contrib.admin.utils import unquote
 from django.core.exceptions import PermissionDenied
 
 from appraisal.access import guards_login
+from appraisal.models import Person
+from appraisal.services import logins
+from appraisal.services.audit import note
 
 WORDS = "This login has access to the staff appraisal. Only they, or somebody else with full access, can change it."
 
@@ -19,7 +23,11 @@ class GuardedLogins:
     def user_change_password(self, request, id, form_url=""):
         if self.is_guarded(request, id):
             raise PermissionDenied
-        return super().user_change_password(request, id, form_url)
+        response = super().user_change_password(request, id, form_url)
+        person = Person.objects.filter(user=unquote(id)).first() if request.method == "POST" and response.status_code == 302 else None
+        if person:
+            note(request.user.get_username(), logins.BY_ADMIN, person=person)
+        return response
 
     def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
         if self.is_guarded(request, object_id):

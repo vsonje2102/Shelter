@@ -1,0 +1,22 @@
+{% extends "appraisal/office/base.html" %}
+{% block title %}Logins | Staff appraisal{% endblock %}
+{% block page %}
+<p class="ao-back"><a href="{% url "appraisal:people" %}">All people</a></p>
+<div class="ao-head"><div><h1>Who has no login yet</h1><p>{% if rows %}{{ rows|length }} {{ rows|length|pluralize:"person,people" }} cannot open the appraisal, because only a Shelter login opens it.{% else %}Everybody who works here has a Shelter login.{% endif %}</p></div></div>
+{% if rows %}
+<section class="ao-card"><ul class="ao-list">
+  <li><b>Make a login</b>: for somebody who does not use Shelter. It opens only the appraisal and nothing else.</li>
+  <li><b>Use a login that is there</b>: for somebody who already signs in to Shelter. Nothing about that login changes. Never pick one that several people share.</li>
+  <li>Nobody is mailed from this page. A new login gets its password with the mail of the evaluation.</li></ul></section>
+<form method="post" class="ao-card" data-leave>{% csrf_token %}
+  {% if unsure %}<p class="ao-warn">{{ unsure }} {{ unsure|pluralize:"person seems,people seem" }} to have a login already. Pick for {{ unsure|pluralize:"this one,these" }} yourself.</p>{% endif %}
+  <table class="ao-table"><thead><tr><th>Name</th><th>Team</th><th>What to do</th><th>Username of the new login</th></tr></thead><tbody>
+  {% for row in rows %}<tr><td data-label="Name"><a href="{% url "appraisal:person" row.person.pk %}#login"><b>{{ row.person.name }}</b></a>{% if row.person.designation %} <span class="ao-soft">{{ row.person.designation }}</span>{% endif %}{% if not row.person.personal_email %}<br><span class="ao-warn">No personal email</span>{% endif %}</td>
+    <td data-label="Team">{{ row.person.team|default:"" }}</td>
+    <td data-label="What to do"><select class="ph-select" name="do-{{ row.person.pk }}" aria-label="What to do for {{ row.person.name }}"><option value="make"{% if not row.alike %} selected{% endif %}>Make a login</option>
+      {% for user in row.alike %}<option value="tie:{{ user.username }}">Use {{ user.username }}{% if user.get_full_name %} ({{ user.get_full_name }}){% endif %}</option>{% endfor %}
+      <option value=""{% if row.alike %} selected{% endif %}>Not now</option></select></td>
+    <td data-label="Username of the new login"><input class="ph-input" name="name-{{ row.person.pk }}" value="{{ row.suggested }}" maxlength="150" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Username for {{ row.person.name }}"></td></tr>{% endfor %}</tbody></table>
+  <div class="ao-foot"><button class="ph-btn ph-btn--primary">Save these logins</button></div></form>
+{% endif %}
+{% endblock %}

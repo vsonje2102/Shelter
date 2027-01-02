@@ -7,8 +7,8 @@ from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import transaction
 
-from appraisal.models import FieldName, Membership, Person
-from appraisal.services import links
+from appraisal.models import FieldName, Link, Membership, Person
+from appraisal.services import logins
 from appraisal.services.audit import note
 
 MOBILE = re.compile(r"^\d{10,15}$")
@@ -106,7 +106,7 @@ def check_boss(person_id, boss_id, tree=None):
 
 @transaction.atomic
 def save(who, person, groups, field_names):
-    """Saves a person with groups and AVNI names. A changed email ends the links sent before."""
+    """Saves a person with groups and AVNI names. After a changed email or login the evaluation has to be mailed again."""
     before = Person.objects.filter(pk=person.pk).values("personal_email", "mobile", "boss_id", "user_id", "is_active").first()
     check_boss(person.pk, person.boss_id)
     taken = Person.objects.filter(personal_email=person.personal_email).exclude(pk=person.pk).first() if person.personal_email else None
@@ -132,6 +132,8 @@ def save(who, person, groups, field_names):
     changed = [name for name, value in before.items() if getattr(person, name) != value]
     if changed:
         note(who, "person changed", person=person, fields=sorted(changed))
-    if {"personal_email", "is_active"} & set(changed):
-        links.end_all(person, other_email="personal_email" in changed)
+    if {"personal_email", "is_active", "user_id"} & set(changed):
+        Link.objects.filter(person=person).update(mailed_at=None, result_mailed_at=None)
+    if before["personal_email"] and "personal_email" in changed:
+        logins.end_password(who, person)  # whoever reads the old mailbox may know it
     return person

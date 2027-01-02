@@ -8,6 +8,7 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.core.cache import caches
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.dispatch import receiver
+from django.urls import reverse
 
 logger = logging.getLogger(__name__)
 
@@ -74,7 +75,14 @@ class ThrottledModelBackend(ModelBackend):
             username = kwargs.get(get_user_model().USERNAME_FIELD)
         if is_locked(username, request):
             raise PermissionDenied(LOCKED_MESSAGE)
-        return super().authenticate(request, username=username, password=password, **kwargs)
+        user = super().authenticate(request, username=username, password=password, **kwargs)
+        return None if user and self.only_by_login_page(request, user) else user
+
+    def only_by_login_page(self, request, user):
+        """A login made for the appraisal signs in on the login page and nowhere else: no API token, no HTTP Basic."""
+        from appraisal.services.logins import is_limited
+
+        return request is not None and request.path != reverse("login") and is_limited(user)
 
 
 class ThrottledAuthenticationForm(AuthenticationForm):
@@ -92,6 +100,10 @@ def count_failed_login(sender, credentials, request=None, **kwargs):
             logger.warning("Sign-in locked for 15 minutes: %s reached %d failed attempts", key, limit)
 
 
+def forget_failures(username):
+    _cache().delete("user:" + username.strip().lower())
+
+
 @receiver(user_logged_in, dispatch_uid="clear_failed_logins")
 def clear_failed_logins(sender, request, user, **kwargs):
-    _cache().delete("user:" + user.get_username().strip().lower())
+    forget_failures(user.get_username())

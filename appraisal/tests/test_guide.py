@@ -28,7 +28,7 @@ class WayTests(Case):
         self.assertEqual(self.now()[0], "Prepare and start")
         later = timezone.localdate() + timedelta(days=5)
         type(self.round).objects.filter(pk=self.round.pk).update(started_at=now, answers_due=later, checks_due=later)
-        self.assertEqual(self.now()[0], "Mail the links")
+        self.assertEqual(self.now()[0], "Mail everybody")
         link = Link.objects.create(round=self.round, person=self.people["esha"], opened_at=now)
         self.assertEqual(self.now()[0], "People answer")
         before = timezone.localdate() - timedelta(days=1)
@@ -70,6 +70,6 @@ class WayTests(Case):
         Person.objects.filter(pk=self.people["esha"].pk).update(personal_email="", level=None)
         self.sign_in("office", c.FULL)
         rows = {row["person"].name: row for row in self.get("people").context["rows"]}
-        self.assertEqual(rows["Esha Example"]["missing"], ["email", "level"])
+        self.assertEqual(rows["Esha Example"]["missing"], ["login", "email", "level"])
         self.assertEqual(rows["Esha Example"]["boss"].name, "Deepak Example")
         self.assertContains(self.get("person", self.people["esha"].pk), 'aria-current="page">Esha Example')

@@ -1,42 +1,40 @@
-"""Who may see and do what in the appraisal. Every page, export and mailed link asks here, and nothing else decides.
+"""Who may see and do what in the appraisal. Every page and export asks here, and nothing else decides.
+
+Everybody comes in with their Shelter login; the entry on the staff list it is tied to says who they are here.
 
 - The office (an Access row "full") prepares and runs rounds and sees everybody's results but their
-  own. Nobody of the office changes their own form, its checkers or the password of those checkers.
+  own. Nobody of the office changes their own form, its checkers or the login of those checkers.
 - Management (an Access row "reads") sees every result and can export, but changes nothing.
 - Being a super user gives nothing here. Only somebody with full access gives or takes access, in admin.
 - Colleagues give 360 feedback (Feedback). It gives no right to see anything of that form, and nobody is shown who wrote it.
 - A person answers their own form, marks the forms given to them, and sees results of the people below them.
-- A personal link with the person's password opens only that person's own forms. It is not a login to the site.
+- A login made for the appraisal opens nothing else of this site (appraisal/services/logins.py).
 """
 
 import logging
-from datetime import timedelta
 from functools import wraps
 
 from django.contrib.auth.views import redirect_to_login
 from django.db import ProgrammingError
 from django.db.models import Q
 from django.http import Http404, JsonResponse
-from django.shortcuts import redirect, render
-from django.utils import timezone
+from django.shortcuts import render
+from django.urls import reverse
 from django.utils.cache import add_never_cache_headers
 
 from appraisal import constants as c
-from appraisal.models import Access, Evaluator, Feedback, Form, Link, Person, Review, Round
-from appraisal.services import links, passwords
+from appraisal.models import Access, Evaluator, Feedback, Form, Person, Review, Round
+from appraisal.services import logins
 from appraisal.services.paths import Paths
 from appraisal.services.people import Tree
 
 logger = logging.getLogger(__name__)
-SESSION = "appraisal_link"
-PENDING = "appraisal_pending"  # a link whose password still has to be typed
-IDLE = timedelta(minutes=30)
 
 
 class Viewer:
-    def __init__(self, person, user=None, link=None):
-        self.person, self.user, self.link = person, user, link
-        self._level = self._below = None
+    def __init__(self, person, user):
+        self.person, self.user = person, user
+        self._level = self._below = self._only_here = None
 
     @property
     def name(self):
@@ -45,7 +43,7 @@ class Viewer:
     @property
     def level(self):
         if self._level is None:
-            self._level = Access.objects.filter(user_id=self.user.pk).values_list("level", flat=True).first() or "" if self.user else ""
+            self._level = Access.objects.filter(user_id=self.user.pk).values_list("level", flat=True).first() or ""
         return self._level
 
     @property
@@ -56,6 +54,13 @@ class Viewer:
     def management(self):
         return self.level in (c.FULL, c.READS)
 
+    @property
+    def only_here(self):
+        """Their login opens only the appraisal, so there is no way back to the rest of the site."""
+        if self._only_here is None:
+            self._only_here = logins.is_limited(self.user)
+        return self._only_here
+
     def below(self):
         if self._below is None:
             self._below = Tree().below(self.person.id) if self.person else set()
@@ -63,8 +68,8 @@ class Viewer:
 
     @property
     def sees_results(self):
-        """Opens the results page: management, and seniors signed in to the site (only their people)."""
-        return bool(self.user) and (self.management or bool(self.below()))
+        """Opens the results page: management, and seniors (only their people)."""
+        return self.management or bool(self.below())
 
 
 def viewer_of(request):
@@ -75,54 +80,23 @@ def viewer_of(request):
 
 
 def _viewer(request):
-    user = request.user
-    if user.is_authenticated:
-        person = Person.objects.filter(user=user, is_active=True).select_related("level", "team").first()
-        return Viewer(person, user=user)
-    kept = request.session.get(SESSION)
-    if not kept:
+    if not request.user.is_authenticated:
         return None
-    link = link_of(kept)
-    now = timezone.now().timestamp()
-    if link is None or kept.get("stamp") != passwords.stamp(link.person) or now - kept.get("at", 0) > IDLE.total_seconds():
-        request.session.pop(SESSION, None)
-        request.session[PENDING] = {"link": kept.get("link"), "serial": kept.get("serial")}
-        return None
-    request.session[SESSION] = dict(kept, at=now)
-    return Viewer(link.person, link=link)
-
-
-def link_of(kept):
-    """The usable Link a session points to, or None."""
-    link = Link.objects.select_related("round", "person__user").filter(pk=kept.get("link"), serial=kept.get("serial")).first()
-    return link if link and links.is_usable(link) else None
-
-
-def waiting_link(request):
-    """The link opened on this phone whose password is still to be typed."""
-    kept = request.session.get(PENDING)
-    return link_of(kept) if kept and not request.user.is_authenticated else None
-
-
-def enter(request, link):
-    """Starts a visit after the right password: a new session id, and never a site login."""
-    request.session.cycle_key()
-    request.session.pop(PENDING, None)
-    request.session[SESSION] = {"link": link.pk, "serial": link.serial, "stamp": passwords.stamp(link.person),
-                                "at": timezone.now().timestamp()}
+    person = Person.objects.filter(user=request.user, is_active=True).select_related("level", "team").first()
+    return Viewer(person, request.user)
 
 
 def uses_appraisal(user):
     """For the side menu: the office, management, and everybody on the staff list."""
     try:
-        return Viewer(None, user=user).management or Person.objects.filter(user_id=user.pk, user__isnull=False, is_active=True).exists()
+        return Viewer(None, user).management or Person.objects.filter(user_id=user.pk, user__isnull=False, is_active=True).exists()
     except ProgrammingError:
         return False  # the tables are not there yet, and every page of the site draws the menu
 
 
 def guards_login(user, other):
     """True where `user` may not touch the login of `other` in admin: with a new password they would get in as them."""
-    return user.pk != other.pk and Access.objects.filter(user=other).exists() and not Viewer(None, user=user).office
+    return user.pk != other.pk and Access.objects.filter(user=other).exists() and not Viewer(None, user).office
 
 
 def my_reviews(viewer):
@@ -170,8 +144,6 @@ def results(viewer):
     """Forms whose result this viewer may see among other people's. Their own form is never in this list, also when
     their entry on the staff list is switched off."""
     rows = Form.objects.filter(round__started_at__isnull=False).select_related("round")
-    if not viewer.user:
-        return rows.none()
     rows = rows.exclude(person__in=Person.objects.filter(user=viewer.user).values("pk"))
     if viewer.management:
         return rows
@@ -236,7 +208,7 @@ def reads_office_remark(viewer, reviews, review):
 
 def own_entry(viewer):
     """The viewer on the staff list, also while that entry is switched off: switching it off lifts no rule."""
-    return viewer.person or (Person.objects.filter(user=viewer.user).first() if viewer.user else None)
+    return viewer.person or Person.objects.filter(user=viewer.user).first()
 
 
 def evaluated_together(person):
@@ -301,26 +273,23 @@ def wants_json(request):
 
 
 def refuse(request):
+    """Nobody is signed in: Shelter's login page, which leads back here."""
     if wants_json(request):
         return JsonResponse({"error": "signed_out"}, status=401)
-    if waiting_link(request):
-        return redirect("appraisal:password")
-    return render(request, "appraisal/signed_out.html", status=401)
+    return redirect_to_login(request.path if request.method == "GET" else reverse("appraisal:home"))
 
 
-def guard(allowed, for_links):
+def guard(allowed):
     def decorate(view):
         @wraps(view)
         def guarded(request, *args, **kwargs):
             viewer = viewer_of(request)
-            if viewer is None or (viewer.link and not for_links):
-                if not for_links and not wants_json(request):
-                    return private(redirect_to_login(request.path))
+            if viewer is None:
                 return private(refuse(request))
             if not allowed(viewer):
                 if wants_json(request):
                     return private(JsonResponse({"error": "not_allowed"}, status=403))
-                return private(render(request, "appraisal/not_allowed.html", status=403))
+                return private(render(request, "appraisal/not_allowed.html", {"viewer": viewer}, status=403))
             try:
                 return private(view(request, viewer, *args, **kwargs))
             except Http404:
@@ -331,8 +300,8 @@ def guard(allowed, for_links):
     return decorate
 
 
-task_page = guard(lambda viewer: viewer.person is not None, for_links=True)
-home_page = guard(lambda viewer: viewer.person is not None or viewer.management, for_links=True)
-results_page = guard(lambda viewer: viewer.sees_results, for_links=False)
-export_page = guard(lambda viewer: viewer.management, for_links=False)
-office_page = guard(lambda viewer: viewer.office, for_links=False)
+task_page = guard(lambda viewer: viewer.person is not None)
+home_page = guard(lambda viewer: viewer.person is not None or viewer.management)
+results_page = guard(lambda viewer: viewer.sees_results)
+export_page = guard(lambda viewer: viewer.management)
+office_page = guard(lambda viewer: viewer.office)
