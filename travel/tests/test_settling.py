@@ -153,7 +153,9 @@ class Settling(Case):
                            ("way", dict(head="x")), ("way", dict(way="x")), ("people", dict(person=self.people["meena"])),
                            ("day_ahead", dict(day=self.today + ONE))):
             self.refused(code, correct, **more)
+        self.refused("changed", settling.correct, who, trip, kavya, c.LOCAL, 50, self.today, "Late bill", seen="1")
         row = correct(-50)
+        self.refused("changed", settling.correct, who, trip, kavya, c.LOCAL, -50, self.today, "Late bill", seen="0")      # the same form, sent twice
         self.assertEqual((before, Correction.objects.get().amount), ((self.fresh(trip).version, totals(trip).spent, trip.money.count()), -50))
         with self.assertRaises(AppendOnlyError):
             row.delete()

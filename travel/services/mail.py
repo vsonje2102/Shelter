@@ -315,7 +315,7 @@ def facts(trip):
             ("place", " / ".join(dict.fromkeys(words.named(trip.place, language) for language in (ENGLISH, MARATHI)))),
             ("days", " / ".join(words.span(trip.start, trip.end, language) for language in (ENGLISH, MARATHI))),
             ("people", ", ".join(line.person.name for line in found.lines.values() if line.traveller and line.traveller.state in ON_TRIP)),
-            ("work", (trip.work.name if trip.work else trip.purpose)),
+            ("work", " / ".join(dict.fromkeys(words.named(trip.work, language) for language in (ENGLISH, MARATHI))) if trip.work else trip.purpose),
             ("asked", words.rupees(trip.asked))]
     if trip.approved is not None:
         rows.append(("approved", words.rupees(trip.approved)))

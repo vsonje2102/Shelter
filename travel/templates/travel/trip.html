@@ -8,7 +8,7 @@
   <p>{% span trip.start trip.end %} · {% count "days" trip.days %} · {{ trip.number }}</p>
   <p>{% for name, state in travellers %}{{ name }}{% if state == "waiting" %} <span class="tag t-w">{{ w.state_asked }}</span>{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
   <p class="s">{% if trip.work %}{% named trip.work %}{% else %}{{ trip.purpose }}{% endif %}{% if trip.origin %} · {{ w.tm_from }}: {% named trip.origin %}{% endif %}</p>
-  {% if card.back %}<p class="say bad">{{ card.back.text }}{% if card.back.numbers %} {% say "tm_fix_these" numbers=card.back.numbers %}{% endif %}</p>{% endif %}
+  {% if card.back %}<p class="say bad">{{ card.back.text }}{% if card.back.numbers %}. {% say "tm_fix_these" numbers=card.back.numbers %}{% endif %}</p>{% endif %}
   {% if trip.taken_back_at and trip.state != "ended" %}<p class="say warn">{{ w.tm_back_all }}</p>{% endif %}
   {% if card.waits %}<p{% if card.late %} class="say warn"{% endif %}>{{ card.waits }}</p>{% endif %}
   {% if days_waiting %}<p class="say warn">{% span days_waiting.start days_waiting.end as asked_days %}{% say "tm_days_wait" span=asked_days %}</p>{% endif %}

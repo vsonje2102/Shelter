@@ -1,4 +1,4 @@
-{% load travel_tags %}{% with found=office.found %}{% for line in found.lines.values %}{% if line.days %}<p class="line"><span>{{ w.head_da }}: {{ line.person.name }}<br><span class="s">{{ line.days|floatformat:"-2" }} × {% if line.rate is None %}{{ w.of_no_rate }}{% else %}{{ line.rate|rupees }} ({{ line.traveller.rate_for }}){% endif %}</span></span><span>{{ line.da|rupees }}</span></p>{% endif %}{% endfor %}
+{% load travel_tags %}{% with found=office.found %}{% for line in found.lines.values %}{% if line.days %}<p class="line"><span>{{ w.head_da }}: {{ line.person.name }}<br><span class="s">{{ line.days|floatformat:"-2" }} × {% if line.rate is None %}{{ w.of_no_rate }}{% else %}{{ line.rate|rupees }} ({% rate_for line.traveller.rate_for office.trip.place %}){% endif %}</span></span><span>{{ line.da|rupees }}</span></p>{% endif %}{% endfor %}
 <p class="line"><span>{{ w.of_bills_sum }}</span><span>{{ found.expenses_sum|rupees }}</span></p>
 {% if found.refused %}<p class="line"><span>{{ w.check_rejected }}</span><s>{{ found.refused|rupees }}</s></p>{% endif %}
 <p class="line sum"><span>{{ w.of_spent }}</span><span>{{ found.spent|rupees }}</span></p>

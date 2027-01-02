@@ -3,7 +3,6 @@
 import ast
 import glob
 import os
-import re
 from importlib import import_module
 from string import Formatter
 from types import SimpleNamespace
@@ -55,6 +54,14 @@ class WordsTests(SimpleTestCase):
                     self.assertNotRegex(pair[0].lower(), r"\b(he|she|his|her|him|hers)\b")
         for language in (ENGLISH, MARATHI):
             self.assertTrue(words.words(language), "no name stands in two files")
+
+    def test_one_word_for_one_thing_in_marathi(self):
+        for name, text in words.words(MARATHI).items():
+            with self.subTest(name=name):
+                self.assertNotRegex(text, "Shelter(?! Associates)", "शेल्टर")
+                self.assertNotRegex(text, "(पेमेंट|प्रवास) क्रमांक", "नंबर")
+        texts = words.words(MARATHI)
+        self.assertEqual([texts[name] for name in ("of_accept", "of_refuse", "check_accepted", "check_rejected")], ["स्वीकारा", "नाकारा", "स्वीकारले", "नाकारले"])
 
     def test_every_refusal_has_its_words_and_gets_the_values_they_need(self):
         texts, seen = words.words(ENGLISH), set()

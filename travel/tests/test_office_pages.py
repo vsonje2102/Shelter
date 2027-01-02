@@ -368,6 +368,22 @@ class AccountsActTests(OfficeCase):
         self.assertTrue(self.answer["Location"].endswith("#finish"))
         self.assertEqual(self.act("gauri", trip, "finish").state, c.SETTLE)
 
+    def test_all_at_once_leaves_what_has_to_be_looked_at(self):
+        """A bill that has not come on paper yet, the same photo twice, and money spent before the trip are accepted one by one."""
+        trip, other = self.paid(), self.paid(start=self.today - ONE * 20)
+        same = lambda: [photo(500, 700, color="#cc8844")]
+        self.spend(other, amount=777, photos=same())
+        good, paper, twice = self.spend(trip, amount=300), self.spend(trip, amount=310, give=c.PASTE, paper=c.SMALL), self.spend(trip, amount=320, photos=same())
+        self.spend(trip, amount=330, day=trip.start - ONE * 3)
+        trip = self.sent(trip)
+        seen = lambda: [one.split(":")[0] for one in re.findall(r'name="seen" value="([^"]+)"', self.panel("gauri", trip))]
+        self.assertEqual(seen(), [good.key])
+        self.act("gauri", trip, "paper", expense=paper.key, came="1")
+        self.assertEqual(seen(), [good.key, paper.key])
+        self.act("gauri", trip, "accept", 200, expense=good.key, version=good.version, quick="1")
+        self.assertEqual(re.findall(r'name="seen" value="([^":]+)', self.answer.json()["parts"]["of-all"]), [paper.key])
+        self.assertTrue(twice)
+
     def test_the_quick_answer_brings_only_what_changed(self):
         trip = self.sent()
         one = trip.expenses.get()
@@ -403,6 +419,13 @@ class AccountsActTests(OfficeCase):
         self.assertIn("The manager did not approve this day.", texts[late.number])
         self.assertIn("The photo is small", self.panel("gauri", trip))
 
+    def test_which_rate_it_was_is_said_in_marathi_too(self):
+        self.speak("gauri", MARATHI)
+        page = self.panel("gauri", self.sent(others=("rohit",)))
+        self.assertIn("(GIS, नागपूर)", page)
+        self.assertIn("(सर्वजण, नागपूर)", page)
+        self.assertIn("नाकारा", page)
+
     def test_a_missing_rate_is_typed(self):
         Rate.objects.filter(kind=c.DA).delete()
         trip = self.sent()
@@ -410,7 +433,9 @@ class AccountsActTests(OfficeCase):
         for key in ("kavya", "rohit"):
             trip = self.act("gauri", trip, "rate", person=self.people[key].pk, amount="450.50")
         self.assertEqual(totals(trip).da, Decimal("3604.00"))
-        self.assertNotIn('value="rate"', self.panel("gauri", trip))
+        self.assertEqual(self.panel("gauri", trip).count('value="450.50"'), 2)       # a wrong one can still be typed again
+        trip = self.act("gauri", trip, "rate", person=self.people["rohit"].pk, amount="400")
+        self.assertEqual(totals(trip).da, Decimal("3402.00"))
 
     def test_settling_in_two_parts(self):
         trip = self.checked()
@@ -481,10 +506,11 @@ class AccountsActTests(OfficeCase):
         trip = settling.settle(self.as_("gauri"), trip, trip.version, c.BACK, totals(trip).open, self.today, c.UPI, "")
         self.act("gauri", trip, "papers")
         self.assertEqual(trip.expenses.filter(paper_at=self.today).count(), 2)
-        data = dict(person=self.people["kavya"].pk, head="local", sign="less", amount="40", day=self.today, way="upi", number="")
+        data = dict(person=self.people["kavya"].pk, head="local", sign="less", amount="40", day=self.today, way="upi", number="", seen="0")
         self.act("gauri", trip, "correct", **data)
         self.assertEqual(trip.corrections.count(), 0, "needs its reason")
-        self.act("gauri", trip, "correct", text="Typed 200, the bill says 160", **data)
+        for _ in range(2):                                                              # a double press notes it once
+            self.act("gauri", trip, "correct", text="Typed 200, the bill says 160", **data)
         self.assertEqual(trip.corrections.get().amount, -40)
         self.assertIn("Typed 200, the bill says 160", self.panel("gauri", trip))
         self.assertIn("Typed 200, the bill says 160", self.panel("asha", trip))

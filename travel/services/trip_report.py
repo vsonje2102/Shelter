@@ -257,6 +257,11 @@ def _days_note(trip, line):
     out = [day for day in of[c.OFF] if counted and counted[0] < day < counted[-1]]
     if out:
         found.append("without " + _listed(out))
+    less = {row.part: [] for row in rows if row.state == c.COUNTS and row.part != 100}
+    for row in rows:
+        if row.state == c.COUNTS and row.part in less:
+            less[row.part].append(words.day_short(row.day))
+    found += ["{} at {}%".format(_joined(days), part) for part, days in less.items()]
     if of[c.WAITING]:
         found.append("{} not approved yet".format(_listed(of[c.WAITING])))
     if of[c.NOT_APPROVED]:

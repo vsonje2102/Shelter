@@ -62,7 +62,7 @@ def rules(request, viewer):
     return show(request, viewer, "settings.html", {
         "numbers": [(name, getattr(setup, name), least, most) for name, least, most in NUMBERS], "ticks": [(name, getattr(setup, name)) for name in TICKS],
         "texts": [(name, getattr(setup, name), most) for name, most in TEXTS],
-        "changes": Event.objects.filter(trip__isnull=True, what__startswith="set_").select_related("person").order_by("-id")[:20]})
+        "changes": Event.objects.filter(Q(what__startswith="set_") | Q(what__startswith="access_"), trip__isnull=True).select_related("person").order_by("-id")[:20]})
 
 
 def save_rules(request, viewer, setup):

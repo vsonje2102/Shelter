@@ -4,7 +4,7 @@
 {% block content %}
 <section id="tr-kept" class="card" data-trip="{{ trip.key }}" hidden></section>
 <section class="card"><h1>{{ w.tm_check_send }}</h1><p class="s">{% named trip.place %}, {% span trip.start trip.end %}, {{ trip.number }}</p>
-  {% if back %}<p class="say bad">{{ back.text }}{% if back.numbers %} {% say "tm_fix_these" numbers=back.numbers %}{% endif %}</p>{% endif %}
+  {% if back %}<p class="say bad">{{ back.text }}{% if back.numbers %}. {% say "tm_fix_these" numbers=back.numbers %}{% endif %}</p>{% endif %}
   <p>{% if count %}{% say "tm_count_sent" n=count m=no_bill %}{% else %}{{ w.tm_nothing_spent }}{% endif %}</p>{% if count and not early and not lacks and not refused %}<p class="say">{{ w.tm_ready }}</p>{% endif %}</section>
 {% if early %}<section class="card">{% day trip.end "long" as over %}<p class="say warn">{% say "tm_not_over" day=over %}</p><a class="btn two" href="{% url "travel:days" trip.key %}">{{ w.tm_back_early }}</a></section>{% endif %}
 {% if lacks %}<section class="card"><h2>{{ w.tm_photos_missing }}</h2>{% for row in lacks %}<div class="exp"><p class="line"><b><span class="num">{{ row.one.label }}</span> {{ row.what }}</b><b>{{ row.one.amount|rupees }}</b></p>

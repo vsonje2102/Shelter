@@ -2,7 +2,6 @@
 
 from django.db import transaction
 
-from travel import constants as c
 from travel.models import Event, Mail
 
 # What is mailed. Everything else is only in the history of the trip.

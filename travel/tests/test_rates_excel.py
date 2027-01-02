@@ -81,6 +81,16 @@ class FileTests(Case):
             with self.assertRaises(SheetProblem):
                 rates_excel.read(RATES, upload)
 
+    def test_merged_cells_are_refused(self):
+        """A city written once over three rows would read as a rate for every city in the other two."""
+        rows = [["DA", "Nagpur", None, None, "GIS", None, 550, "2027-04-01"], ["DA", None, None, None, None, None, 500, "2027-04-01"]]
+        book = openpyxl.load_workbook(sheet(RATES, rows))
+        book.worksheets[0].merge_cells("B2:B3")
+        out = io.BytesIO()
+        book.save(out)
+        with self.assertRaisesMessage(SheetProblem, "B2:B3"):
+            rates_excel.read(RATES, SimpleUploadedFile("rates.xlsx", out.getvalue()))
+
     def test_a_formula_is_never_kept_as_one(self):
         Place.objects.create(name="=1+1")
         book = openpyxl.load_workbook(io.BytesIO(rates_excel.template(RATES)))
@@ -103,9 +113,9 @@ class FileTests(Case):
 
 class TypedTests(Case):
     def test_amounts(self):
-        for text, amount in (("1200", "1200"), ("₹ 1,23,456.50", "123456.50"), ("Rs. 75", "75"), ("१२३", "123"), ("0", "0")):
+        for text, amount in (("1200", "1200"), ("₹ 1,23,456.50", "123456.50"), ("Rs. 75", "75"), ("१२३", "123"), ("0", "0"), ("rs 1,200/-", "1200"), ("INR 1,00,000", "100000")):
             self.assertEqual(str(typed.amount(text)), amount)
-        for text in ("", None, "12.345", "-1", "1e5", "NaN", "Infinity", "12 apples", "99999999999", "0x10"):
+        for text in ("", None, "12.345", "-1", "1e5", "NaN", "Infinity", "12 apples", "99999999999", "0x10", "450,50", "1.250,00", "1,2"):
             self.refused("amount", typed.amount, text)
 
     def test_days(self):

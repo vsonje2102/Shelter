@@ -5,7 +5,6 @@ People are appraisal.models.Person, the one staff list of the site. Nobody has a
 A trip is changed only through travel/services, which locks its row first; travel/access.py says who may.
 """
 
-import datetime
 import secrets
 
 from django.contrib.auth.models import User
@@ -297,7 +296,7 @@ class BillFile(Dated):
 
     key = models.CharField(max_length=24, unique=True, default=new_key, editable=False)
     expense = models.ForeignKey(Expense, on_delete=models.CASCADE, related_name="files")
-    path = models.CharField(max_length=120, help_text="Under media/, a random name")
+    path = models.CharField(max_length=120, help_text="Under media/, a random name; empty once the file of a removed photo is deleted")
     is_pdf = models.BooleanField(default=False)
     name = models.CharField(max_length=120, blank=True, help_text="As it was called on the phone; only for a PDF")
     width = models.PositiveIntegerField(default=0)
@@ -409,10 +408,3 @@ class PdfToEmpty(models.Model):
 
     report_id = models.CharField(max_length=48, unique=True)
     made_at = models.DateTimeField(default=timezone.now)
-
-
-def today():
-    return timezone.localdate()
-
-
-ONE_DAY = datetime.timedelta(days=1)

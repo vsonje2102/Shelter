@@ -12,7 +12,7 @@ from travel import access
 from travel import constants as c
 from travel import words
 from travel.models import Day, Expense, Money, Person, Setup
-from travel.services import bills, rates, settling, trips
+from travel.services import bills, expenses, rates, settling, trips
 from travel.services.money import paise, totals
 
 SMALL_PRINT = 3   # a photo that cannot be read at this place of PHOTO_SIZES is called small
@@ -125,7 +125,7 @@ def _place(trip, other):
 
 def warnings(trip, rows, people, language):
     """{expense id: [texts]}: what accounts should look at twice. Nothing of it stops an expense."""
-    bad_days, twins, found = wrong_days(trip), doubles(trip, rows, people), {}
+    bad_days, twins, marks, found = wrong_days(trip), doubles(trip, rows, people), bills.looks(), {}
     for one in rows:
         texts = found[one.pk] = []
 
@@ -136,7 +136,7 @@ def warnings(trip, rows, people, language):
         if one.give in (c.PHOTO, c.BOTH) and not files:
             warn("no_photo")
         for row in files:
-            for other in bills.same_as(row):
+            for other in bills.same_as(row, marks):
                 if other.expense_id != one.pk:
                     warn("same_file" if other.print_mark == row.print_mark else "same_look", where=_place(trip, other.expense))
             if bills.is_blurred(row, SMALL_PRINT if row.size is None else row.size):
@@ -163,10 +163,14 @@ def check_part(viewer, trip, found):
     return {"rows": [check_row(one, texts[one.pk]) for one in rows]}
 
 
-def finish_part(viewer, trip, found):
-    """What is left before accounts can finish, in words."""
+def finish_part(viewer, trip, found, texts=None):
+    """What is left before accounts can finish, in words. texts: the warnings of its expenses, where they are known already."""
     values = [(code, dict(more)) for code, more in settling.in_the_way(trip, found)]
-    return {"left": sum(one.state == c.NEW for one in found.expenses), "with_bill": [one for one in found.expenses if one.state == c.NEW and one.has_bill],
+    # All at once only what can be seen here and has no warning: not a bill that still has to come on paper, nor the same photo twice.
+    seen = [one for one in found.expenses if one.state == c.NEW and one.has_bill and not (one.give == c.PASTE and one.paper_at is None)]
+    if texts is None:
+        texts = warnings(trip, seen, set(found.lines), language_of(viewer)) if seen else {}
+    return {"left": sum(one.state == c.NEW for one in found.expenses), "with_bill": [one for one in seen if not texts[one.pk]],
             "way": [words.say(language_of(viewer), "no_" + code, **more) for code, more in values]}
 
 
@@ -254,12 +258,13 @@ def _accounts(viewer, trip, found, office):
         office["before"], office["take_back"] = True, ""     # to reject it says the same
     if state in c.RUNNING:
         office["rates"] = [(person, getattr(rates.da_for(person, trip.place, trip.start), "amount", None)) for person in found.without_rate]
-    if state in c.RUNNING:
+        office["rates"] += [(row.person, row.rate) for row in trip.travellers.filter(state=c.IN, rate_for=expenses.TYPED_RATE).select_related("person")]
         office["pass_to"] = [row.person for row in trip.travellers.filter(state=c.IN).select_related("person") if row.person_id != trip.holder_id]
         holder = found.lines.get(trip.holder_id)
         office["pass_amount"] = max(holder.left, c.ZERO) if holder else c.ZERO
     if state == c.SENT:
-        office["check"], office["finish"] = check_part(viewer, trip, found), finish_part(viewer, trip, found)
+        office["check"] = check_part(viewer, trip, found)
+        office["finish"] = finish_part(viewer, trip, found, {row["one"].pk: row["warnings"] for row in office["check"]["rows"]})
     if state == c.SETTLE:
         office["settle"] = settle_part(trip, found)
     if state == c.CLOSED:

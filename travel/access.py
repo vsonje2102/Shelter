@@ -17,6 +17,7 @@ from functools import wraps
 
 from django.contrib.auth.models import User
 from django.contrib.auth.views import redirect_to_login
+from django.core.exceptions import SuspiciousOperation
 from django.db import ProgrammingError
 from django.db.models import Q
 from django.http import Http404, JsonResponse
@@ -161,13 +162,16 @@ def file_for(viewer, key):
 # ---------------------------------------------------------------- whose trip it is
 
 def people_of(trip):
-    """Ids of everybody whose own trip this is, also who waits to join it and who was taken off it after it was asked for."""
+    """Ids of everybody whose own trip this is, also who waits to join it, who was taken off it after it was asked for, and who did
+    something on it as one of the team before the request was changed."""
     found = set(trip.travellers.exclude(state=c.NOT_APPROVED).values_list("person_id", flat=True))
+    found |= set(trip.events.filter(role=c.TEAM, person__isnull=False).values_list("person_id", flat=True))
     return found | {trip.maker_id, trip.holder_id}
 
 
 def is_own(viewer, trip):
-    return bool(viewer.person and viewer.person.pk in people_of(trip))
+    """Also where the login was tied to another entry of the staff list since: what it did as one of the team still counts."""
+    return bool(viewer.person and (viewer.person.pk in people_of(trip) or trip.events.filter(role=c.TEAM, login=viewer.login).exists()))
 
 
 def is_holder(viewer, trip):
@@ -278,6 +282,11 @@ def refuse(request):
     return redirect_to_login(request.get_full_path() if request.method == "GET" else reverse("travel:home"))
 
 
+def has_nul(request):
+    values = [one for sent in (request.GET, request.POST) for _, several in sent.lists() for one in several]
+    return any("\0" in one for one in values + [file.name or "" for _, several in request.FILES.lists() for file in several])
+
+
 def guard(allowed):
     def decorate(view):
         @wraps(view)
@@ -285,6 +294,8 @@ def guard(allowed):
             viewer = viewer_of(request)
             if viewer is None:
                 return private(refuse(request))
+            if has_nul(request):
+                raise SuspiciousOperation("A sign that no form sends")      # answered with 400; the database would break on it
             if not allowed(viewer):
                 if wants_json(request):
                     return private(JsonResponse({"error": "not_allowed"}, status=403))

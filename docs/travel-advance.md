@@ -17,7 +17,8 @@ settle the rest. In simple English and Marathi, on a phone or a computer. App: `
 - **One login.** Only the Shelter username and password open travel. A link in a mail leads to the login page and then to the trip.
 - **Somebody without a login** gets one under Staff appraisal > People > Make logins. It is in the group **Appraisal only** and opens the appraisal and
   travel, nothing else of the site (`appraisal/middleware.py`). The group keeps its name; never rename or delete it.
-- **Somebody who leaves**: switch the login off and mark the entry on the staff list as not active. Old trips stay in the reports.
+- **Somebody who leaves**: finish their trips first, because only they can send their expenses (on a team trip accounts can pass the advance on). Then switch the
+  login off and mark the entry on the staff list as not active. Old trips stay in the reports.
 
 `travel/access.py` is the only place that decides who may see and do what. Every page and file asks there.
 
@@ -27,10 +28,10 @@ settle the rest. In simple English and Marathi, on a phone or a computer. App: `
 - The first logins get it on the server with `manage.py travel_access`. After that accounts give and take it in admin under **Travel access**. Nobody
   else sees that page.
 - **Admin opens only for a login with Staff status.** At least one login of accounts needs it: an administrator ticks "Staff status" in the user's
-  admin page. No other permission is needed. Logins of accounts without it do all of their work under Travel; only giving access is out of reach.
+  admin page before access is given, because afterwards these logins are closed to administrators. No other permission is needed. Logins of accounts without it do all of their work under Travel; only giving access is out of reach.
 - The last login of accounts that can open admin cannot be taken off, because nobody could give access any more.
 - A super user without access cannot change the login, the password or the email of somebody who has it, and the appraisal office makes no new password
-  for them. If everybody with access is lost, switch those logins off and use the command again.
+  for them. If everybody with access is lost, mark their entries on the staff list as not active and use the command again.
 - Tie every login of accounts to its entry on the staff list. Without one it only reads, because the site cannot tell which trips are its own.
 - Nobody answers, pays, checks or settles a trip they are on. So at least two people of accounts need access.
 
@@ -71,7 +72,7 @@ counts after the yes, and accounts cannot finish before the answer. One more per
 
 The form asks for a photo first: of the bill or, without a bill, of the UPI screenshot or the signed cash voucher. After the photo it asks whether the original paper is attached
 after printing; "No" is chosen already. This is not asked for a screenshot or where only a PDF was given. Under "I cannot take a photo now" the photo can come later (the expense
-says "Photo is missing", and the trip is not sent without it), or only the original paper is given. When the language is changed while an expense is written, its photos stay.
+says "Photo is missing", and the trip is not sent without it), or only the original paper is given. When the language is changed while an expense is written, its photos stay. When a small phone closes the page while its camera is open, the answers of a new form are there again (the photo has to be taken once more).
 
 - **Photo**: turned upright, made smaller and written anew, so the place and anything else the phone put beside the picture is gone. In the report it is never cut
   or stretched. Plus and minus make it bigger or smaller, with a warning where it gets hard to read.
@@ -145,6 +146,7 @@ So whoever asked, everybody on the trip, the manager and accounts are on every m
 | `remind_expenses` | The holder, on the day of return and on the last day (3 working days later), from 9 o'clock. Overdue trips are listed on the pages; nobody is mailed daily |
 | `mails` | Sends what still waits |
 | `empty_reports` | Writes over reports that a broken download left with the PDF service |
+| `removed_files` | Deletes the files of photos and expenses that were removed more than 30 days ago. Files of bills that count are never deleted |
 
 **The switch for scheduled emails** (Admin > Email purposes > "All scheduled emails", key `routine_emails`) also holds these reminders and the mail "closed without an answer". It is **off** on a
 new server. While it is off nobody is reminded, requests still close, and the next level may still answer after 24 hours. Mails about what a person did always go. A single step can be switched off under Admin > Job
@@ -156,7 +158,7 @@ Two runs at the same time do nothing twice: each act locks the trip and looks ag
 
 Travel > Settings > Rates, one by one or from Excel (take the template from the page). DA for a city and for everybody, a team or one person; fares between two cities by train, bus or car; local
 travel for a day in a city. The most exact DA rate wins: the person's, then the team's, then everybody's, each for the city first. Every rate has a first day, and a trip keeps the rate it was asked with.
-Without a rate nobody is stopped: the form says so, and accounts types the DA before it finishes the trip. Hotels have no rate and no limit.
+Without a rate nobody is stopped: the form says so, and accounts types the DA before it finishes the trip (and types it again where it was wrong). Hotels have no rate and no limit.
 
 ## Settings
 
@@ -167,7 +169,8 @@ Also there: cities, work with its project and donor, and days on which a manager
 ## Reports
 
 For accounts and management, on screen and as Excel: a person, a city, a project, a donor, months; each trip and expense; the eight types; team trips; advances not settled; money to give back or pay; no bill or rejected;
-papers that have not come; money kept for a next trip; and rows for Tally. A person's total is their own DA and an equal part of what was spent for them, so nothing is counted twice. Each trip has a PDF with its bills and an Excel
+papers that have not come; money kept for a next trip; and rows for Tally, with debit and credit: what was
+spent goes from the ledger "Travel advance" to its type, a payment from Bank or Cash to "Travel advance". All rows together leave there what is still open. A person's total is their own DA and an equal part of what was spent for them, so nothing is counted twice. Each trip has a PDF with its bills and an Excel
 in the layout of the old settlement sheet.
 
 ## Setting up a server
@@ -176,7 +179,8 @@ in the layout of the old settlement sheet.
    because it decides who answers.
 2. `python manage.py makemigrations appraisal travel && python manage.py migrate appraisal && python manage.py migrate travel`
 3. In the deploy menu: `travel-setup` (the rules and 12 cities with their Marathi names), `notification-config` (the job) and `menu-seed` (the menu entry). All are safe to run again.
-4. Once: `python manage.py travel_access <login> <login> --management <login>`. It refuses while an active login works for accounts. Give one of accounts Staff status.
+4. Once: `python manage.py travel_access <login> <login> --management <login>`. It refuses while an active login works for accounts. **Before it**, tick
+   "Staff status" for at least one of them and fill in their mail ids (admin > Users): afterwards only accounts can change these logins, also no super user.
 5. **nginx**: `deploy/nginx/prod.conf` and `uat.conf` deny `/media/travel_...`. Install the site file (`deploy/nginx/install.sh prod`, then with `--apply`, then reload) **before the first bill is uploaded**. Without the rule anybody who
    has the address of a photo could open it without signing in.
 6. **Cron**: `*/30 7-21 * * * bash /srv/Shelter/deploy/TRAVEL_REMINDERS.sh`
@@ -187,13 +191,14 @@ in the layout of the old settlement sheet.
 10. Accounts fills in the rates from Excel, the work with its projects and donors, and looks through the settings.
 11. Make logins for those who have none. Try one trip of two people from the request to the end before everybody starts.
 
-Bills lie under `media/travel_bills`, about 300 KB a photo. Check the free space, and put the folder into the backup.
+Bills lie under `media/travel_bills`, about 300 KB a photo: 50 trips a month with 10 bills each take about 2 GB a year. Check the free space, and put the folder into
+the backup. On a full disk an expense with a photo is not saved, and the phone keeps it.
 
 To try it on an empty test database with `DEBUG` on: `python manage.py seed_travel --example --password <password>` adds made-up people, rates and trips in every state. Nobody is mailed.
 
 ## Privacy
 
-- Bill photos and PDFs open only through a page that asks whether the viewer may open that trip. Their names are random. A removed photo opens for nobody.
+- Bill photos and PDFs open only through a page that asks whether the viewer may open that trip. Their names are random. A removed photo opens for nobody, and its file is deleted after 30 days.
 - No bank account number is stored, and the site pays nobody: accounts pays as before and notes it.
 - A trip that somebody may not open answers like one that does not exist.
 - `shelter/middleware.py` masks every posted or asked value under `/travel/` in the request log.

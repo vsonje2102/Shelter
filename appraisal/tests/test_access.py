@@ -1,12 +1,10 @@
 """Who may see what: people above, below and beside somebody, the office, management, and nobody."""
 
-import json
-
 from django.contrib.auth.models import User
 from django.urls import NoReverseMatch, get_resolver, reverse
 
 from appraisal import constants as c
-from appraisal.models import Event, Person, Review
+from appraisal.models import Event, Review
 from appraisal.services import rounds
 from appraisal.tests.support import Case
 

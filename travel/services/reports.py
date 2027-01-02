@@ -11,7 +11,7 @@ from travel import constants as c
 from travel import words
 from travel.models import Correction, Expense, Money, Place, Setup, Traveller, Trip, Work
 from travel.services.report_pieces import (
-    ACCEPTED, CORRECTION, DA, EXPENSE, EXPENSE_DAY, GONE, LAST_DAY, REJECTED, WAITING, WITHOUT, Filters, Sums, between, correction_piece,
+    ACCEPTED, CORRECTION, DA, EXPENSE, EXPENSE_DAY, GONE, LAST_DAY, REJECTED, WAITING, WITHOUT, Sums, between, correction_piece,
     counted_days, inside, month_of, pieces_of, plain, totals_of, with_person)
 from travel.services.trips import due_day
 
@@ -19,6 +19,7 @@ CHECKING = (c.SENT, c.FIX)                     # sent to accounts, and not finis
 KINDS = ("people", "trips", "expenses", "types", "team", "projects", "cities", "advances", "settle", "nobill", "papers", "kept", "tally")
 COST_KINDS = ("people", "trips", "expenses", "types", "projects", "cities", "nobill")      # add up the pieces
 ALL = "all"
+ADVANCES = "Travel advance"                    # the ledger in Tally
 
 # ---------------------------------------------------------------- tables
 
@@ -28,7 +29,7 @@ KIND_OF = {code: kind for kind, codes in (
             " given_back to_staff back to_pay pending"),
     (COUNT, "trips days count people after ago"), (DAY, "day start end counts since due_day checked"), (MONTH, "month")) for code in codes.split()}
 WIDE = dict(person=24, designation=20, trip=16, holder=24, payer=20, for_whom=26, city=16, project=24, donor=22, work=24, what=30, head=26,
-            no=7, bill=10, pay=10, status=14, state=20, reason=28, late=12, ref=22, voucher=12, ledger=26, cost_centre=26, way=12, number=18, narration=52)
+            no=7, bill=10, pay=10, status=14, state=20, reason=28, late=12, ref=22, voucher=12, debit=26, credit=20, cost_centre=26, way=12, number=18, narration=52)
 
 
 class Column:
@@ -460,8 +461,9 @@ class Reports:
     # ------------------------------------------------------------ Tally
 
     def tally(self):
-        """One row for each trip and type, and one for each payment, in English as the books are. A row keeps its reference for
-        ever, so a row that is entered already can be found again. Always whole trips, on the last day of the trip."""
+        """One row for each trip and type, and one for each payment, in English as the books are. What was spent takes from the ledger
+        Travel advance what payments put into it. A row keeps its reference for ever, so a row that is entered already can be found
+        again. Always whole trips, on the last day of the trip."""
         first, last = self.f.first, self.f.last
         if self.f.closed:
             asked = Trip.objects.filter(between("closed_at__date", first, last), state=c.CLOSED)
@@ -471,24 +473,31 @@ class Reports:
         for sums in found.values():
             for head, amount in sums.by_head.items():
                 if amount:
-                    rows.append(self._entry(sums.trip, head, sums.trip.end, "Journal", c.HEAD_NAMES[head], amount, sums.trip.holder_id, "Travel expenses"))
+                    rows.append(self._entry(sums.trip, head, sums.trip.end, "Journal", (c.HEAD_NAMES[head], ADVANCES), amount, sums.trip.holder_id, "Travel expenses"))
         mine = Q(between("day", first, last), self.f.of_trip("trip__"))
         for row in Correction.objects.filter(mine).select_related("trip__place", "trip__work"):
-            rows.append(self._entry(row.trip, "K{}".format(row.pk), row.day, "Journal", c.HEAD_NAMES[row.head], row.amount, row.person_id,
-                                    "Correction: " + row.reason, row.way, row.number))
-        said = {c.ADVANCE: ("Payment", "Advance"), c.TO_STAFF: ("Payment", "Balance paid to staff"), c.BACK: ("Receipt", "Balance given back")}
+            rows.append(self._entry(row.trip, "K{}".format(row.pk), row.day, "Journal", (c.HEAD_NAMES[row.head], ADVANCES), row.amount, row.person_id,
+                                    "Correction: " + row.reason))
+            if row.way:     # money moved too
+                rows.append(self._paid(row.trip, "K{}P".format(row.pk), row, row.amount > 0, "Money for a correction"))
+        said = {c.ADVANCE: "Advance", c.TO_STAFF: "Balance paid to staff", c.BACK: "Balance given back"}
         paid = Money.objects.filter(Q(trip__in=list(found)) if self.f.closed else mine, kind__in=said, struck_at__isnull=True)
         for row in paid.select_related("trip__place", "trip__work"):
-            voucher, what = said[row.kind]
-            rows.append(self._entry(row.trip, "P{}".format(row.pk), row.day, voucher, "Travel advance", row.amount, row.person_id, what, row.way, row.number))
+            rows.append(self._paid(row.trip, "P{}".format(row.pk), row, row.kind != c.BACK, said[row.kind]))
         rows.sort(key=lambda row: (row.values["day"], row.values["ref"]))
-        columns = self.cols("ref day voucher ledger cost_centre donor amount person way number narration")
+        columns = self.cols("ref day voucher debit credit cost_centre donor amount person way number narration")
         totals = [Total(name, {"voucher": name}) for name in ("Journal", "Payment", "Receipt")]
         return [Table("tally", self.w["rp_k_tally"], columns, rows, totals, self.w["rp_n_tally"])]
 
-    def _entry(self, trip, ref, day, voucher, ledger, amount, person, what, way="", number=""):
+    def _paid(self, trip, ref, row, out, what):
+        """Money that left Shelter (out) or came back. UPI goes through the bank too."""
+        here = "Cash" if row.way == c.CASH else "Bank"
+        sides = (ADVANCES, here) if out else (here, ADVANCES)
+        return self._entry(trip, ref, row.day, "Payment" if out else "Receipt", sides, abs(row.amount), row.person_id, what, row.way, row.number)
+
+    def _entry(self, trip, ref, day, voucher, sides, amount, person, what, way="", number=""):
         name = self.names[person]
-        return Row(links={"ref": ("trip", trip.key)}, ref="{}/{}".format(trip.number, ref), day=day, voucher=voucher, ledger=ledger,
+        return Row(links={"ref": ("trip", trip.key)}, ref="{}/{}".format(trip.number, ref), day=day, voucher=voucher, debit=sides[0], credit=sides[1],
                    cost_centre=plain(trip.work.project) if trip.work else "", donor=plain(trip.work.donor) if trip.work else "", amount=amount, person=name,
                    way=dict(c.MONEY_WAYS).get(way, ""), number=number,
                    narration="{}, {}, {}, {} {}, {}".format(what, trip.number, plain(trip.place.name), words.span(trip.start, trip.end), trip.end.year, name))
@@ -540,26 +549,3 @@ def notes(filters, kind, language):
         return [w["rp_d_open" if kind == "papers" else "rp_d_trip"], checked]
     found = [w["rp_d_day" if filters.by == EXPENSE_DAY else "rp_d_trip"], w["rp_d_correction"], checked]
     return found + ([w["rp_n_part"]] if filters.person else [])
-
-
-# ---------------------------------------------------------------- one person, for their own page
-
-def for_person(person, first=None, last=None):
-    """What one person sees of their own trips: their DA and an equal part of everything that was for them.
-
-    {"total", "waiting", "days", "trips": how many, "by_head": [(type, amount)],
-     "rows": [{"trip", "days", "total", "waiting", "correction"}], the newest trip first}
-    total: accepted by accounts; waiting: sent, and not finished. The same figures as in the reports."""
-    found = Reports(Filters(first, last, picked=True, person=person.pk, waiting=True), person.language)
-    days, sums, trips = found.days(), OrderedDict(), {}
-    for one in found.pieces:
-        trips[one.trip.pk] = one.trip
-        sums.setdefault((one.trip.pk, one.label if one.kind == CORRECTION else ""), Sums()).add(one, one.amount)
-    for _, pk in days:
-        trips[pk] = found.found[pk].trip
-        sums.setdefault((pk, ""), Sums())
-    rows = [{"trip": trips[pk], "days": 0 if mend else days.get((person.pk, pk), 0), "total": one.accepted, "waiting": one.waiting, "correction": bool(mend)}
-            for (pk, mend), one in sums.items()]
-    rows.sort(key=lambda row: (row["trip"].start, row["trip"].number, row["correction"]), reverse=True)
-    return {"total": found.sums.accepted, "waiting": found.sums.waiting, "days": sum(days.values()), "trips": len(found.sums.trips | {pk for _, pk in days}),
-            "by_head": [(code, found.sums.by_head[code]) for code, _ in c.HEADS], "rows": rows}

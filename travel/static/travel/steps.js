@@ -21,8 +21,8 @@
   var HELD = "travel-form:" + location.pathname;
   // What the two forms hook into: rules of their own (checks, open, answers), what happens when a question is shown or something changed.
   var api = window.TravelSteps = {
-    form: form, words: words, checks: {}, open: {}, answers: {}, shown: [], changed: [], send: null, waits: false,
-    go: go, hurry: hurry, fail: fail, refresh: refresh, value: value, values: values, pairs: pairs, restore: restore,
+    form: form, words: words, checks: {}, open: {}, answers: {}, near: {}, shown: [], changed: [], send: null, waits: false,
+    go: go, hurry: hurry, fail: fail, refresh: refresh, value: value, values: values, pairs: pairs, restore: restore, forget: forget,
     day: dayWords, plain: plain, fill: fill, list: list
   };
   var here = null, entry = "", fast = false, tapped = 0;
@@ -80,6 +80,7 @@
     list(form.querySelectorAll(".pick input")).forEach(function (one) { one.parentNode.classList.toggle("on", one.checked); });
     api.changed.forEach(function (one) { one(); });
     place();
+    remember();
   }
 
   function place() {
@@ -157,7 +158,8 @@
   }
 
   function say(section, text) {
-    var box = section.querySelector("[data-error]");
+    var box = section.querySelector("[data-error]"), near = text && api.near[section.dataset.step];
+    if (near && !near.hidden) near.parentNode.insertBefore(box, near);      // beside what is missing, where the question is long
     box.textContent = text;
     box.hidden = !text;
     if (text) box.scrollIntoView({block: "center"});
@@ -218,7 +220,7 @@
     }
   });
   form.addEventListener("change", function () { say(here, ""); refresh(); });
-  form.addEventListener("input", function (event) { if (!isBox(event.target)) api.changed.forEach(function (one) { one(); }); });
+  form.addEventListener("input", function (event) { if (isBox(event.target)) return; api.changed.forEach(function (one) { one(); }); remember(); });
 
   function answer(section) {
     var own = api.answers[section.dataset.step];
@@ -264,19 +266,34 @@
     refresh();
   }
 
+  function note(more) {
+    var now = {at: Date.now(), step: here.dataset.step, pairs: pairs(), person: person(), language: more === "language"};
+    try { sessionStorage.setItem(HELD, JSON.stringify(now)); } catch (error) { /* then the form starts empty */ }
+  }
+
+  function person() { return (document.getElementById("tm-keep") || {dataset: {}}).dataset.person || ""; }
+
   // The other language loads the page again; the answers come along.
-  list(document.querySelectorAll(".top form")).forEach(function (one) {
-    one.addEventListener("submit", function () {
-      var now = {at: Date.now(), step: here.dataset.step, pairs: pairs()};
-      try { sessionStorage.setItem(HELD, JSON.stringify(now)); } catch (error) { /* then the form starts empty */ }
-    });
-  });
+  list(document.querySelectorAll(".top form")).forEach(function (one) { one.addEventListener("submit", function () { note("language"); }); });
+
+  // A small phone closes the page while its camera is open, and a page that could not be sent is opened again with the back key.
+  // So a new form is also kept while it is filled. keep.js forgets it on every other page.
+  function remember() { if (here && !value("version")) note(); }
+
+  function forget() { try { sessionStorage.removeItem(HELD); } catch (error) { /* nothing was kept */ } }
+
+  /* The same page once more, and not opened with a link or a button. */
+  function cameBack() {
+    var all = window.performance && performance.getEntriesByType ? performance.getEntriesByType("navigation") : [];
+    return all.length ? all[0].type === "reload" || all[0].type === "back_forward" : !!(window.performance && performance.navigation && performance.navigation.type);
+  }
 
   function held() {
     try {
       var found = JSON.parse(sessionStorage.getItem(HELD) || "null");
-      sessionStorage.removeItem(HELD);
-      return found && Date.now() - found.at < 60000 ? found : null;
+      forget();
+      if (!found || found.person !== person()) return null;
+      return Date.now() - found.at < (found.language ? 60000 : cameBack() ? 12 * 36e5 : 0) ? found : null;
     } catch (error) { return null; }
   }
 
@@ -293,6 +310,7 @@
     if (!kept && !form.dataset.open) entry = first.dataset.step;   // Back on this one leaves the form
     history.replaceState({step: first.dataset.step}, "");
     show(first, true);
+    if (!kept && form.dataset.open) say(first, first.querySelector("[data-error]").textContent);
   };
 
   /* From the first question once more. */

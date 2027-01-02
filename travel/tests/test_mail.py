@@ -66,6 +66,7 @@ class ThreadTests(MailCase):
         thread = first.extra_headers["Message-ID"]
         self.assertEqual(self.fresh(trip).thread_id, thread)
         self.assertNotIn("In-Reply-To", first.extra_headers)
+        self.assertIn("House numbering / घर क्रमांक काम", first.body)
         self.assertEqual((first.to, sorted(first.cc)), (work("deepak"), work("chitra", "gauri", "kavya", "rohit")))
 
         def expect(to, cc, *words):

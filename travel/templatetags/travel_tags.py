@@ -38,6 +38,17 @@ def named(context, row):
 
 
 @register.simple_tag(takes_context=True)
+def rate_for(context, text, place):
+    """Which rate it was, as services/rates.py and expenses.py keep it on the trip, in the language of the page."""
+    texts = words.words(context["language"])
+    if text == "Typed by accounts for this trip":
+        return texts["of_rate_typed"]
+    who, _, where = text.rpartition(", ")
+    return "{}, {}".format(texts["of_everybody"] if who == "Everybody" else who,
+                           texts["of_every_city"] if where == "every city" else words.named(place, context["language"])) if who else text
+
+
+@register.simple_tag(takes_context=True)
 def count(context, name, number):
     """{% count "days" 3 %}: "3 days", "1 day"."""
     one = {"days": "day_1", "people": "person_1"}[name]

@@ -5,7 +5,6 @@
 .of-form > * + * { margin-top: 14px; }
 .of-form legend, .of-form .for { margin-bottom: 6px; }
 .for .field { display: block; margin-top: 4px; font-weight: 400; }
-.of-more > summary { list-style: none; } .of-more > summary::-webkit-details-marker { display: none; }
 .of-end { align-items: flex-end; }
 .of-card { display: block; text-decoration: none; } .of-card > * { display: flex; } .of-card > .s { display: block; }
 .of-part { scroll-margin-top: 16px; }

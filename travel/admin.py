@@ -4,7 +4,7 @@ it sees nothing. Nothing else of travel is in admin. Admin itself opens only for
 from django.contrib import admin
 from django.contrib.auth.models import User
 from django.core.exceptions import PermissionDenied
-from django.db import transaction
+from django.db import ProgrammingError, transaction
 
 from travel import constants as c
 from travel.access import viewer_of, working
@@ -14,7 +14,11 @@ from travel.services.history import note
 
 def runs(request):
     viewer = viewer_of(request)
-    return bool(viewer and request.user.is_active and viewer.accounts)
+    try:
+        with transaction.atomic():      # admin draws some pages inside a transaction, which an error would end
+            return bool(viewer and request.user.is_active and viewer.accounts)
+    except ProgrammingError:
+        return False    # the table is not there yet, and every page of admin asks
 
 
 def is_last(row):
@@ -54,12 +58,12 @@ class AccessAdmin(admin.ModelAdmin):
     def save_model(self, request, obj, form, change):
         obj.given_by = request.user.get_username()
         super().save_model(request, obj, form, change)
-        note(None, c.ACCOUNTS, "access_given", viewer_of(request), login=obj.user.get_username(), level=obj.level)
+        note(None, c.ACCOUNTS, "access_given", viewer_of(request), login=obj.user.get_username(), level=obj.level, text=str(obj))
 
     @transaction.atomic
     def delete_model(self, request, obj):
         list(Access.objects.select_for_update())
         if is_last(obj):
             raise PermissionDenied
-        note(None, c.ACCOUNTS, "access_taken", viewer_of(request), login=obj.user.get_username(), level=obj.level)
+        note(None, c.ACCOUNTS, "access_taken", viewer_of(request), login=obj.user.get_username(), level=obj.level, text=str(obj))
         super().delete_model(request, obj)

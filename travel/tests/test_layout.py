@@ -62,7 +62,8 @@ class LayoutTest(SimpleTestCase):
             self.assertLessEqual(high, one.high - layout.LABEL - layout.SPARE + .01)
             self.assertGreaterEqual(wide, card.need_wide - .01)
         elif card.kind == layout.PASTE:
-            for free, paper in zip(layout.free_inside(one), c.PAPER_MM[card.paper]):
+            lines = 2 * layout.BORDER
+            for free, paper in zip((one.wide - lines, one.high - layout.LABEL - lines), c.PAPER_MM[card.paper]):
                 self.assertGreaterEqual(free, paper, card.paper)
 
     def test_random_mixes_lose_nothing_and_every_paper_fits(self):

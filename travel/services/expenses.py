@@ -15,6 +15,7 @@ from travel.services.refused import Refused
 from travel.services.trips import allow, holder_only, lock, lock_seen, moved, reach, reason_of, same_version, whole
 
 ONE = datetime.timedelta(days=1)
+TYPED_RATE = "Typed by accounts for this trip"
 
 
 class Draft:
@@ -105,8 +106,8 @@ def save(viewer, trip, draft, uploads=(), **more):
 
 
 def _save(viewer, trip, draft, uploads, written, sent_id="", expense=None, version=None, keep=None, sure=False):
-    """keep: keys of photos that stay
-    (None: all). sure: it is not the same one as its twin. The same sent_id twice gives back the expense that is there."""
+    """keep: keys of photos that stay (None: all). sure: it is not the same one as its twin. The same sent_id twice gives back the
+    expense that is there. written: gets every file that was written, so that save() can take them away again."""
     with transaction.atomic():
         trip = lock(trip)
         if viewer.person is None or not access.travels(viewer, trip):
@@ -117,8 +118,9 @@ def _save(viewer, trip, draft, uploads, written, sent_id="", expense=None, versi
         if trip.state not in c.WRITING:
             raise Refused("state")
         draft.check(trip)
-        if not sure and twin(trip, draft, expense):
-            raise Refused("twin", n=twin(trip, draft, expense).number, name=twin(trip, draft, expense).payer.name)
+        same = None if sure else twin(trip, draft, expense)
+        if same:
+            raise Refused("twin", n=same.number, name=same.payer.name)
         before = None
         if expense is None:
             trip.last_expense += 1
@@ -300,17 +302,17 @@ def ask_fix(viewer, trip, version, reason, text="", numbers=()):
 
 @transaction.atomic
 def set_rate(viewer, trip, version, person, amount):
-    """Accounts types the DA rate of a traveller for whom the list has none."""
+    """Accounts types the DA rate of a traveller for whom the list has none. A typed one can be typed again until the trip is checked."""
     trip = lock_seen(trip, version, c.RUNNING)
     if not access.acts_for_accounts(viewer, trip):
         raise Refused("not_yours")
-    row = trip.travellers.filter(person=person, state=c.IN, rate__isnull=True).first()
+    row = trip.travellers.filter(person=person, state=c.IN).first()
     amount = paise(amount)
-    if row is None:
+    if row is None or row.rate is not None and row.rate_for != TYPED_RATE:
         raise Refused("changed")
     if not 0 <= amount <= 100000:
         raise Refused("amount")
-    row.rate, row.rate_for = amount, "Typed by accounts for this trip"
+    row.rate, row.rate_for = amount, TYPED_RATE
     row.save()
     moved(trip)
     note(trip, c.ACCOUNTS, "rate_typed", viewer, name=person.name, amount=str(amount))

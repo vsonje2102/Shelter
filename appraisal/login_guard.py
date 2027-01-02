@@ -4,6 +4,7 @@ them in. And where an administrator sets the password of somebody on the staff l
 from django.contrib import messages
 from django.contrib.admin.utils import unquote
 from django.core.exceptions import PermissionDenied
+from django.db import ProgrammingError
 
 from appraisal.access import guards_login
 from appraisal.models import Person
@@ -18,7 +19,10 @@ WORDS = ("This login has access to the staff appraisal or to everybody's travel.
 
 def guards_travel(user, other):
     """The same as appraisal.access.guards_login, for a login that works on everybody's trips."""
-    return user.pk != other.pk and Access.objects.filter(user=other).exists() and not Viewer(None, user).accounts
+    try:
+        return user.pk != other.pk and Access.objects.filter(user=other).exists() and not Viewer(None, user).accounts
+    except ProgrammingError:
+        return False    # the table is not there yet
 
 
 class GuardedLogins:

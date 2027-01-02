@@ -13,11 +13,12 @@ from django.views.decorators.http import require_GET, require_POST
 
 from travel import access, office_parts, pages, words, words_events
 from travel import constants as c
-from travel.models import Away, Event, Extra, Person, Trip
+from travel.models import Away, Event, Extra, Person
 from travel.services import addresses, expenses, mail, settling, trips, typed
 from travel.services.history import note
 from travel.services.money import totals
 from travel.services.refused import Refused
+from travel.services.report_pieces import totals_of
 
 MOST_FOUND, MOST_DONE, MOST_AWAY = 100, 20, 366
 manager_page = access.guard(lambda viewer: viewer.is_manager or viewer.management)
@@ -111,10 +112,12 @@ def accounts(request, viewer):
     today, back = timezone.localdate(), {}
     for trip_id, at in Event.objects.filter(what="fix_asked", trip__state=c.FIX).order_by("id").values_list("trip_id", "at"):
         back[trip_id] = at
-    for trip in rows.filter(state__in=c.LIVE).annotate(waiting=Count("extras", filter=Q(extras__state=c.WAITING), distinct=True)):
+    live = list(rows.filter(state__in=c.LIVE).annotate(waiting=Count("extras", filter=Q(extras__state=c.WAITING), distinct=True)))
+    sums = totals_of(trip for trip in live if trip.state not in c.REQUEST)
+    for trip in live:
         row = {"trip": trip, "own": mine in {trip.maker_id, trip.holder_id} | {one.person_id for one in trip.travellers.all() if one.state != c.NOT_APPROVED}}
-        if trip.state not in c.REQUEST:
-            row["found"] = totals(trip)
+        if trip.pk in sums:
+            row["found"] = sums[trip.pk]
         if trip.state in (c.APPROVED, c.OPEN) and row["found"].to_pay:
             lists["pay"].append(row)
         if trip.state == c.OPEN:
@@ -315,7 +318,8 @@ def pass_on(viewer, trip, p):
 
 def correct(viewer, trip, p):
     amount = -p.amount() if p.get("sign") == "less" else p.amount()
-    settling.correct(viewer, trip, p.person(), p.get("head"), amount, p.day(), p.get("text"), p.get("way"), p.get("number"))
+    settling.correct(viewer, trip, p.person(), p.get("head"), amount, p.day(), p.get("text"), p.get("way"), p.get("number"),
+                     seen=p.get("seen"))
 
 
 def paper(viewer, trip, p):
@@ -353,7 +357,7 @@ def office_act(request, viewer, key):
     if act not in ACTS:
         raise Http404
     work, done, place = ACTS[act]
-    if act in PAYS and not request.POST.get("sure"):
+    if act in PAYS and not request.POST.get("sure") and access.acts_for_accounts(viewer, trip):      # a manager learns nothing of other payments
         before = [row for name, number in request.POST.items() if name.startswith("number") for row in office_parts.noted_before(number)]
         if before:
             return again(request, viewer, trip, before)

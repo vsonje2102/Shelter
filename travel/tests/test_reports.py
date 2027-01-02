@@ -216,16 +216,6 @@ class WhatCounts(Trips):
         self.assertEqual(trip.state, c.CLOSED)
         return trip
 
-    def test_for_person_is_what_the_report_says(self):
-        self.many(25)
-        for key in ("kavya", "rohit", "asha"):
-            person = self.people[key]
-            mine = reports.for_person(person)
-            report = Reports(Filters(picked=True, waiting=True), words.ENGLISH).people()[0].rows
-            row = next((row.values for row in report if row.values["person"] == person.name), {"accepted": 0, "waiting": 0, "trips": 0, "days": 0})
-            self.assertEqual((mine["total"], mine["waiting"], mine["trips"], mine["days"]), (row["accepted"], row["waiting"], row["trips"], row["days"]))
-            self.assertEqual((sum(one["total"] for one in mine["rows"]), sum(amount for _, amount in mine["by_head"])), (mine["total"], mine["total"]))
-
     def test_who_holds_an_advance_and_who_is_late(self):
         self.paid(start=self.today - ONE * 30, days=3)
         self.paid(by="meena", others=(), start=self.today - ONE, days=4, amount=9000)
@@ -267,12 +257,28 @@ class WhatCounts(Trips):
         first = rows()
         self.assertEqual(sorted(row["voucher"] for row in first.values()), ["Journal"] * 3 + ["Payment", "Receipt"])
         self.assertEqual({row["cost_centre"] for row in first.values()}, {"Example Project"})
-        self.assertEqual(first[trip.number + "/da"]["ledger"], "Daily allowance")
+        self.assertEqual({(row["voucher"], row["debit"], row["credit"]) for ref, row in first.items() if "/da" in ref or "/P" in ref}, {
+            ("Journal", "Daily allowance", "Travel advance"), ("Payment", "Travel advance", "Bank"), ("Receipt", "Bank", "Travel advance")})
         self.assertEqual(first[trip.number + "/da"]["amount"], totals(trip).da)
         self.assertEqual(rows(), first)
         self.assertEqual(rows(closed=True, first=self.today, last=self.today), first)
         self.assertEqual(set(rows(closed=True, last=self.today - ONE)), set())
         self.assertEqual(len(rows(first=self.today, last=self.today)), 3)    # paid, given back and corrected today
+
+    def test_the_ledger_travel_advance_comes_to_nothing(self):
+        """Every advance, expense, refund and correction stands there once, so a finished trip leaves nothing open."""
+        trip = self.closed()
+        settling.correct(self.as_("gauri"), trip, self.people["kavya"], c.HOTEL, -250, self.today, "The hotel gave money back", c.CASH, "")
+        settling.correct(self.as_("gauri"), trip, self.people["kavya"], c.LOCAL, 40, self.today, "Bill came later", c.UPI, "U9")
+        for head, amount in ((c.OTHER, -60), (c.PRINT, 60)):      # booked under another type: no money moved
+            settling.correct(self.as_("gauri"), trip, self.people["kavya"], head, amount, self.today, "It was printing")
+        rows, left, sides = [row.values for row in Reports(Filters(picked=True), words.ENGLISH).tally()[0].rows], 0, set()
+        for row in rows:
+            left += row["amount"] * ((row["debit"] == "Travel advance") - (row["credit"] == "Travel advance"))
+            sides.add((row["voucher"], row["debit"], row["credit"], row["amount"]))
+        self.assertEqual(left, 0)
+        self.assertLessEqual({("Receipt", "Cash", "Travel advance", 250), ("Payment", "Travel advance", "Bank", 40)}, sides)
+        self.assertFalse([side for side in sides if side[0] != "Journal" and side[3] == 60])
 
     def test_queries_do_not_grow_with_the_trips(self):
         def count():
@@ -327,7 +333,7 @@ class Pages(Trips):
     def test_an_address_with_nonsense_shows_this_year(self):
         self.sign_in("gauri")
         first, last = pieces.year_of(self.today)
-        answer = self.page("people", person="1 or 1", city="x" * 50, by="<script>", page="-3", project="\0")
+        answer = self.page("people", person="1 or 1", city="x" * 50, by="<script>", page="-3", project="%00")
         self.assertContains(answer, words.day_words(first))
         self.assertContains(self.page("trips", **{"from": "0001-01-01", "to": "9999-12-31"}), words.words(words.ENGLISH)["rp_dates_all"])
         swapped = pieces.chosen({"from": str(last), "to": str(first)})

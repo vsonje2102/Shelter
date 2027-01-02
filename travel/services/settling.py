@@ -59,6 +59,8 @@ def settle(viewer, trip, version, kind, amount, day, way="", number="", person=N
         raise Refused("day_ahead")
     if person.pk not in found.lines:
         raise Refused("people")
+    if person.pk == viewer.person.pk:      # asked to join, not approved: the trip is not theirs, and still they note no money for themselves
+        raise Refused("not_yours")
     if kind in (c.BACK, c.KEPT):
         if not 0 < amount <= left:
             raise Refused("amount_most", amount=max(left, c.ZERO))
@@ -101,10 +103,13 @@ def answer_kept(viewer, trip, pk, yes):
 
 
 @transaction.atomic
-def correct(viewer, trip, person, head, amount, day, reason, way="", number=""):
-    """A new entry on a finished trip. Nothing of the trip itself changes."""
+def correct(viewer, trip, person, head, amount, day, reason, way="", number="", seen=None):
+    """A new entry on a finished trip. Nothing of the trip itself changes. seen: how many corrections the page showed, so that a form
+    that is sent twice makes one."""
     trip = lock(trip, None, (c.CLOSED,))
     _accounts(viewer, trip)
+    if seen is not None and str(seen) != str(trip.corrections.count()):
+        raise Refused("changed")
     amount, reason = paise(amount), " ".join((reason or "").split())[:300]
     if not reason:
         raise Refused("words")

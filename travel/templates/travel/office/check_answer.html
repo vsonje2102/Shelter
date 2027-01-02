@@ -1,4 +1,4 @@
 {% load travel_tags %}{% if one.state == "new" %}<form method="post" action="{% url "travel:office_act" trip.key %}" data-quick>{% include "travel/office/hidden.html" with act="accept" version=one.version %}<input type="hidden" name="expense" value="{{ one.key }}"><button class="btn">{{ w.of_accept }}</button></form>
-{% include "travel/office/why.html" with act="refuse" title=w.of_reject codes=office.bill_reasons version=one.version expense=one quick=True %}
+{% include "travel/office/why.html" with act="refuse" title=w.of_refuse codes=office.bill_reasons version=one.version expense=one quick=True %}
 {% else %}<p>{% if one.state == "accepted" %}<span class="tag">{{ w.check_accepted }}</span>{% else %}<span class="tag t-b">{{ w.check_rejected }}</span> {% if one.reason %}{% word "why" one.reason %}{% endif %}{% if one.reason_text %}. {{ one.reason_text }}{% endif %}{% endif %}</p>
 <form method="post" action="{% url "travel:office_act" trip.key %}" data-quick>{% include "travel/office/hidden.html" with act="undo" version=one.version %}<input type="hidden" name="expense" value="{{ one.key }}"><button class="btn no small">{{ w.of_undo }}</button></form>{% endif %}

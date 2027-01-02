@@ -19,7 +19,6 @@ from django.utils.dateparse import parse_datetime
 from appraisal import constants as c
 from appraisal.models import Feedback, Form, Link, Person, Review, Round
 from appraisal.services import logins
-from appraisal.services.audit import note
 from appraisal.words import WORDS, day_words, words_for
 from notification.services import contacts
 

@@ -85,7 +85,7 @@ def sent_back(trip, language):
     event = trip.events.filter(what__in=wanted[trip.state]).last()
     if event is None:
         return None
-    return {"text": words.say(language, "tm_by_role", role=words.words(language)["role_" + event.role], why=why(language, event.data) or
+    return {"text": words.say(language, "tm_by_role", role=words.words(language)["role_" + event.role], why=why(language, event.data).rstrip(".") or
                               words.words(language)["state_" + trip.state]), "numbers": ", ".join(event.data.get("numbers") or ()), "event": event.pk}
 
 

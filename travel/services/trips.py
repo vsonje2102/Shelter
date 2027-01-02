@@ -131,7 +131,7 @@ class Ask:
         self.people, self.amount, self.purpose = list(people), paise(amount), " ".join((purpose or "").split())[:200]
         self.reason, self.reason_text = reason, reason_text
 
-    def check(self, maker, trip=None):
+    def check(self, maker):
         if self.end < self.start:
             raise Refused("days_order")
         if (self.end - self.start).days + 1 > c.MOST_DAYS:
@@ -168,7 +168,7 @@ def next_number(day):
 
 def _write(trip, ask, maker):
     """The request as it is sent: people, days, rates and what the system counts."""
-    ask.check(maker, trip if trip.pk else None)
+    ask.check(maker)
     if older_open(maker, trip if trip.pk else None) and ask.amount and not Setup.get().second_advance:
         raise Refused("old_open")
     others = taken([one.pk for one in ask.people], ask.start, ask.end, trip if trip.pk else None)
@@ -180,7 +180,7 @@ def _write(trip, ask, maker):
         trip.reason = trip.reason_text = ""
     for name in ("place", "origin", "work", "purpose", "start", "end"):
         setattr(trip, name, getattr(ask, name))
-    trip.asked, trip.counted = ask.amount, counted["total"]
+    trip.asked, trip.counted = ask.amount, min(counted["total"], c.MOST)
     trip.lines = {"da": str(sum((line[3] for line in counted["da"]), c.ZERO)), "fare": str(counted["fare"]), "hotel": str(counted["hotel"]),
                   "local": str(counted["local"]), "missing": counted["missing"]}
     trip.state, trip.asked_at, trip.reminded_at = c.ASKED, timezone.now(), None
@@ -614,6 +614,8 @@ def take_off(viewer, trip, version, person):
     if trip.expenses.filter(payer=person, removed_at__isnull=True).exists() or trip.handovers.filter(
             Q(giver=person) | Q(receiver=person), state__in=(c.WAITING, c.YES)).exists():
         raise Refused("has_money")
+    if trip.money.filter(person=person, struck_at__isnull=True).exists():      # had the advance before it was passed on
+        raise Refused("has_money")
     for one in trip.expenses.filter(removed_at__isnull=True, for_rows__person=person).distinct():
         if one.for_rows.count() == 1:
             raise Refused("has_money")
@@ -734,7 +736,8 @@ def lapse(trip):
 
 def due_day(trip):
     """The last day for sending the expenses: so many working days after the trip."""
-    setup, day, left = Setup.get(), trip.end, Setup.get().due_days
+    setup, day = Setup.get(), trip.end
+    left = setup.due_days
     while left:
         day += ONE
         if day.weekday() < (6 if setup.saturday_works else 5):

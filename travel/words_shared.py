@@ -43,7 +43,7 @@ TEXTS = {
     "paper_small": ("Small", "लहान"), "paper_small_like": ("like a bus ticket", "बसच्या तिकिटासारखा"),
     "paper_half": ("Half page", "अर्धे पान"), "paper_half_like": ("like a small bill book", "लहान बिल बुकसारखा"),
     "paper_full": ("Full page", "पूर्ण पान"), "paper_full_like": ("like a printed letter", "छापलेल्या पत्रासारखा"),
-    "paper_bigger": ("Bigger than a page", "पानापेक्षा मोठा"), "paper_bigger_like": ("fold it, keep it behind the report", "घडी घालून रिपोर्टच्या मागे लावा"),
+    "paper_bigger": ("Bigger than a page", "पानापेक्षा मोठा"), "paper_bigger_like": ("fold it, attach it behind the report", "घडी घालून रिपोर्टच्या मागे जोडा"),
     "check_new": ("Not checked", "तपासले नाही"), "check_accepted": ("Accepted", "स्वीकारले"), "check_rejected": ("Rejected", "नाकारले"),
     # reasons
     "why_more_travel": ("More travel", "जास्त प्रवास"), "why_buy": ("Things to buy", "सामान घ्यायचे आहे"), "why_need_less": ("Need less", "कमी लागतील"),
@@ -82,7 +82,7 @@ TEXTS = {
     "no_kept_used": ("This money is already used on the next trip.", "हे पैसे पुढच्या प्रवासात आधीच वापरले आहेत."),
     "no_way": ("Pick how it was paid.", "पैसे कसे दिले ते निवडा."),
     "no_head": ("Pick what you paid for.", "कशासाठी पैसे दिले ते निवडा."), "no_what": ("Pick or write what it was.", "काय होते ते निवडा किंवा लिहा."),
-    "no_give": ("Add a photo, or say that you give the paper.", "फोटो जोडा किंवा कागद देणार ते निवडा."), "no_paper": ("Pick the size of the paper.", "कागदाचा आकार निवडा."),
+    "no_give": ("Add a photo, or pick “I will only give the original paper”.", "फोटो जोडा किंवा “फक्त मूळ कागद देणार” निवडा."), "no_paper": ("Pick the size of the paper.", "कागदाचा आकार निवडा."),
     "no_twin": ("B{n}, added by {name}, is the same type, day and amount. Is it the same one?", "{name} यांनी लिहिलेला B{n} हाच प्रकार, दिवस आणि रक्कम आहे. तोच खर्च आहे का?"),
     "no_accepted_already": ("Accounts has accepted this expense already.", "अकाउंट्सने हा खर्च आधीच स्वीकारला आहे."),
     "no_files_many": ("At most {n} photos for one expense.", "एका खर्चासाठी जास्तीत जास्त {n} फोटो."),

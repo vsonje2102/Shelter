@@ -151,11 +151,6 @@ def line(bill, high, thing=None, look=FULL):
     return card
 
 
-def free_inside(placed):
-    """Width and height in which a paper can be pasted: without the label and the lines of the box."""
-    return placed.wide - 2 * BORDER, placed.high - LABEL - 2 * BORDER
-
-
 # ---------------------------------------------------------------- rows
 
 def picture(card, wide, high):
@@ -244,6 +239,11 @@ def two_columns(cards, high=None, tries=4):
 
 
 # ---------------------------------------------------------------- pages
+#
+# How pages are filled: _filled goes from the last card back to the first. For each card it asks _best_page for the best page that
+# begins with this card; rest[place] then holds the cost of that page and of all after it, its rows, and the card of the next page.
+# Within a page _best_page goes forward from card to card. ways[place] are the ways in which the rows so far end just before that
+# card: (height used, cost, height these rows could still grow, the rows).
 
 def _rows_from(cards, start):
     """Every row that can begin with this card: [(place after its last card, Row)]."""

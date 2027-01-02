@@ -103,12 +103,22 @@ class CommandTests(TestCase):
         self.assertNotIn("one has no Staff status", said)
         self.assertIn("top is not tied to an entry on the staff list", said)
         self.assertEqual(Event.objects.filter(what="access_given").count(), 3)
-        User.objects.create_user("three")
+        User.objects.create_user("three", is_staff=True)
         with self.assertRaisesMessage(CommandError, "already"):
             run("travel_access", "three")
         User.objects.filter(username__in=("one", "two")).update(is_active=False)
         run("travel_access", "three")
         self.assertEqual(Access.objects.get(user__username="three").level, c.ACCOUNTS)
+
+    def test_one_of_accounts_needs_staff_status_first(self):
+        """Later no administrator can tick it, because their logins are guarded, and nobody could ever give access in admin."""
+        for name in ("one", "two"):
+            User.objects.create_user(name)
+        with self.assertRaisesMessage(CommandError, "Tick Staff status"):
+            run("travel_access", "one", "two")
+        self.assertFalse(Access.objects.exists())
+        User.objects.filter(username="two").update(is_staff=True)
+        self.assertIn("one has access", run("travel_access", "one", "two"))
 
     def test_the_empty_lists_are_filled_once(self):
         run("seed_travel_setup")

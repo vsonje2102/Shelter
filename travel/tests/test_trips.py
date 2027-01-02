@@ -100,6 +100,7 @@ class WhatMayBeDoneWhen(Case):
             trip.money.all().delete()
         if act in ("trips.ask_again", "trips.take_off"):
             trip.handovers.all().delete()
+            trip.money.filter(person=self.people["rohit"]).delete()
         if act == "settling.finish":
             trip.extras.update(state=c.YES)
             trip.expenses.update(state=c.ACCEPTED)
@@ -491,6 +492,17 @@ class AnotherHolder(Case):
         trip = trips.take_off(self.as_("kavya"), trip, trip.version, self.people["rohit"])
         self.refused("not_yours", trips.answer_pass, self.as_("rohit"), trip, True)
         self.assertIsNone(self.fresh(trip).next_holder_id)
+
+    def test_who_had_the_advance_stays_on_the_trip(self):
+        trip = self.paid()
+        trip = trips.pass_on(self.as_("gauri"), trip, trip.version, self.people["rohit"], 0)
+        trip = trips.answer_pass(self.as_("rohit"), trip, True)
+        self.refused("has_money", trips.take_off, self.as_("rohit"), trip, trip.version, self.people["kavya"])
+
+    def test_a_count_that_is_far_too_high_stops_nobody(self):
+        Rate.objects.filter(kind=c.DA).update(amount="9999999")      # a mistake in the list of rates
+        trip = self.request()
+        self.assertEqual((trip.asked, trip.counted), (16000, c.MOST))
 
     def test_money_inside_the_team(self):
         trip, k, r = self.paid(), self.people["kavya"], self.people["rohit"]

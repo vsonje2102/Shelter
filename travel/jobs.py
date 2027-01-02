@@ -1,8 +1,9 @@
 """Registry job travel_reminders, every 30 minutes by day (deploy/TRAVEL_REMINDERS.sh).
 
 It closes requests that nobody answered, reminds whoever has to answer, reminds the holder about the expenses, sends the mails
-that still wait, and empties reports that a broken download left with the PDF service. Every act locks the trip and looks
-again, so two runs at the same time do nothing twice. A reminder goes once. Reminders ask the site's switch for scheduled emails."""
+that still wait, empties reports that a broken download left with the PDF service, and deletes the files of bills that were
+removed long ago. Every act locks the trip and looks again, so two runs at the same time do nothing twice. A reminder goes once.
+Reminders ask the site's switch for scheduled emails."""
 
 import logging
 
@@ -15,7 +16,7 @@ from notification.services import reporting, routine
 from travel import access
 from travel import constants as c
 from travel.models import Mail, PdfToEmpty, Trip
-from travel.services import mail, trips
+from travel.services import bills, mail, trips
 from travel.services.history import note
 from travel.services.refused import Refused
 
@@ -95,3 +96,7 @@ def run(recorder, params=None):
         if not step.disabled:
             pdf.empty_old_ones(PdfToEmpty)
             reporting.note(left=PdfToEmpty.objects.count())
+    with recorder.step("removed_files") as step:
+        if not step.disabled:
+            deleted, refused = bills.delete_removed()
+            reporting.note(deleted=deleted, refused=refused)

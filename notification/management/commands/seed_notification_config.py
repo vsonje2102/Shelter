@@ -218,11 +218,11 @@ JOBS = [
     {"key": "qgis_latest", "display_name": "QGIS plugin: Get latest from the field (plugin button)", "expected_times": "",
      "max_runtime_minutes": 120},
     # Staff appraisal: runs only when the appraisal office presses a mail button. Never in the status digest: staff data.
-    {"key": "appraisal_mails", "display_name": "Staff appraisal: personal links by mail", "expected_times": "", "max_runtime_minutes": 60,
+    {"key": "appraisal_mails", "display_name": "Staff appraisal: mails to staff", "expected_times": "", "max_runtime_minutes": 60,
      "steps": ["mails"], "include_in_digest": False, "alert_on_failure": False},
     # Travel: every 30 minutes by day, so no expected time and not in the status digest. Its steps note only how many.
     {"key": "travel_reminders", "display_name": "Travel: waiting mails, reminders, requests without an answer closed", "expected_times": "",
-     "max_runtime_minutes": 25, "steps": ["close_requests", "remind_to_answer", "remind_expenses", "mails", "empty_reports"], "include_in_digest": False},
+     "max_runtime_minutes": 25, "steps": ["close_requests", "remind_to_answer", "remind_expenses", "mails", "empty_reports", "removed_files"], "include_in_digest": False},
     # Never in the status digest: bulk updates and moves are in the 9 AM summary email
     # (avni_bulk_update purpose); selftest is a smoke test.
     {"key": "avni_bulk_update", "display_name": "AVNI bulk update", "expected_times": "", "max_runtime_minutes": 240,

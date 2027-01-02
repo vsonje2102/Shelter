@@ -144,7 +144,13 @@ class Home(Pages):
     def test_when_a_request_closes_by_itself_is_said(self):
         trip = self.request()
         closes = access.timezone.localdate(trips.closes_at(trip))
-        self.assertEqual(self.open("home").context["cards"][0]["waits"], "No answer until {}: the request closes by itself.".format(self.day(closes)))
+        self.assertEqual(self.open("home").context["cards"][0]["waits"], "If nobody answers by {}, the request closes by itself.".format(self.day(closes)))
+
+    def test_why_it_came_back_and_which_expenses_are_two_sentences(self):
+        trip = self.sent()
+        expenses.ask_fix(self.as_("gauri"), trip, trip.version, "not_clear", numbers=[1])
+        for name in ("trip", "send"):
+            self.assertIn("Accounts: Bill is not clear. Look at: B1", self.read(self.open(name, trip.key)))
 
     def test_what_is_left_to_settle_is_said(self):
         self.checked(amount=5000, others=(), days=2)
@@ -249,7 +255,7 @@ class Asking(Pages):
         values = self.form()
         answer = self.client.get(self.at("ask_count"), dict(values, amount="")).json()
         self.assertEqual((answer["total"], answer["total_text"], answer["missing"], answer["taken"]), ("10000", "₹10,000", True, []))
-        self.assertEqual(answer["lines"][0], {"name": "DA, You", "more": "4 days × ₹550", "amount": "₹2,200"})
+        self.assertEqual(answer["lines"][0], {"name": "Daily money (DA), You", "more": "4 days × ₹550", "amount": "₹2,200"})
         self.assertEqual(self.client.get(self.at("ask_count"), {"place": "x"}).json(), {"lines": None})
         self.assertEqual(self.client.get(self.at("ask_count"), dict(values, place="new", place_new="Example Town")).json()["total"], "3200")
         self.assertFalse(Place.objects.filter(name="Example Town").exists())
@@ -531,11 +537,11 @@ class Writing(Pages):
         one = self.one()
         self.assertEqual((one.give, one.paper, one.files.count()), (c.BOTH, c.HALF, 1))
         page = self.read(self.open("trip", self.trip.key))
-        self.assertIn("Original comes after printing", page)
+        self.assertIn("Attach the original after printing", page)
         self.assertIn("Sign it and attach the original papers behind it", page)
         self.sent(self.trip)
         settling.paper_came(self.as_("gauri"), one, self.today)
-        self.assertNotIn("Original comes after printing", self.read(self.open("trip", self.trip.key)))
+        self.assertNotIn("Attach the original after printing", self.read(self.open("trip", self.trip.key)))
 
     def test_the_photo_may_come_later_and_sending_the_trip_asks_for_it(self):
         answer = self.client.post(self.address, self.form(given="later", photos=[]))

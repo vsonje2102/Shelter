@@ -68,6 +68,7 @@
   var amount = field.amount, until = document.getElementById("tm-until");
   var why = document.getElementById("tm-why"), missing = document.getElementById("tm-missing");
   var total = amount.dataset.total || null, lacks = !missing.hidden, asked = "", turn = 0, timer = null;
+  var wanted = form.dataset.open === "money";       // the server counted and misses something here: then the reason is asked in any case
 
   // ---------------------------------------------------------------- days
 
@@ -170,7 +171,7 @@
     if (now === asked) return;
     asked = now;
     mine = ++turn;
-    fetch(form.dataset.count + "?" + now, {credentials: "same-origin", cache: "no-store"}).then(function (answer) {
+    Promise.resolve().then(function () { return fetch(form.dataset.count + "?" + now, {credentials: "same-origin", cache: "no-store"}); }).then(function (answer) {
       if (!answer.ok) throw new Error(answer.status);
       return answer.json();
     }).then(function (found) { if (mine === turn) draw(found); }).catch(function () {
@@ -186,10 +187,11 @@
     clearTimeout(timer);
     if (!form.querySelector("[data-step=who]").hidden) timer = setTimeout(count, 300);
     var typed = plain(amount.value);
-    why.hidden = lacks || field.no_advance.checked || !typed || Number(typed) === Number(total);
+    why.hidden = lacks && !wanted || field.no_advance.checked || !typed || Number(typed) === Number(total);
     if (why.hidden) list(why.querySelectorAll("input:checked")).forEach(function (one) { one.checked = false; });
     document.getElementById("tm-keeps").hidden = field.no_advance.checked || !form.querySelector("input[name=people]:checked");
   });
+  steps.near.money = why;
   steps.checks.money = function () {
     if (why.hidden || steps.value("reason")) return "";
     return why.dataset.miss;

@@ -1,6 +1,9 @@
 """Expenses: what the team writes down and may still change, how they are sent, and what accounts may do with them."""
 
+from decimal import Decimal
+
 from travel import constants as c
+from travel import office_parts
 from travel.models import Event, Expense, Place, Rate
 from travel.services import expenses, settling, trips
 from travel.services.expenses import Draft
@@ -266,6 +269,10 @@ class WithoutRates(Case):
         self.assertEqual(self.refused("without_rate", settling.finish, self.as_("gauri"), trip, trip.version).values, {"name": "Kavya Example"})
         self.refused("amount", expenses.set_rate, self.as_("gauri"), trip, trip.version, self.people["kavya"], 100001)
         trip = expenses.set_rate(self.as_("gauri"), trip, trip.version, self.people["kavya"], "412.50")
+        self.assertIn(Decimal("412.50"), [rate for _, rate in office_parts.context(self.as_("gauri"), trip, totals(trip))["office"]["rates"]])
+        trip = expenses.set_rate(self.as_("gauri"), trip, trip.version, self.people["kavya"], "4125")      # a wrong one is typed again
+        trip = expenses.set_rate(self.as_("gauri"), trip, trip.version, self.people["kavya"], "412.50")
+        trip.travellers.update(rate_for="Everybody, every city")
         self.refused("changed", expenses.set_rate, self.as_("gauri"), trip, trip.version, self.people["kavya"], 5)
         self.assertEqual(totals(settling.finish(self.as_("gauri"), trip, trip.version)).da, 4 * 412.5)
 

@@ -223,6 +223,24 @@
   });
 
   window.TravelKeep = {DRAFT: DRAFT, save: save, remove: remove, get: get, mine: mine, deliver: deliver, sendAll: sendAll, me: me};
+  // What a form kept of itself (steps.js) is of no use any more once another page has opened.
+  if (!document.querySelector("form[data-steps]")) try {
+    Object.keys(sessionStorage).forEach(function (name) { if (name.indexOf("travel-form:") === 0) sessionStorage.removeItem(name); });
+  } catch (error) { /* a browser that keeps nothing */ }
+
+  // A second press while the answer to the first is still on its way sends nothing, so nobody reads "Somebody changed this" about
+  // their own press. Forms that office.js sends look after themselves.
+  document.addEventListener("submit", function (event) {
+    var form = event.target;
+    if (event.defaultPrevented || form.method !== "post" || form.hasAttribute("data-quick")) return;
+    if (Date.now() - (+form.dataset.sent || 0) < 10000) { event.preventDefault(); return; }
+    form.dataset.sent = Date.now();
+    form.classList.add("busy");
+  });
+  window.addEventListener("pageshow", function () {
+    Array.prototype.forEach.call(document.querySelectorAll("form.busy"), function (form) { form.classList.remove("busy"); delete form.dataset.sent; });
+  });
+
   window.addEventListener("online", function () { sendAll(); });
   draw().then(function () { if (navigator.onLine !== false) sendAll(); });
 })();

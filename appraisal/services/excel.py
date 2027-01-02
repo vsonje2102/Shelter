@@ -2,6 +2,7 @@
 
 import datetime
 import io
+import re
 
 import openpyxl
 from django.core.exceptions import ValidationError
@@ -13,6 +14,7 @@ from openpyxl.styles import Font, PatternFill
 from utils.uploads import file_extension, validate_spreadsheet
 
 MAX_ROWS = 1000
+MERGED = re.compile(rb'<(?:\w+:)?mergeCell [^>]*ref="([A-Z0-9:]+)"')
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
@@ -54,6 +56,16 @@ def plain(header):
     return " ".join(str(header or "").replace("*", " ").split()).lower()
 
 
+def merged(book, sheet):
+    """["B2:B4"]: cells drawn as one. All but the first read as empty, which can mean something else, like every city."""
+    found, rest = [], b""
+    with book._archive.open(sheet._worksheet_path) as content:      # openpyxl does not tell it while it reads row by row
+        for piece in iter(lambda: content.read(1 << 16), b""):
+            found += [ref.decode() for ref in MERGED.findall(rest + piece)]
+            rest = (rest + piece)[-60:]
+    return sorted(set(found))[:5]
+
+
 def read(upload, sheet_name, columns, needed):
     """[{column key: text, "row": n}] of the sheet, blank rows left out. columns: [(key, heading)]. A column that is not
     in the sheet is not in the rows either, so that what it stands for stays as it is."""
@@ -73,7 +85,11 @@ def read(upload, sheet_name, columns, needed):
     places = {key: header.index(plain(heading)) for key, heading in columns if plain(heading) in header}
     missing = [heading for key, heading in columns if key in needed and key not in places]
     if missing:
-        raise SheetProblem("The sheet has no column {}.".format(", ".join(missing)))
+        raise SheetProblem("The sheet has no column {}. The headings have to stand in the first row.".format(", ".join(missing)))
+    joined = merged(book, sheet)
+    if joined:
+        raise SheetProblem("Cells are merged here: {}. Excel keeps what is in them for the first row only. Unmerge them and fill every row.".format(
+            ", ".join(joined)))
     rows = []
     for number, line in enumerate(lines, 2):
         found = {key: cell_text(line[place]) if place < len(line) else "" for key, place in places.items()}

@@ -10,6 +10,7 @@ import io
 import os
 
 from django.conf import settings
+from django.db.models import Q
 from django.http import FileResponse, Http404
 from django.utils import timezone
 from PIL import Image, ImageChops, ImageFilter, ImageOps
@@ -22,6 +23,7 @@ FOLDER = "travel_bills"
 MOST_BYTES = 20 * 1024 * 1024
 MOST_PIXELS = 60 * 1000 * 1000          # a 50 megapixel phone; more than that is no photo of a bill
 MOST_PIXELS_OTHER = 16 * 1000 * 1000    # PNG and WEBP have to be opened whole
+REMOVED_DAYS = 30                       # so long the file of a removed photo stays on the disk
 LONG_SIDE, VERY_LONG = 2000, 5000       # a long receipt keeps more, so that its print stays readable
 FORMATS = ("JPEG", "PNG", "WEBP")       # a JPEG with a second picture inside, as some phones make, opens as MPO
 SMALL_SIDE = 400                        # the copy for lists and the preview of the report
@@ -33,21 +35,52 @@ def full_path(path):
     return os.path.join(settings.MEDIA_ROOT, path)
 
 
+def _small_path(row):
+    return full_path(row.path[:-4] + "-small.jpg")
+
+
 def forget(rows):
     """Takes files away again that were written for an expense that was then not saved."""
     for row in rows:
-        try:
-            os.remove(full_path(row.path))
-        except OSError:
-            pass
+        _delete(row)
+
+
+def _delete(row):
+    """The file and its small copy."""
+    return _remove(_small_path(row)) and _remove(full_path(row.path))
+
+
+def _remove(path):
+    """False where the disk refuses it. A file that is gone already is fine."""
+    try:
+        os.remove(path)
+    except FileNotFoundError:
+        pass
+    except OSError:
+        return False
+    return True
+
+
+def delete_removed():
+    """Deletes the files of photos and expenses that were removed long ago; nobody can open them any more. Their rows stay, without
+    a path. Returns (how many, how many the disk refused)."""
+    before = timezone.now() - timezone.timedelta(days=REMOVED_DAYS)
+    rows = list(BillFile.objects.filter(Q(removed_at__lt=before) | Q(expense__removed_at__lt=before)).exclude(path=""))
+    gone = [row.pk for row in rows if _delete(row)]
+    BillFile.objects.filter(pk__in=gone).update(path="")
+    return len(gone), len(rows) - len(gone)
 
 
 def _write(content, ending):
     folder = os.path.join(FOLDER, timezone.localdate().strftime("%Y-%m"))
     os.makedirs(full_path(folder), exist_ok=True)
     path = os.path.join(folder, new_file_name() + ending)
-    with open(full_path(path), "wb") as handle:
-        handle.write(content)
+    try:
+        with open(full_path(path), "wb") as handle:
+            handle.write(content)
+    except OSError:     # the disk is full: half a file must not stay there
+        _remove(full_path(path))
+        raise
     return path
 
 
@@ -163,7 +196,7 @@ def printed(row, wide, top, bottom):
 
 def _small(row):
     """Path of the small copy, made when it is first asked for and kept beside the photo."""
-    path = full_path(row.path[:-4] + "-small.jpg")
+    path = _small_path(row)
     if os.path.exists(path):
         return path
     part = SMALL_SIDE / max(row.width, row.height, 1)
@@ -197,10 +230,6 @@ def response(row, small=False):
 
 # ---------------------------------------------------------------- the same bill again
 
-def _differs(one, other):
-    return bin(int(one, 16) ^ int(other, 16)).count("1")
-
-
 def _same_picture(row, other):
     """A closer look at two photos. The same picture, sent again or made smaller by a messenger, is the same in every spot; two
     receipts of one shop, or two screenshots of payments, differ where the numbers stand."""
@@ -216,16 +245,21 @@ def _same_picture(row, other):
     return cells.getextrema()[1] <= SAME_PICTURE
 
 
-def same_as(row):
+def looks():
+    """[(id of a photo, its look_mark as a number)] of the last 400 days. Read once where many photos are compared."""
+    since = timezone.now() - timezone.timedelta(days=400)
+    rows = BillFile.objects.filter(removed_at__isnull=True, expense__removed_at__isnull=True, is_pdf=False, created_on__gte=since).exclude(look_mark="")
+    return [(pk, int(mark, 16)) for pk, mark in rows.values_list("pk", "look_mark")]
+
+
+def same_as(row, marks=None):
     """Other bills that are the same file or the same picture, on any trip. A bill that was photographed a second time looks too
     different to be found here; the same day and amount show that one."""
     others = BillFile.objects.filter(removed_at__isnull=True, expense__removed_at__isnull=True).exclude(pk=row.pk).select_related("expense__trip")
     found = list(others.filter(print_mark=row.print_mark))
     if row.look_mark:
-        known = {one.pk for one in found}
-        since = timezone.now() - timezone.timedelta(days=400)
-        marks = others.filter(is_pdf=False, created_on__gte=since).exclude(look_mark="").values_list("pk", "look_mark")
-        alike = sorted((_differs(mark, row.look_mark), pk) for pk, mark in marks if pk not in known)
+        known, own = {one.pk for one in found} | {row.pk}, int(row.look_mark, 16)
+        alike = sorted((bin(own ^ mark).count("1"), pk) for pk, mark in (looks() if marks is None else marks) if pk not in known)
         near = [pk for apart, pk in alike[:12] if apart <= LOOKS_ALIKE]
         found += [one for one in others.filter(pk__in=near) if _same_picture(row, one)]
     return found

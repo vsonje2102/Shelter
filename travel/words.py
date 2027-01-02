@@ -14,7 +14,7 @@ from appraisal.constants import ENGLISH, MARATHI
 PARTS = ("words_shared", "words_team", "words_office", "words_events", "words_reports", "words_bills")
 LANGUAGES = ((ENGLISH, "English"), (MARATHI, "मराठी"))
 MONTHS = {ENGLISH: ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"),
-          MARATHI: ("जाने", "फेब्रु", "मार्च", "एप्रिल", "मे", "जून", "जुलै", "ऑगस्ट", "सप्टें", "ऑक्टो", "नोव्हें", "डिसें")}
+          MARATHI: ("जानेवारी", "फेब्रुवारी", "मार्च", "एप्रिल", "मे", "जून", "जुलै", "ऑगस्ट", "सप्टेंबर", "ऑक्टोबर", "नोव्हेंबर", "डिसेंबर")}
 WEEKDAYS = {ENGLISH: ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"),
             MARATHI: ("सोमवार", "मंगळवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार", "रविवार")}
 

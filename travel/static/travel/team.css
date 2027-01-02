@@ -18,4 +18,4 @@
 /* One question at a time: only with the script. */
 .script-only { display: none; } .by-step .script-only { display: block; } .by-step .tm-foot.script-only, .by-step .tm-photos.script-only { display: flex; } .by-step .plain-only { display: none !important; }
 .by-step .tm-file { display: flex; } form[data-steps]:not(.by-step) .tm-file input { display: block; position: static; height: auto; margin-top: 8px; font-size: 15px; font-weight: 400; opacity: 1; } form[data-steps]:not(.by-step) .tm-file { display: block; } form[data-steps]:not(.by-step) .tm-file svg { margin: auto; }
-@media (max-width: 359px) { .tm-foot { margin: 0 -12px; padding-inline: 12px; } }
+@media (max-width: 359px) { .tm-foot { margin: 0 -12px; padding-inline: 12px; } .tm-step { gap: 6px; } .tm-step .btn { flex-basis: 52px; width: 52px; } }

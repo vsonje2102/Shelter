@@ -15,7 +15,7 @@ from django.utils import timezone
 from appraisal.tests.test_report import MADE, Service
 from travel import constants as c
 from travel import words
-from travel.models import Money, PdfToEmpty, Rate
+from travel.models import Money, PdfToEmpty, Rate, Setup
 from travel.services import expenses, layout, pdf, settling, trip_report, trips
 from travel.services.money import totals
 from travel.tests.support import ONE, Case, photo
@@ -67,6 +67,14 @@ class ContentTest(ReportCase):
             self.assertIn(part, text)
         self.assertNotIn("Not checked yet", text)
         self.assertNotIn("Money between Shelter", text, "one payment and one that settles are told in a sentence")
+
+    def test_half_days_are_explained(self):
+        """Three days of DA on a trip of four: the report says which ones gave less."""
+        Setup.objects.create(edge_day=50)
+        trip = self.paid(others=())
+        report, text = self.read(trip)
+        self.assertEqual(report["travellers"][0]["days"], "3")
+        self.assertIn("{} and {} at 50%".format(words.day_short(trip.start), words.day_short(trip.end)), text)
 
     def test_while_it_is_checked_every_page_says_so_and_only_the_staff_signs(self):
         trip = self.paid()

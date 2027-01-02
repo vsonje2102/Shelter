@@ -59,7 +59,7 @@ TEXTS = {
     "of_instead_late": ("The manager has not answered in time. So you can answer too.", "मॅनेजरने वेळेत उत्तर दिले नाही. म्हणून तुम्हीही उत्तर देऊ शकता."),
     "of_other_manager": ("One of your people is on this trip. Another manager approves it. You can ask for a change.", "तुमच्या टीममधील व्यक्ती या प्रवासात आहे. मंजुरी दुसरे मॅनेजर देतील. तुम्ही बदल सांगू शकता."),
     "of_approve": ("Approve", "मंजूर करा"), "of_approve_amount": ("Approve {amount}", "{amount} मंजूर करा"), "of_approve_none": ("Approve the trip, no advance", "प्रवास मंजूर करा, अ‍ॅडव्हान्स नाही"),
-    "of_change": ("Ask for change", "बदल सांगा"), "of_reject": ("Reject", "नामंजूर करा"), "of_words": ("In your own words (needed for “Other”)", "तुमच्या शब्दांत (“इतर” निवडल्यास गरजेचे)"),
+    "of_change": ("Ask for change", "बदल सांगा"), "of_reject": ("Reject", "नामंजूर करा"), "of_refuse": ("Reject", "नाकारा"), "of_words": ("In your own words (needed for “Other”)", "तुमच्या शब्दांत (“इतर” निवडल्यास गरजेचे)"),
     "of_which_bills": ("Which expenses?", "कोणते खर्च?"),
     "of_take_back": ("Take back approval", "मंजुरी मागे घ्या"), "of_take_back_unpaid": ("No money is paid yet. The request ends.", "अजून पैसे दिलेले नाहीत. विनंती इथेच संपेल."),
     "of_take_back_paid": ("{amount} is already paid. All of it has to come back, or stays for the next trip. No expense and no DA of this trip will count.",
@@ -101,8 +101,8 @@ TEXTS = {
     "of_pass_who": ("To whom?", "कोणाकडे?"), "of_pass_amount": ("How much money does this person get?", "या व्यक्तीला किती पैसे मिळतील?"), "of_pass_send": ("Ask this person", "या व्यक्तीला विचारा"),
     "of_pass_stop": ("Do not ask any more", "विचारणे थांबवा"), "of_pass_waits": ("Waiting for {name} to say yes.", "{name} यांच्या होकाराची वाट."),
     # checking
-    "of_check": ("Check the expenses", "खर्च तपासा"), "of_bills_sum": ("Expenses", "खर्च"), "of_accept": ("Accept", "स्वीकारा"), "of_undo": ("Undo", "पूर्ववत करा"),
-    "of_accept_all": ("Accept all that have a bill ({n})", "बिल असलेले सर्व स्वीकारा ({n})"), "of_no_expenses": ("There are no expenses, only DA.", "खर्च नाहीत, फक्त रोजचा भत्ता आहे."),
+    "of_check": ("Check the expenses", "खर्च तपासा"), "of_bills_sum": ("Expenses", "खर्च"), "of_accept": ("Accept", "स्वीकारा"), "of_undo": ("Undo", "मागे घ्या"),
+    "of_accept_all": ("Accept all with a bill and no warning ({n})", "बिल असलेले आणि सूचना नसलेले सर्व स्वीकारा ({n})"), "of_no_expenses": ("There are no expenses, only DA.", "खर्च नाहीत, फक्त रोजचा भत्ता आहे."),
     "of_paid_by": ("Paid by {name}", "{name} यांनी दिले"), "of_for": ("for", "यांच्यासाठी:"), "of_fixed_rate": ("Fixed rate: {amount}", "ठरलेला दर: {amount}"),
     "of_original": ("Original comes after printing", "मूळ कागद प्रिंटनंतर येईल"),
     "of_photo_of": ("Bill of {label}", "{label} चे बिल"), "of_bigger": ("Open bigger", "मोठे उघडा"),
@@ -113,6 +113,7 @@ TEXTS = {
     "of_warn_small": ("The photo is small and may be hard to read.", "फोटो लहान आहे, वाचायला अवघड जाऊ शकतो."),
     "of_finish": ("Finish checking", "तपासणी पूर्ण करा"), "of_left_n": ("{n} left to check.", "{n} तपासायचे बाकी."), "of_left_none": ("Every expense is checked.", "सर्व खर्च तपासले."),
     "of_rate_for": ("DA for {name}", "{name} यांचा रोजचा भत्ता (DA)"), "of_rate_words": ("There was no rate when the trip was asked for. Type it for this trip.", "प्रवास मागताना दर नव्हता. या प्रवासासाठी दर लिहा."),
+    "of_rate_typed": ("typed by accounts for this trip", "या प्रवासासाठी अकाउंट्सने लिहिलेला"),
     "of_rate_day": ("Amount for one day", "एका दिवसाची रक्कम"),
     # settling
     "of_settle": ("Settle the money", "हिशोब पूर्ण करा"), "of_gave_back": ("Money was given back", "पैसे परत मिळाले"), "of_keep": ("Keep for the next trip", "पुढच्या प्रवासासाठी ठेवा"),
@@ -124,7 +125,7 @@ TEXTS = {
     "of_paper_on": ("Came on {day}", "{day} ला मिळाला"), "of_papers_all": ("All of them have come", "सर्व मिळाले"),
     "of_corrections": ("Corrections after closing", "बंद झाल्यानंतरच्या दुरुस्त्या"), "of_correct_words": ("The trip stays as it was closed. A mistake is put right with a new entry.", "बंद झालेला प्रवास बदलत नाही. चूक नवीन नोंदीने दुरुस्त होते."),
     "of_correct": ("Add a correction", "दुरुस्ती लिहा"), "of_type": ("Type of expense", "खर्चाचा प्रकार"), "of_sign": ("More or less?", "जास्त की कमी?"), "of_sign_more": ("More was spent", "खर्च जास्त झाला"),
-    "of_sign_less": ("Less was spent", "खर्च कमी झाला"), "of_correct_why": ("Why?", "कारण काय?"),
+    "of_sign_less": ("Less was spent", "खर्च कमी झाला"), "of_no_money": ("No money moved", "पैसे दिले-घेतले नाहीत"), "of_correct_why": ("Why?", "कारण काय?"),
     # settings: words used on several pages
     "of_rules": ("Rules", "नियम"), "of_rates": ("Rates", "दर"), "of_places": ("Cities", "शहरे"), "of_works": ("Work", "काम"), "of_people": ("People", "माणसे"), "of_guide": ("Guide", "मार्गदर्शन"),
     "of_name": ("Name", "नाव"), "of_name_en": ("Name in English", "इंग्रजी नाव"), "of_name_mr": ("Name in Marathi", "मराठी नाव"), "of_offered": ("Offered for new trips", "नवीन प्रवासासाठी दिसते"),
@@ -134,6 +135,7 @@ TEXTS = {
     "of_log_set_rules": ("Rules changed", "नियम बदलले"), "of_log_set_rate": ("Rate added", "दर जोडला"), "of_log_set_rate_off": ("Rate removed", "दर काढला"), "of_log_set_rates_file": ("Rates from Excel", "Excel मधून दर"),
     "of_log_set_works_file": ("Work from Excel", "Excel मधून कामे"), "of_log_set_place": ("City saved", "शहर सेव्ह झाले"), "of_log_set_work": ("Work saved", "काम सेव्ह झाले"), "of_log_set_join": ("Cities joined", "शहरे एकत्र केली"),
     "of_log_set_away": ("Marked as away", "बाहेर असल्याची नोंद"), "of_log_set_back": ("Back again", "परत आल्याची नोंद"),
+    "of_log_access_given": ("Access given", "प्रवेश दिला"), "of_log_access_taken": ("Access taken back", "प्रवेश काढला"),
     # the rules
     "of_rule_remind_hours": ("Remind the manager after how many hours?", "मॅनेजरला किती तासांनी आठवण द्यायची?"),
     "of_why_remind_hours": ("From then on the next senior can answer too.", "त्यानंतर पुढचे वरिष्ठही उत्तर देऊ शकतात."),
@@ -249,13 +251,13 @@ TEXTS = {
         "For accounts: checking\n"
         "Open “To check”. Look at each bill and tap “Accept” or “Reject”.\n"
         "A yellow line is a warning: for example the same photo on another trip, or a day before the trip. You decide.\n"
-        "“Accept all that have a bill” takes only expenses that nobody has looked at yet.\n"
+        "“Accept all with a bill and no warning” takes only expenses that nobody has looked at yet, and no bill that still has to come on paper.\n"
         "If the team has to correct something, tap “Ask for change” and mark the expenses.\n"
         "When everything is checked, tap “Finish checking”.",
         "अकाउंट्ससाठी: तपासणी\n"
-        "“तपासायचे” उघडा. प्रत्येक बिल पाहा आणि “स्वीकारा” किंवा “नामंजूर करा” वर टॅप करा.\n"
+        "“तपासायचे” उघडा. प्रत्येक बिल पाहा आणि “स्वीकारा” किंवा “नाकारा” वर टॅप करा.\n"
         "पिवळी ओळ म्हणजे सूचना: उदाहरणार्थ, तोच फोटो दुसऱ्या प्रवासात आहे किंवा दिवस प्रवासाच्या आधीचा आहे. निर्णय तुमचा.\n"
-        "“बिल असलेले सर्व स्वीकारा” फक्त न तपासलेल्या खर्चांना लागू होते.\n"
+        "“बिल असलेले आणि सूचना नसलेले सर्व स्वीकारा” फक्त न तपासलेल्या खर्चांना लागू होते; कागदावर यायच्या बिलांना नाही.\n"
         "टीमने काही दुरुस्त करायचे असल्यास “बदल सांगा” वर टॅप करा आणि ते खर्च निवडा.\n"
         "सर्व तपासल्यावर “तपासणी पूर्ण करा” वर टॅप करा."),
     "of_guide_settle": (
@@ -278,7 +280,7 @@ TEXTS = {
         "An accounts login has to be tied to a name on the staff list. Otherwise it can only read.",
         "माणसे आणि लॉगिन\n"
         "अप्रेझल आणि प्रवास या दोन्हींसाठी एकच स्टाफ यादी आहे. ती अप्रेझल ऑफिस सांभाळते.\n"
-        "प्रत्येकजण स्वतःच्या Shelter युजरनेम आणि पासवर्डने साइन इन करतो.\n"
+        "प्रत्येकजण स्वतःच्या शेल्टर युजरनेम आणि पासवर्डने साइन इन करतो.\n"
         "“सेटिंग्ज” मधील “माणसे” या पानावर कोणाचे लॉगिन नाही, कोणाचा मेल आयडी नाही आणि कोणाच्या विनंतीला उत्तर देणारे नाही ते दिसते.\n"
         "मेल आयडी नसेल तर मेल जात नाहीत आणि प्रत्येक टप्पा फक्त “प्रवास” मध्ये दिसतो. मेल आयडी डेटा टीम जोडते.\n"
         "अकाउंट्सचे लॉगिन स्टाफ यादीतील नावाशी जोडलेले असावे. नाहीतर फक्त पाहता येते."),
@@ -293,7 +295,7 @@ TEXTS = {
         "काही चुकल्यास\n"
         "“तुम्ही पाहत असताना यात बदल झाला” असे दिसल्यास पान पुन्हा वाचा आणि मग ठरवा.\n"
         "पेमेंटची चुकीची नोंद: प्रवासात कारण लिहून ती खोडा आणि बरोबर नोंद करा. जुनी नोंद वाचता येते.\n"
-        "चुकून “स्वीकारा” किंवा “नामंजूर करा” झाल्यास: तपासणी पूर्ण होईपर्यंत “पूर्ववत करा” वर टॅप करा.\n"
+        "चुकून “स्वीकारा” किंवा “नाकारा” दाबल्यास: तपासणी पूर्ण होईपर्यंत “मागे घ्या” वर टॅप करा.\n"
         "पूर्ण झालेल्या प्रवासात चूक: दुरुस्ती लिहा. प्रवास स्वतः बदलत नाही.\n"
         "ज्यांच्याकडे अ‍ॅडव्हान्स आहे ते पूर्ण करू शकत नसतील तर अ‍ॅडव्हान्स प्रवासातील दुसऱ्या व्यक्तीकडे द्या.\n"
         "DA चा दर नसल्यास: प्रवासात तो लिहा आणि पुढच्या प्रवासांसाठी “दर” मध्ये जोडा."),

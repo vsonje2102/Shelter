@@ -1,7 +1,8 @@
 """Gives the first logins access to travel: manage.py travel_access <login> [<login> ...] [--management <login> ...]
 
 The logins named first work for accounts; those after --management read everything and answer where nobody above the traveller
-can. Only while no active login works for accounts. After that, accounts give and take access in admin."""
+can. Only while no active login works for accounts. After that, accounts give and take access in admin. So one of them needs Staff
+status before: once they have access, no administrator without it can change their logins any more."""
 
 from django.contrib.auth.models import User
 from django.core.management.base import BaseCommand, CommandError
@@ -27,6 +28,7 @@ class Command(BaseCommand):
         twice = set(options["logins"]) & set(options["management"])
         if twice:
             raise CommandError("{} cannot be both. Nobody was given access.".format(", ".join(sorted(twice))))
+        said = []
         for level, logins in ((c.ACCOUNTS, options["logins"]), (c.MANAGEMENT, options["management"])):
             for login in logins:
                 user = User.objects.filter(username=login, is_active=True).first()
@@ -34,8 +36,12 @@ class Command(BaseCommand):
                     raise CommandError("There is no active login {}. Nobody was given access.".format(login))
                 Access.objects.update_or_create(user=user, defaults={"level": level, "given_by": "server"})
                 note(None, c.SYSTEM, "access_given", login=login, level=level)
-                self.stdout.write("{} has access: {}.".format(login, level))
+                said.append("{} has access: {}.".format(login, level))
                 if level == c.ACCOUNTS and not user.is_staff:
-                    self.stdout.write("  {} has no Staff status, so the admin page that gives access to others does not open for it.".format(login))
+                    said.append("  {} has no Staff status, so the admin page that gives access to others does not open for it.".format(login))
                 if not hasattr(user, "appraisal_person"):
-                    self.stdout.write("  {} is not tied to an entry on the staff list, so it can read and change nothing.".format(login))
+                    said.append("  {} is not tied to an entry on the staff list, so it can read and change nothing.".format(login))
+        if not User.objects.filter(username__in=options["logins"], is_staff=True).exists():
+            raise CommandError("Tick Staff status for one of these logins first, in admin under Users, and look at their emails. Afterwards only accounts "
+                               "can change them, and admin opens only with Staff status. Nobody was given access.")
+        self.stdout.write("\n".join(said))

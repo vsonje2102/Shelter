@@ -29,10 +29,10 @@
 
   /* {one: for one person, all: the whole amount}, or null. */
   function rate() {
-    var head = steps.value("head"), fare = data.rates.fare, mode = steps.value("mode"), one = "";
+    var head = steps.value("head"), fare = data.rates.fare, mode = steps.value("mode"), each = "";
     if (head === "local") return data.rates.local ? {one: data.rates.local, all: data.rates.local} : null;
-    if (head === "fare") one = mode in fare ? fare[mode] : fare[""] || "";
-    return one ? {one: one, all: one * people()} : null;
+    if (head === "fare") each = mode in fare ? fare[mode] : fare[""] || "";
+    return each ? {one: each, all: each * people()} : null;
   }
 
   steps.changed.push(function () {
@@ -187,6 +187,7 @@
     });
     byId("tm-busy").hidden = !making;
     save.disabled = making > 0 || sending;
+    if (!sending) say(making ? byId("tm-busy").textContent : "");       // on the last question too: why Save waits
     settle();
     steps.refresh();
   }
@@ -298,6 +299,7 @@
 
   function gone(address) {
     return (keptId ? keep.remove(keptId).catch(function () {}) : Promise.resolve()).then(function () {
+      steps.forget();
       if (!changing) field.sent_id.value = newId();      // a page that the back key brings back is a new expense
       location.replace(address);
     });
@@ -317,6 +319,7 @@
   /* It is on the phone now. The page stays, because without a network no other page opens: the next expense can be written. */
   function stays(text) {
     var box = byId("tm-stays");
+    steps.forget();
     box.querySelector("p").textContent = text;
     box.hidden = false;
     form.hidden = true;
