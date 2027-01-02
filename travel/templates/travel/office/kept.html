@@ -1,0 +1,4 @@
+{% load travel_tags %}<section class="card" id="kept"><h2>{{ w.of_kind_kept }}</h2><p class="s">{{ w.of_kept_later_words }}</p>
+{% for row in office.kept %}<p class="line"><span>{{ row.person.name }}</span><b>{{ row.left|rupees }}</b></p>
+<details class="of-more"><summary class="btn two">{{ w.of_gave_back }}</summary><form method="post" action="{% url "travel:office_act" trip.key %}" class="of-form">{% include "travel/office/hidden.html" with act="kept_back" %}<input type="hidden" name="row" value="{{ row.pk }}">
+  <label class="for">{{ w.of_amount }}<input class="field money" name="amount" inputmode="decimal" value="{{ row.left|floatformat:"-2" }}" required autocomplete="off"></label>{% include "travel/office/how_paid.html" %}<button class="btn">{{ w.save }}</button></form></details>{% endfor %}</section>

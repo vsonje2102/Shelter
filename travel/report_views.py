@@ -1,6 +1,7 @@
 """The reports for accounts and management, and the Excel of one trip for everybody who may open that trip."""
 
 import datetime
+from urllib.parse import parse_qsl
 
 from django.http import Http404
 from django.urls import reverse
@@ -42,6 +43,7 @@ def report_page(request, viewer, kind):
         "dates": numbers.dates_in_words(filters, language, kind), "picked": numbers.picked_in_words(filters, language), "picks": picks(filters, language, kind),
         "years": years(filters), "months": months(filters, language), "all_dates": filters.query(**{"from": "", "to": ""}),
         "is_all": filters.dates(kind) == (None, None), "sums": found.sums if kind in numbers.COST_KINDS else None,
+        "asks_on": kind in pieces.AS_ON, "on": filters.on or timezone.localdate(), "today": timezone.localdate(), "others": parse_qsl(filters.query(on="")),
         "asks_day": kind in numbers.COST_KINDS, "asks_waiting": kind in numbers.COST_KINDS + ("papers", "team")})
 
 
@@ -103,6 +105,8 @@ def address(link, filters):
     name, value = link
     if name == "trip":
         return reverse("travel:trip", kwargs={"key": value})
+    if name == "kept":
+        return reverse("travel:trip", kwargs={"key": value}) + "#kept"
     return "{}?{}".format(reverse("travel:report_page", kwargs={"kind": name}), filters.query(**value))
 
 

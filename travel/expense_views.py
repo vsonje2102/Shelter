@@ -57,16 +57,16 @@ def _form_page(request, viewer, form, refused=None, start="", status=200):
     today, values, editing = timezone.localdate(), form.values, form.expense is not None
     first, last = trips.reach(trip)
     fixed = _rates(trip)
-    other = twin_words(trip, refused, viewer, language) if refused and refused.code == "twin" else None
+    other = twin_words(trip, refused, viewer, language) if refused else ""
     script_data = {"rates": fixed, "papers": c.PAPER_GUESS, "trip": trip.key, "title": "{} {}".format(words.named(trip.place, language), trip.number)}
     return pages.page(request, viewer, "team/expense.html", {
-        "tab": "", "trip": trip, "expense": form.expense, "v": values, "error": pages.why_not(refused, language) if refused else "", "twin": other,
+        "tab": "", "trip": trip, "expense": form.expense, "v": values, "error": why_not(trip, refused, viewer, language) if refused else "", "twin": other,
         "open_step": form.step_of(refused) if refused else "", "start_step": start, "heads": c.EXPENSE_HEADS,
         "whats": [(head, c.WHATS[head]) for head in c.EXPENSE_HEADS], "modes": [code for code, _ in c.MODES],
         "days": [day for day in trips.days_between(first, last) if day <= today], "before_last": min(first - trips.ONE, today),
         "before_first": first - trips.ONE * Setup.get().before_days, "people": form.travellers(trip),
         "has_rates": bool(fixed["local"] or fixed["fare"]),
-        "papers": [code for code, _ in c.PAPERS],
+        "papers": [code for code, _ in c.PAPERS], "all_papers": Setup.get().paper_always,
         "files": [row for row in form.expense.files.filter(removed_at__isnull=True) if row.key in values["keep"]] if editing else [],
         "before": [] if editing else _suggestions(viewer, trip, language), "back": reverse("travel:trip", args=[trip.key]),
         "script_words": dict(team_parts.js_words(language, *SCRIPT_WORDS), **team_parts.calendar_words(language)), "script_data": script_data}, status)
@@ -78,9 +78,20 @@ def _suggestions(viewer, trip, language):
                  amount_plain=team_parts.plain_amount(one["amount"])) for one in suggest.paid_before(viewer.person, trip)]
 
 
+def twin_of(trip, refused):
+    """The expense that looks like the same one."""
+    return trip.expenses.filter(number=refused.values["n"]).select_related("payer").first() if refused.code == "twin" else None
+
+
+def why_not(trip, refused, viewer, language):
+    one = twin_of(trip, refused)
+    own = one and one.payer_id == viewer.person.pk
+    return words.say(language, "tm_twin_own", n=one.number) if own else pages.why_not(refused, language)
+
+
 def twin_words(trip, refused, viewer, language):
     """The expense that looks like the same one, in one line."""
-    one = trip.expenses.filter(number=refused.values.get("n")).select_related("payer").first()
+    one = twin_of(trip, refused)
     if one is None:
         return ""
     texts = words.words(language)
@@ -137,9 +148,8 @@ def _answer(request, viewer, form):
     except Refused as refused:
         if not by_script(request):
             return _form_page(request, viewer, form, refused, status=409)
-        answer = {"error": refused.code, "text": pages.why_not(refused, language), "step": form.step_of(refused)}
-        if refused.code == "twin":
-            answer["other"] = twin_words(form.trip, refused, viewer, language)
+        answer = {"error": refused.code, "text": why_not(form.trip, refused, viewer, language), "step": form.step_of(refused),
+                  "other": twin_words(form.trip, refused, viewer, language)}
         return JsonResponse(answer, status=409)
     _say_saved(request, one, language)
     address = reverse("travel:trip", args=[form.trip.key])

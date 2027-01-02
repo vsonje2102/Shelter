@@ -223,6 +223,49 @@ class WhatCounts(Trips):
         self.assertEqual([(row["holder"], row["advance"], row["after"], row["late"]) for row in rows], [("Kavya Example", 16000, 28, "Late"), ("Meena Example", 9000, 0, "")])
         self.assertEqual(rows[0]["due_day"], trips.due_day(Trip.objects.get(number=rows[0]["trip"])))
 
+    def test_what_was_open_on_an_earlier_day(self):
+        """One trip, day by day: the advance, a part that is given back, the check, a part kept, and the end."""
+        def at(days):
+            return timezone.now() - ONE * days
+
+        def holds(days):
+            filters = Filters(on=self.today - ONE * days)
+            rows = Reports(filters, words.ENGLISH).advances()[0].rows
+            kept = Reports(filters, words.ENGLISH).kept()[0].sum("amount")
+            return [(row.values["holds"], row.values["spent"], row.values["late"]) for row in rows], kept
+        trip, who = self.paid(start=self.today - ONE * 40), self.as_("gauri")
+        trip = self.checked(self.sent(trip))
+        self.assertEqual((totals(trip).spent, totals(trip).open), (5400, 10600))
+        trip = settling.settle(who, trip, trip.version, c.BACK, 600, self.today - ONE * 9, c.UPI)
+        trip = settling.settle(who, trip, trip.version, c.KEPT, 10000, self.today - ONE * 5)
+        trip = settling.kept_back(who, trip, trip.version, trip.money.get(kind=c.KEPT).pk, 4000, self.today - ONE * 2, c.UPI)
+        trip.money.filter(kind=c.ADVANCE).update(day=self.today - ONE * 30)
+        Trip.objects.update(sent_at=at(20), checked_at=at(10), closed_at=at(5))
+        self.assertEqual(holds(31), ([], 0))
+        self.assertEqual(holds(30), ([(16000, None, "Late")], 0))
+        self.assertEqual(holds(20), ([(16000, None, "")], 0))
+        self.assertEqual(holds(10), ([(10600, 5400, "")], 0))
+        self.assertEqual(holds(9), ([(10000, 5400, "")], 0))
+        self.assertEqual(holds(5), ([], 10000))
+        self.assertEqual(holds(2), ([], 6000))
+        self.assertEqual(holds(0), ([], 6000))
+
+    def test_the_day_stands_in_the_address_on_the_page_and_in_the_excel(self):
+        self.paid(start=self.today - ONE * 9)
+        Money.objects.update(day=self.today - ONE * 9)
+        day = self.today - ONE * 8
+        self.sign_in("gauri")
+        link = reverse("travel:report_page", kwargs={"kind": "advances"})
+        answer = self.client.get(link, {"on": day.isoformat(), "person": self.people["kavya"].pk})
+        page = answer.content.decode()
+        for part in ("As on {}".format(words.day_words(day)), "otherwise the whole advance", 'name="on" value="{}"'.format(day), 'type="hidden" name="person"', "₹16,000"):
+            self.assertIn(part, page)
+        self.assertEqual(Filters(on=day).query(), "on={}".format(day))
+        self.assertIsNone(pieces.chosen({"on": (self.today + ONE).isoformat()}).on)
+        name = self.client.get(reverse("travel:report_excel", kwargs={"kind": "advances"}), {"on": day.isoformat()})["Content-Disposition"]
+        self.assertIn("travel-advances-as-on-{}.xlsx".format(day), name)
+        self.assertIn(self.today.isoformat(), self.client.get(link).content.decode())
+
     def test_team_money(self):
         trip = self.paid()
         row = trips.hand_over(self.as_("kavya"), trip, self.people["kavya"], self.people["rohit"], 2000)
@@ -245,10 +288,11 @@ class WhatCounts(Trips):
         self.assertEqual(papers(), ["B2"])
         trip = settling.settle(self.as_("gauri"), trip, trip.version, c.KEPT, 1000, self.today)
         table = Reports(Filters(), words.ENGLISH).kept()[0]
-        self.assertEqual([(row.values["person"], row.values["amount"]) for row in table.rows], [("Kavya Example", 1000)])
-        later = self.approved(start=self.today, days=1, amount=1500)
-        trips.pay(self.as_("gauri"), later, later.version, 500, self.today, c.UPI, "U1", use=[trip.money.get(kind=c.KEPT).pk])
-        self.assertEqual(Reports(Filters(), words.ENGLISH).kept()[0].rows, [])
+        self.assertEqual([(row.values["person"], row.values["amount"], row.links["amount"]) for row in table.rows], [("Kavya Example", 1000, ("kept", trip.key))])
+        for left, start, paid in ((400, self.today, 500), (0, self.today - ONE * 20, 1000)):
+            later = self.approved(start=start, days=1, amount=paid + 1000 - left if left else 1400)
+            trips.pay(self.as_("gauri"), later, later.version, paid, self.today, c.UPI, "U1", use=[trip.money.get(kind=c.KEPT).pk])
+            self.assertEqual([row.values["amount"] for row in Reports(Filters(), words.ENGLISH).kept()[0].rows], [left] if left else [])
 
     def test_rows_for_tally_keep_their_reference(self):
         trip = self.closed()
@@ -279,6 +323,18 @@ class WhatCounts(Trips):
         self.assertEqual(left, 0)
         self.assertLessEqual({("Receipt", "Cash", "Travel advance", 250), ("Payment", "Travel advance", "Bank", 40)}, sides)
         self.assertFalse([side for side in sides if side[0] != "Journal" and side[3] == 60])
+
+    def test_kept_money_that_comes_back_later_is_a_receipt_of_its_own_day(self):
+        trip, who = self.checked(), self.as_("gauri")
+        trip = settling.settle(who, trip, trip.version, c.KEPT, totals(trip).open, self.today)
+        Trip.objects.filter(pk=trip.pk).update(closed_at=timezone.now() - ONE * 40)
+        older = lambda: len(Reports(Filters(self.today - ONE * 45, self.today - ONE * 35, picked=True, closed=True), words.ENGLISH).tally()[0].rows)  # noqa: E731
+        before = older()
+        trip = settling.kept_back(who, trip, trip.version, trip.money.get(kind=c.KEPT).pk, 250, self.today, c.CASH)
+        self.assertEqual((older(), before > 0), (before, True), "a month that is entered already stays as it was")
+        for closed in (True, False):
+            rows = [row.values for row in Reports(Filters(self.today, self.today, picked=True, closed=closed), words.ENGLISH).tally()[0].rows if row.values["voucher"] == "Receipt"]
+            self.assertEqual([(row["debit"], row["credit"], row["amount"]) for row in rows], [("Cash", "Travel advance", 250)])
 
     def test_queries_do_not_grow_with_the_trips(self):
         def count():

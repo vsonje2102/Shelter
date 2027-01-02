@@ -73,27 +73,36 @@ TEXTS = {
     "no_of_away_days": ("Pick a last day from today on, at most one year.", "शेवटचा दिवस आज किंवा पुढचा निवडा, जास्तीत जास्त एक वर्ष."),
     # notes, and what was done
     "of_note_own": ("This is your own trip. Somebody else has to answer, pay and check it.", "हा तुमचा स्वतःचा प्रवास आहे. उत्तर, पैसे आणि तपासणी दुसऱ्या कोणीतरी करायची आहे."),
+    "of_note_approved": ("You approved this trip, so somebody else of accounts does the rest.", "हा प्रवास तुम्ही मंजूर केला आहे, म्हणून पुढचे काम अकाउंट्समधील दुसऱ्या कोणीतरी करायचे आहे."),
     "of_note_no_person": ("You can only read here. Your login is not tied to a name on the staff list, so the system cannot tell which trips are your own. Ask the appraisal office to tie it.",
                           "तुम्ही इथे फक्त पाहू शकता. तुमचे लॉगिन स्टाफ यादीतील नावाशी जोडलेले नाही, म्हणून तुमचे स्वतःचे प्रवास कोणते ते सिस्टीमला कळत नाही. ते जोडायला अप्रेझल ऑफिसला सांगा."),
     "of_lost": ("This was not saved. Check the network, open the page again and try once more.", "हे सेव्ह झाले नाही. नेटवर्क तपासा, पान पुन्हा उघडा आणि परत प्रयत्न करा."),
     "of_done_approve": ("Approved. The team gets a mail.", "मंजूर केले. टीमला मेल जाईल."), "of_done_change": ("Sent back to the team with the reason.", "कारणासह टीमकडे परत पाठवले."),
     "of_done_reject": ("Not approved. The team gets the reason.", "नामंजूर केले. टीमला कारण कळेल."), "of_done_take_back": ("The approval is taken back.", "मंजुरी मागे घेतली."),
     "of_done_pay": ("The payment is noted. The team gets a mail.", "पेमेंटची नोंद झाली. टीमला मेल जाईल."), "of_done_strike": ("The line is struck out.", "नोंद खोडली."),
+    "of_done_again": ("The check is open again.", "तपासणी पुन्हा सुरू झाली."), "of_done_sent_for": ("The expenses are sent. You can check them now.", "खर्च पाठवला. आता तो तपासता येईल."),
     "of_done_finish": ("Checking is finished.", "तपासणी पूर्ण झाली."), "of_done_pass": ("Asked. The person has to say yes first.", "विचारले आहे. आधी त्या व्यक्तीने हो म्हणायला हवे."),
     "of_done_correct": ("The correction is noted.", "दुरुस्तीची नोंद झाली."), "of_done_join": ("The two cities are one now.", "दोन्ही शहरे आता एकच आहेत."),
     # paying
     "of_pay": ("Pay the advance", "अ‍ॅडव्हान्स द्या"), "of_pay_rest": ("Pay the rest", "उरलेली रक्कम द्या"), "of_paid_of": ("{paid} of {approved} is paid.", "{approved} पैकी {paid} दिले आहेत."),
-    "of_kept_before": ("Money kept from earlier trips", "आधीच्या प्रवासातून ठेवलेले पैसे"), "of_kept_words": ("Tap it to use it now. Then you pay less.", "आता वापरायचे असल्यास त्यावर टॅप करा. मग कमी पैसे द्यावे लागतील."),
+    "of_kept_before": ("Money kept from earlier trips", "आधीच्या प्रवासातून ठेवलेले पैसे"), "of_kept_words": ("Tap it to use it now. Then you pay less. What is not needed stays kept.", "आता वापरायचे असल्यास त्यावर टॅप करा. मग कमी पैसे द्यावे लागतील. जे लागणार नाहीत ते पुढच्या वेळेसाठी राहतील."),
     "of_paid_amount": ("Amount you pay now", "आता देत असलेली रक्कम"), "of_pay_less": ("If you pay less now: why?", "आता कमी देत असल्यास: कारण काय?"), "of_paid_day": ("Date", "तारीख"),
     "of_how": ("How?", "कसे?"), "of_number_if": ("Payment number (if any)", "पेमेंट नंबर (असल्यास)"), "of_mark_paid": ("Mark as paid", "पैसे दिले अशी नोंद करा"),
     "of_no_transfer": ("This only notes the payment. Pay by bank or UPI as usual.", "इथे फक्त नोंद होते. पैसे नेहमीप्रमाणे बँक किंवा UPI ने द्या."),
     "of_not_right": ("Something is not right?", "काही चूक आहे?"), "of_before_words": ("You can do this until the money is paid. After a change the manager answers first again.", "पैसे देईपर्यंत तुम्ही हे करू शकता. बदलानंतर आधी मॅनेजर पुन्हा उत्तर देतील."),
     "of_again": ("This payment number is already noted", "या पेमेंट नंबरची आधीच नोंद आहे"), "of_again_words": ("Look at the payment below. Nothing new is saved yet.", "खालील पेमेंट पाहा. अजून नवीन काहीही सेव्ह झालेले नाही."),
+    "of_look": ("Look once more", "एकदा पुन्हा पाहा"), "of_look_yes": ("Yes, close the trip", "हो, प्रवास बंद करा"), "of_look_save": ("Yes, save it", "हो, सेव्ह करा"),
+    "of_look_words": ("This closes the trip. After that this line cannot be changed.", "यानंतर प्रवास बंद होईल. मग ही नोंद बदलता येणार नाही."),
+    "of_look_waits": ("The trip closes as soon as this person says yes: {name}. After that this line cannot be changed.", "यांचा होकार मिळाला की प्रवास बंद होईल: {name}. मग ही नोंद बदलता येणार नाही."),
     "of_again_no": ("Go back, do not save", "मागे जा, सेव्ह करू नका"), "of_again_yes": ("It is right. Save it with this number", "बरोबर आहे. याच नंबरने सेव्ह करा"),
     "of_amount": ("Amount", "रक्कम"), "of_day": ("Day", "दिवस"), "of_number": ("Payment number", "पेमेंट नंबर"),
     "of_money": ("Money between Shelter and the team", "शेल्टर आणि टीममधील पैसे"), "of_number_also": ("The same payment number is also noted on {numbers}.", "हाच पेमेंट नंबर {numbers} मध्येही आहे."),
     "of_kind_advance": ("Advance paid", "अ‍ॅडव्हान्स दिला"), "of_kind_brought": ("Kept from an earlier trip", "आधीच्या प्रवासातून ठेवलेले"), "of_kind_back": ("Given back", "परत मिळाले"),
     "of_kind_kept": ("Kept for the next trip", "पुढच्या प्रवासासाठी ठेवले"), "of_kind_to_staff": ("Paid to staff", "स्टाफला दिले"),
+    "of_kind_later": ("Kept money given back later", "ठेवलेले पैसे नंतर परत मिळाले"),
+    "of_kept_later_words": ("If the money is given back after all, note it here. The finished trip does not change.", "हे पैसे नंतर परत मिळाले तर इथे नोंद करा. पूर्ण झालेला प्रवास बदलत नाही."),
+    "of_kept_still": ("{name} still keeps {amount} from the trip {number}.", "{name} यांच्याकडे {number} या प्रवासाचे {amount} अजून आहेत."),
+    "of_kept_use": ("Use {amount} of it", "त्यातले {amount} वापरा"),
     "of_struck": ("Struck out", "खोडले"), "of_strike": ("This line is wrong: strike it out", "ही नोंद चुकीची आहे: खोडून टाका"), "of_strike_why": ("What is wrong?", "काय चूक आहे?"),
     "of_pass": ("Pass the advance to another person", "अ‍ॅडव्हान्स दुसऱ्या व्यक्तीकडे द्या"),
     "of_pass_words": ("For when the person with the advance cannot finish the trip. The other person says yes first. Then that person sends the expenses and settles with accounts.",
@@ -111,6 +120,12 @@ TEXTS = {
     "of_warn_before": ("Paid before the trip.", "प्रवासाच्या आधी पैसे दिले."), "of_warn_after": ("This day is after the trip.", "हा दिवस प्रवासानंतरचा आहे."),
     "of_warn_day_no": ("The manager did not approve this day.", "मॅनेजरने हा दिवस मंजूर केला नाही."), "of_warn_day_waits": ("The manager has not answered about this day yet.", "या दिवसाबद्दल मॅनेजरचे उत्तर अजून आलेले नाही."),
     "of_warn_small": ("The photo is small and may be hard to read.", "फोटो लहान आहे, वाचायला अवघड जाऊ शकतो."),
+    "of_check_again": ("Open the check again", "तपासणी पुन्हा उघडा"),
+    "of_check_again_words": ("For when something was accepted or rejected by mistake. Every expense keeps its mark until you change it. The team gets a mail.",
+                             "चुकून काही स्वीकारले किंवा नाकारले असल्यास. तुम्ही बदलेपर्यंत प्रत्येक खर्च आहे तसाच राहतो. टीमला मेल जाईल."),
+    "of_send_for": ("Send for them", "त्यांच्या वतीने पाठवा"), "of_gone": ("cannot sign in", "साइन इन करता येत नाही"),
+    "of_send_for_words": ("{name} has the advance and cannot sign in any more. You can send the expenses for them, from the last day of the trip on. If somebody else is on the trip, you can also pass the advance to them.",
+                          "अ‍ॅडव्हान्स {name} यांच्याकडे आहे आणि त्यांना आता साइन इन करता येत नाही. प्रवासाच्या शेवटच्या दिवसापासून तुम्ही त्यांच्या वतीने खर्च पाठवू शकता. प्रवासात दुसरी व्यक्ती असेल तर अ‍ॅडव्हान्स तिच्याकडेही देता येईल."),
     "of_finish": ("Finish checking", "तपासणी पूर्ण करा"), "of_left_n": ("{n} left to check.", "{n} तपासायचे बाकी."), "of_left_none": ("Every expense is checked.", "सर्व खर्च तपासले."),
     "of_rate_for": ("DA for {name}", "{name} यांचा रोजचा भत्ता (DA)"), "of_rate_words": ("There was no rate when the trip was asked for. Type it for this trip.", "प्रवास मागताना दर नव्हता. या प्रवासासाठी दर लिहा."),
     "of_rate_typed": ("typed by accounts for this trip", "या प्रवासासाठी अकाउंट्सने लिहिलेला"),
@@ -203,13 +218,13 @@ TEXTS = {
         "After the yes, accounts pays and notes the payment.\n"
         "The team adds the expenses, on the trip or after it, and sends them.\n"
         "Accounts checks each expense. Then the money is settled and the trip closes.\n"
-        "Nobody answers, pays or checks their own trip.",
+        "Nobody answers, pays or checks their own trip. Whoever approved a trip does not also pay and check it, unless nobody else of accounts can.",
         "प्रवासाचा मार्ग\n"
         "टीम अ‍ॅडव्हान्स मागते. आधी मॅनेजर उत्तर देतात.\n"
         "मंजुरीनंतर अकाउंट्स पैसे देते आणि त्याची नोंद करते.\n"
         "टीम प्रवासात किंवा नंतर खर्च लिहिते आणि पाठवते.\n"
         "अकाउंट्स प्रत्येक खर्च तपासते. मग हिशोब पूर्ण होतो आणि प्रवास बंद होतो.\n"
-        "स्वतःच्या प्रवासाला कोणीही स्वतः उत्तर, पैसे किंवा तपासणी देत नाही."),
+        "स्वतःच्या प्रवासाला कोणीही स्वतः उत्तर, पैसे किंवा तपासणी देत नाही. ज्यांनी प्रवास मंजूर केला ते पैसे देणे आणि तपासणी करत नाहीत, अकाउंट्समध्ये दुसरे कोणी नसेल तरच करतात."),
     "of_guide_manager": (
         "For managers\n"
         "Open “To approve”. Each card shows who, where, which days, how much and why.\n"
@@ -264,13 +279,39 @@ TEXTS = {
         "For accounts: settling\n"
         "Money is left: note that it was given back, or keep it for the next trip.\n"
         "Shelter has to pay: pay all to the person with the advance, or each person their own part.\n"
-        "When nothing is open any more, the trip closes by itself and the report is ready.\n"
+        "When nothing is open any more, the trip closes by itself and the report is ready. You see the last line once more before that.\n"
+        "Kept money that comes back later: note it on the finished trip.\n"
         "Mark the original papers as soon as they have come. This works after closing too.",
         "अकाउंट्ससाठी: हिशोब\n"
         "पैसे उरले असल्यास: परत मिळाल्याची नोंद करा किंवा पुढच्या प्रवासासाठी ठेवा.\n"
         "शेल्टरने पैसे द्यायचे असल्यास: ज्यांच्याकडे अ‍ॅडव्हान्स आहे त्यांना सर्व द्या, किंवा प्रत्येकाला त्यांचा वाटा द्या.\n"
-        "काहीही बाकी राहिले नाही की प्रवास आपोआप बंद होतो आणि रिपोर्ट तयार होतो.\n"
+        "काहीही बाकी राहिले नाही की प्रवास आपोआप बंद होतो आणि रिपोर्ट तयार होतो. त्याआधी शेवटची नोंद एकदा पुन्हा दिसते.\n"
+        "ठेवलेले पैसे नंतर परत मिळाले तर पूर्ण झालेल्या प्रवासात नोंद करा.\n"
         "मूळ कागद मिळाले की लगेच नोंद करा. प्रवास बंद झाल्यानंतरही नोंद करता येते."),
+    "of_guide_tally": (
+        "For accounts: every month for Tally\n"
+        "Open “Reports”, “Rows for Tally”, and pick the month under “Pick what to show”.\n"
+        "Tick “Only trips closed in these dates” and tap “Show”.\n"
+        "Download the Excel and enter the rows in Tally, each with its reference.\n"
+        "The reference of a row never changes. If it is in Tally already, the row was entered before.",
+        "अकाउंट्ससाठी: दर महिन्याला Tally\n"
+        "“रिपोर्ट” मधील “Tally साठी नोंदी” उघडा आणि “काय पाहायचे ते निवडा” मध्ये महिना निवडा.\n"
+        "“फक्त या तारखांमध्ये पूर्ण झालेले प्रवास” निवडा आणि “दाखवा” वर टॅप करा.\n"
+        "Excel डाउनलोड करा आणि प्रत्येक ओळ तिच्या संदर्भासह Tally मध्ये लिहा.\n"
+        "ओळीचा संदर्भ कधी बदलत नाही. तो Tally मध्ये आधीच असेल तर त्या ओळीची नोंद झालेली आहे."),
+    "of_guide_old": (
+        "Advances that are open in the old sheet\n"
+        "Whoever has the advance asks for the trip here, with the true days and the amount they got.\n"
+        "The days can be as long ago as “Days before the trip on which money may be spent” under Settings, Rules. Make that number bigger for a while if needed.\n"
+        "The manager approves the trip as usual.\n"
+        "Do not pay a second time. Only note the payment on the trip, with its real date and number.\n"
+        "Then the team adds the expenses and sends them, like for every trip.",
+        "जुन्या शीटमधील बाकी अ‍ॅडव्हान्स\n"
+        "ज्यांच्याकडे अ‍ॅडव्हान्स आहे त्यांनी इथे प्रवास मागायचा: खरे दिवस आणि मिळालेली रक्कम लिहायची.\n"
+        "किती जुने दिवस चालतात ते “सेटिंग्ज” मधील “नियम” मध्ये ठरते: “प्रवासाच्या किती दिवस आधीचा खर्च चालेल?”. गरज असल्यास ती संख्या काही काळ वाढवा.\n"
+        "मॅनेजर नेहमीप्रमाणे मंजूर करतात.\n"
+        "पैसे पुन्हा देऊ नका. प्रवासात फक्त पेमेंटची नोंद करा, खरी तारीख आणि नंबर लिहून.\n"
+        "मग टीम नेहमीप्रमाणे खर्च लिहिते आणि पाठवते."),
     "of_guide_people": (
         "People and logins\n"
         "There is one staff list for the appraisal and for travel. The appraisal office keeps it.\n"
@@ -288,16 +329,16 @@ TEXTS = {
         "When something goes wrong\n"
         "“Somebody changed this while you were looking”: read the page again, then decide.\n"
         "A wrong payment line: strike it out on the trip with the reason, and note the right one. The old line stays readable.\n"
-        "A wrong “Accept” or “Reject”: tap “Undo” until the checking is finished.\n"
+        "A wrong “Accept” or “Reject”: tap “Undo”. After “Finish checking”, tap “Open the check again” first; that works until money is noted.\n"
         "A mistake on a finished trip: add a correction. The trip itself does not change.\n"
-        "The person with the advance cannot finish: pass the advance to another person of the trip.\n"
+        "The person with the advance cannot finish: pass the advance to another person of the trip. If they cannot sign in any more, you can also send the expenses for them.\n"
         "There is no DA rate: type it on the trip, and add it under Rates for the next trips.",
         "काही चुकल्यास\n"
         "“तुम्ही पाहत असताना यात बदल झाला” असे दिसल्यास पान पुन्हा वाचा आणि मग ठरवा.\n"
         "पेमेंटची चुकीची नोंद: प्रवासात कारण लिहून ती खोडा आणि बरोबर नोंद करा. जुनी नोंद वाचता येते.\n"
-        "चुकून “स्वीकारा” किंवा “नाकारा” दाबल्यास: तपासणी पूर्ण होईपर्यंत “मागे घ्या” वर टॅप करा.\n"
+        "चुकून “स्वीकारा” किंवा “नाकारा” दाबल्यास: “मागे घ्या” वर टॅप करा. तपासणी पूर्ण केली असल्यास आधी “तपासणी पुन्हा उघडा” वर टॅप करा; पैशांची नोंद होईपर्यंत हे करता येते.\n"
         "पूर्ण झालेल्या प्रवासात चूक: दुरुस्ती लिहा. प्रवास स्वतः बदलत नाही.\n"
-        "ज्यांच्याकडे अ‍ॅडव्हान्स आहे ते पूर्ण करू शकत नसतील तर अ‍ॅडव्हान्स प्रवासातील दुसऱ्या व्यक्तीकडे द्या.\n"
+        "ज्यांच्याकडे अ‍ॅडव्हान्स आहे ते पूर्ण करू शकत नसतील तर अ‍ॅडव्हान्स प्रवासातील दुसऱ्या व्यक्तीकडे द्या. त्यांना साइन इन करता येत नसेल तर तुम्ही त्यांच्या वतीने खर्च पाठवू शकता.\n"
         "DA चा दर नसल्यास: प्रवासात तो लिहा आणि पुढच्या प्रवासांसाठी “दर” मध्ये जोडा."),
     "of_guide_set_up": (
         "Before the first trip\n"

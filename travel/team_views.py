@@ -170,7 +170,7 @@ def trip(request, viewer, key):
         "team": team_parts.team_money(viewer, one, found, language), "handovers": team_parts.handovers(viewer, found, language),
         "history": team_parts.history(viewer, one, language), "money_lines": team_parts.money_lines(found, language), "owed": -found.open,
         "asked_why": team_parts.why(language, {"reason": one.reason, "text": one.reason_text}), "shown": shown,
-        "running": one.state not in c.REQUEST + c.DEAD,
+        "running": one.state not in c.REQUEST + c.DEAD, "on_the_way": one.state == c.OPEN and timezone.localdate() < one.end,
         "sizes": any(row.give != c.NOTHING for row in found.expenses), "seen": one.events.last()}
     context.update(office_parts.context(viewer, one, found))
     return pages.page(request, viewer, "trip.html", context)

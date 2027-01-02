@@ -79,6 +79,7 @@ TEXTS = {
     "no_has_money": ("This person already has expenses or money on this trip.", "या व्यक्तीचा खर्च किंवा पैसे या प्रवासात आधीच आहेत."),
     "no_already_waits": ("The first one still waits for a yes.", "आधीच्या नोंदीला अजून होकार मिळालेला नाही."),
     "no_nothing_to_pay": ("Everything is paid already.", "सर्व पैसे आधीच दिले आहेत."),
+    "no_settled_partly": ("Money is already noted after the check. Strike out those lines first.", "तपासणीनंतर पैशांची नोंद झाली आहे. आधी त्या नोंदी खोडा."),
     "no_kept_used": ("This money is already used on the next trip.", "हे पैसे पुढच्या प्रवासात आधीच वापरले आहेत."),
     "no_way": ("Pick how it was paid.", "पैसे कसे दिले ते निवडा."),
     "no_head": ("Pick what you paid for.", "कशासाठी पैसे दिले ते निवडा."), "no_what": ("Pick or write what it was.", "काय होते ते निवडा किंवा लिहा."),

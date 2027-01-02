@@ -12,9 +12,9 @@ from django.utils import timezone
 
 from appraisal.constants import ENGLISH, MARATHI
 from appraisal.models import Person
-from travel import access, office_parts, pages
+from travel import access, office_parts, pages, words
 from travel import constants as c
-from travel.models import Access, Away, Expense, Money, Place, Rate, Setup, Trip
+from travel.models import Access, Away, Expense, Mail, Money, Place, Rate, Setup, Trip, Work
 from travel.services import expenses, settling, trips
 from travel.services.money import totals
 from travel.tests.support import ONE, Case, photo
@@ -68,10 +68,11 @@ class OfficeCase(Case):
         answer = pages.page(request, viewer, "parts/office_panel.html", dict(office_parts.context(viewer, trip, totals(trip)), trip=trip))
         return answer.content.decode()
 
-    def act(self, key, trip, act, status=302, **more):
-        """Posts one act as the form of the panel does, and gives back the trip as it is now."""
+    def act(self, key, trip, act, status=302, sure="1", **more):
+        """Posts one act as the form of the panel does, and gives back the trip as it is now. sure: "" where the page that asks once more
+        is meant."""
         self.sign_in(key)
-        data = dict({"act": act, "version": self.fresh(trip).version}, **more)
+        data = dict({"act": act, "version": self.fresh(trip).version, "sure": sure}, **more)
         self.answer = self.client.post(reverse("travel:office_act", args=[trip.key]), data)
         self.assertEqual(self.answer.status_code, status)
         return self.fresh(trip)
@@ -302,7 +303,7 @@ class AccountsActTests(OfficeCase):
     def test_the_same_payment_number_is_asked_about_first(self):
         first, trip = self.paid(start=self.today - ONE * 20), self.approved()
         data = dict(amount="16000", day=self.today, way="bank", number=" n1 ")
-        trip = self.act("gauri", trip, "pay", 200, **data)
+        trip = self.act("gauri", trip, "pay", 200, sure="", **data)
         page = self.answer.content.decode()
         self.assertEqual(trip.state, c.APPROVED)
         self.assertIn(first.number, page)
@@ -321,6 +322,99 @@ class AccountsActTests(OfficeCase):
         self.assertIn('name="use" value="{}"'.format(kept.pk), self.panel("gauri", trip))
         trip = self.act("gauri", trip, "pay", amount=16000 - kept.amount, day=self.today, way="upi", use=[kept.pk])
         self.assertEqual((totals(trip).paid, totals(trip).to_pay), (16000, 0))
+
+    def fields(self):
+        return dict(re.findall(r'<input type="hidden" name="([\w-]+)" value="([^"]*)">', self.answer.content.decode()))
+
+    def test_the_line_that_closes_a_trip_is_shown_once_more(self):
+        trip = self.checked()
+        left, count = totals(trip).open, (Money.objects.count(), Mail.objects.count())
+        data = dict(kind="back", day=self.today, way="upi", number="U77")
+        trip = self.act("gauri", trip, "settle", sure="", amount="100", **data)
+        self.assertEqual(totals(trip).open, left - 100, "nothing is asked for a part")
+        self.assertIn("at most", self.act("gauri", trip, "settle", sure="", amount=left, **dict(data, number="")) and self.said())
+        count = (Money.objects.count(), Mail.objects.count())
+        trip = self.act("gauri", trip, "settle", 200, sure="", amount=left - 100, **dict(data, number="U78"))
+        page = self.answer.content.decode()
+        for part in ("Look once more", "This closes the trip", "Kavya Example", words.rupees(left - 100), "U78", "Yes, close the trip", ">Change<", words.day_long(self.today)):
+            self.assertIn(part, page)
+        self.assertEqual(Shape(page).wrong, [])
+        self.assertEqual((trip.state, count), (c.SETTLE, (Money.objects.count(), Mail.objects.count())))
+        self.client.post(reverse("travel:office_act", args=[trip.key]), self.fields())
+        self.assertEqual(self.fresh(trip).state, c.CLOSED)
+
+    def test_one_page_asks_about_the_number_and_the_last_line(self):
+        trip = self.checked()
+        data = dict(kind="back", amount=totals(trip).open, day=self.today, way="upi", number="n1")
+        trip = self.act("gauri", trip, "settle", 200, sure="", **data)
+        page = self.answer.content.decode()
+        self.assertIn("This closes the trip", page)
+        self.assertIn("This payment number is already noted", page)
+        self.client.post(reverse("travel:office_act", args=[trip.key]), self.fields())
+        self.assertEqual(self.fresh(trip).state, c.CLOSED)
+
+    def test_the_last_line_that_somebody_else_has_to_confirm(self):
+        trip = self.checked()
+        self.act("gauri", trip, "settle", 200, sure="", kind="kept", amount=totals(trip).open, day=self.today, person=self.people["rohit"].pk)
+        self.assertIn("as soon as this person says yes: Rohit Example", self.answer.content.decode())
+
+    def test_kept_money_is_used_when_shelter_has_to_pay(self):
+        old = self.checked(start=self.today - ONE * 20, amount=10000, reason="need_less")
+        old = self.act("gauri", old, "settle", kind="kept", amount=totals(old).open, day=self.today)
+        kept, trip = Money.objects.get(kind=c.KEPT), self.owing()
+        owed = -totals(trip).open
+        page = self.panel("gauri", trip)
+        self.assertIn("Kavya Example still keeps {} from the trip {}.".format(words.rupees(kept.amount), old.number), page)
+        self.assertIn("Use {} of it".format(words.rupees(min(owed, kept.amount))), page)
+        trip = self.act("gauri", trip, "settle_with_kept", 200, sure="", row=kept.pk)
+        self.assertIn(old.number, self.answer.content.decode())
+        self.assertEqual(totals(trip).open, -owed)
+        self.client.post(reverse("travel:office_act", args=[trip.key]), self.fields())
+        self.assertEqual((self.fresh(trip).state, trips.kept_for(kept.person)[0].left), (c.CLOSED, kept.amount - owed))
+
+    def test_kept_money_that_comes_back_is_noted_on_the_closed_trip(self):
+        trip = self.checked()
+        trip = self.act("gauri", trip, "settle", kind="kept", amount=totals(trip).open, day=self.today)
+        kept = trip.money.get(kind=c.KEPT)
+        self.assertIn('value="kept_back"', self.panel("gauri", trip))
+        self.assertNotIn('value="kept_back"', self.panel("asha", trip))
+        trip = self.act("gauri", trip, "kept_back", row=kept.pk, amount="500.50", day=self.today, way="cash")
+        page = self.panel("gauri", trip)
+        self.assertIn("Kept money given back later", page)
+        self.assertIn(words.rupees(kept.amount - Decimal("500.50")), page)
+        self.assertEqual(page.count('value="strike"'), 1, "only this line can still be struck out")
+
+    def test_the_check_is_opened_again(self):
+        trip = self.checked()
+        self.assertIn("Open the check again", self.panel("gauri", trip))
+        trip = self.act("gauri", trip, "check_again", text="")
+        self.assertEqual(trip.state, c.SETTLE)
+        trip = self.act("gauri", trip, "check_again", text="B1 is wrong")
+        self.assertEqual(trip.state, c.SENT)
+        trip = self.act("gauri", self.checked(trip), "settle", kind="back", amount="1", day=self.today, way="cash")
+        self.assertNotIn("Open the check again", self.panel("gauri", trip))
+
+    def test_the_holder_has_left(self):
+        trip = self.paid(start=self.today - ONE * 9)
+        self.assertNotIn("Send for them", self.panel("gauri", trip))
+        Person.objects.filter(pk=trip.holder_id).update(is_active=False)
+        self.sign_in("gauri")
+        self.assertIn("cannot sign in", self.open("accounts"))
+        self.assertIn("Send for them", self.panel("gauri", trip))
+        self.assertNotIn("Send for them", self.panel("asha", trip))
+        self.assertEqual(self.act("gauri", trip, "send_for").state, c.SENT)
+
+    def test_the_first_day(self):
+        self.sign_in("gauri")
+        self.assertNotIn(reverse("travel:rates") + '">Add a rate', self.open("accounts"))
+        Rate.objects.all().delete()
+        Work.objects.all().delete()
+        page = self.open("accounts")
+        for name in ("rates", "works"):
+            self.assertIn('href="{}"'.format(reverse("travel:" + name)), page)
+        guide = self.open("office_guide")
+        for part in ("Advances that are open in the old sheet", "every month for Tally"):
+            self.assertIn(part, guide)
 
     def test_striking_out_a_wrong_line(self):
         trip = self.paid()

@@ -149,6 +149,21 @@ class Accounts(SameMoment):
             self.assertEqual(self.held(*works) if turn == 0 else sorted(self.together(*works), reverse=True), [DONE, "changed"])
             self.assertEqual(Money.objects.filter(source=kept).count(), 1)
 
+    def test_kept_money_is_used_in_parts_at_the_same_moment_and_never_more_than_there_is(self):
+        Setup.objects.create(before_days=400)
+        for turn in range(3):
+            old = self.checked(start=self.today - ONE * (10 + turn * 30), others=())
+            old = settling.settle(self.as_("gauri"), old, old.version, c.KEPT, totals(old).open, self.today)
+            kept = old.money.get(kind=c.KEPT)
+            most = kept.amount - 1000
+            new = [self.approved(start=self.today - ONE * (20 + turn * 30 + 5 * n), days=2, others=(), amount=most) for n in range(2)]
+            works = [lambda trip=trip: trips.pay(self.as_("gauri"), trip, trip.version, 0, self.today, "", reason="part_now", use=[kept.pk]) for trip in new]
+            works.append(lambda: settling.kept_back(self.as_("gauri"), old, old.version, kept.pk, 500, self.today, c.CASH))
+            found = self.together(*works)
+            self.assertLessEqual(set(found), {DONE, "changed", "amount_most"})
+            used = sum(row.amount for row in Money.objects.filter(source=kept))
+            self.assertEqual(used, kept.amount, found)
+
     def test_kept_money_is_struck_while_it_is_used(self):
         old = self.checked(others=())
         old = settling.settle(self.as_("gauri"), old, old.version, c.KEPT, 100, self.today)

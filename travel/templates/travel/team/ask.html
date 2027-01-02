@@ -4,8 +4,8 @@
 {% block content %}
 {% if trip %}{% url "travel:trip" trip.key as back %}{% else %}{% url "travel:home" as back %}{% endif %}
 <p class="s">{% if trip %}{{ w.tm_change_ask }}, {{ trip.number }}{% else %}{{ w.tm_ask }}{% endif %}</p>
-{% for text in old_open %}<p class="say warn">{{ text }}</p>{% endfor %}
 {% if error %}<p class="say bad plain-only"><a href="#{{ open_step }}">{{ error }}</a></p>{% endif %}
+<p class="say" id="tm-still" role="status" hidden>{{ w.tm_still_here }}</p>
 <div class="bar script-only" aria-hidden="true"><i></i></div>
 <form method="post" id="tm-ask" data-steps data-open="{{ open_step }}" data-start="{{ start_step }}" data-count="{% url "travel:ask_count" %}" data-today="{{ today|date:"Y-m-d" }}" autocomplete="off">{% csrf_token %}
 <input type="hidden" name="sent_id" value="{{ v.sent_id }}">{% if trip %}<input type="hidden" name="version" value="{{ trip.version }}"><input type="hidden" name="trip" value="{{ trip.key }}">{% endif %}
@@ -21,6 +21,7 @@
 </section>
 
 <section class="card" id="when" data-step="when" data-short="{{ w.tm_days }}" data-miss="{{ w.no_tm_day }}" data-count="{{ w.no_tm_count }}"><h2>{{ w.tm_when }}</h2>{% include "travel/team/error.html" with step="when" %}
+  {% for text in old_open %}<p class="say warn">{{ text }}</p>{% endfor %}
   <h3><label for="start">{{ w.tm_first_day }}</label></h3>
   <div class="script-only"><div class="days">{% for one in soon %}<button type="button" class="pick" data-day="{{ one|date:"Y-m-d" }}" aria-pressed="false"><small data-weekday="{{ one|date:"Y-m-d" }}"></small>{% day one %}</button>{% endfor %}</div></div>
   <input class="field" type="date" id="start" name="start" value="{{ v.start }}" required>

@@ -3,6 +3,7 @@
 import datetime
 import inspect
 
+from django.contrib.auth.models import User
 from django.db import transaction
 from django.utils import timezone
 
@@ -77,6 +78,7 @@ class WhatMayBeDoneWhen(Case):
             "expenses.set_size": (c.RUNNING + (c.SETTLE,), lambda t, v: expenses.set_size(k, self.photo, 2)),
             "expenses.set_paper": (c.RUNNING + (c.SETTLE,), lambda t, v: expenses.set_paper(g, one(), c.FULL)),
             "expenses.send": (c.WRITING, lambda t, v: expenses.send(k, t, v)),
+            "expenses.send_for": (c.WRITING, lambda t, v: expenses.send_for(g, t, v)),
             "expenses.pull_back": ((c.SENT,), lambda t, v: expenses.pull_back(k, t, v)),
             "expenses.judge": ((c.SENT,), lambda t, v: expenses.judge(g, one(), one().version, True)),
             "expenses.unjudge": ((c.SENT,), lambda t, v: expenses.unjudge(g, one())),
@@ -85,6 +87,9 @@ class WhatMayBeDoneWhen(Case):
             "expenses.set_rate": (c.RUNNING, lambda t, v: expenses.set_rate(g, t, v, rohit, 300)),
             "settling.finish": ((c.SENT,), lambda t, v: settling.finish(g, t, v)),
             "settling.settle": ((c.SETTLE,), lambda t, v: settling.settle(g, t, v, c.TO_STAFF, 1, self.today, c.UPI)),
+            "settling.check_again": ((c.SETTLE,), lambda t, v: settling.check_again(g, t, v, "wrong bill")),
+            "settling.settle_with_kept": ((c.SETTLE,), lambda t, v: settling.settle_with_kept(g, t, v, self.older.pk)),
+            "settling.kept_back": ((c.CLOSED,), lambda t, v: settling.kept_back(g, t, v, self.kept.pk, 5, self.today, c.UPI)),
             "settling.answer_kept": ((c.SETTLE,), lambda t, v: settling.answer_kept(r, t, self.kept.pk, True)),
             "settling.correct": ((c.CLOSED,), lambda t, v: settling.correct(g, t, kavya, c.LOCAL, 9, self.today, "late bill")),
             "settling.paper_came": (ALL, lambda t, v: settling.paper_came(g, one(), self.today)),
@@ -101,6 +106,13 @@ class WhatMayBeDoneWhen(Case):
         if act in ("trips.ask_again", "trips.take_off"):
             trip.handovers.all().delete()
             trip.money.filter(person=self.people["rohit"]).delete()
+        if act == "expenses.send_for":
+            User.objects.filter(username="kavya").update(is_active=False)
+        if act == "settling.kept_back":
+            Money.objects.filter(pk=self.kept.pk).update(confirmed_at=timezone.now())
+        if act == "settling.settle_with_kept":
+            old = Trip.objects.create(number="TR-OLDER", maker=trip.holder, holder=trip.holder, place=self.nagpur, start=self.today, end=self.today, state=c.CLOSED)
+            self.older = Money.objects.create(trip=old, kind=c.KEPT, person=trip.holder, amount=10, day=self.today, noted_by="test", confirmed_at=timezone.now())
         if act == "settling.finish":
             trip.extras.update(state=c.YES)
             trip.expenses.update(state=c.ACCEPTED)
@@ -112,7 +124,7 @@ class WhatMayBeDoneWhen(Case):
         return [list(model.objects.order_by("pk").values_list()) for model in (Trip, Day, Expense, Money, Handover, Event, Mail)]
 
     def test_every_act_is_in_the_table(self):
-        known = {name.split(",")[0] for name in self.table()} | {"trips.ask", "trips.holder_only", "trips.close_when_even", "expenses.may_size",
+        known = {name.split(",")[0] for name in self.table()} | {"trips.ask", "trips.holder_only", "trips.close_when_even", "trips.use_kept", "expenses.may_size",
                                                                 "expenses.may_pull_back"}
         for module in (trips, expenses, settling):
             for name, work in inspect.getmembers(module, inspect.isfunction):

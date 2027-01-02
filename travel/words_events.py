@@ -31,7 +31,9 @@ TEXTS = {
     "ev_struck": ("Accounts struck out a wrong entry, {kind} {amount}", "अकाउंट्सने चुकीची नोंद रद्द केली, {kind} {amount}"),
     "ev_kind_advance": ("advance", "अ‍ॅडव्हान्स"), "ev_kind_brought": ("kept from an earlier trip", "आधीच्या प्रवासातून आलेले"),
     "ev_kind_back": ("given back", "परत दिलेले"), "ev_kind_kept": ("kept for the next trip", "पुढच्या प्रवासासाठी ठेवलेले"),
-    "ev_kind_to_staff": ("paid to the team", "टीमला दिलेले"),
+    "ev_kind_to_staff": ("paid to the team", "टीमला दिलेले"), "ev_kind_later": ("kept money given back", "ठेवलेले पैसे परत दिलेले"),
+    "ev_alone": ("The same person had approved this trip, because nobody else in accounts can do this.",
+                 "याच व्यक्तीने हा प्रवास मंजूर केला होता, कारण अकाउंट्समध्ये हे करू शकणारे दुसरे कोणी नाही."),
     # days and people
     "ev_shorter": ("The trip is shorter now, {days}.", "प्रवास कमी दिवसांचा झाला, {days}."),
     "ev_days_asked": ("Team needs {count} more, {days}", "टीमला {count} जास्त हवे आहेत, {days}"),
@@ -60,12 +62,14 @@ TEXTS = {
     "ev_expense_removed": ("Team removed {number}: {head}, {amount}, {day}.", "टीमने {number} काढून टाकले: {head}, {amount}, {day}."),
     "ev_sent": ("Team sent the expenses: {amount}.", "टीमने खर्च पाठवला: {amount}."),
     "ev_sent_again": ("Team sent the expenses again: {amount}.", "टीमने खर्च पुन्हा पाठवला: {amount}."),
+    "ev_sent_for": ("Accounts sent the expenses for {name}, who cannot sign in: {amount}.", "{name} यांना साइन इन करता येत नाही, म्हणून अकाउंट्सने खर्च पाठवला: {amount}."),
     "ev_no_bill": ("Without a bill: {count}.", "बिल नसलेले खर्च: {count}."),
     "ev_pulled_back": ("Team took the expenses back to correct them.", "टीमने दुरुस्तीसाठी खर्च परत घेतला."),
     "ev_fix_asked": ("{who} asks for a change in the expenses", "{who} खर्चात बदल सांगितला"),
     "ev_look_at": ("Look at {numbers}.", "{numbers} पाहा."),
     "ev_rate_typed": ("Accounts set the daily money of {name}: {amount} a day.", "अकाउंट्सने {name} यांचा भत्ता ठरवला: रोज {amount}."),
     "ev_checked": ("Accounts checked the expenses. Accepted: {amount}.", "अकाउंट्सने खर्च तपासला. स्वीकारले: {amount}."),
+    "ev_check_again": ("Accounts is checking again", "अकाउंट्स पुन्हा तपासत आहे"),
     "ev_refused": ("Rejected: {numbers}.", "नाकारले: {numbers}."),
     # the end
     "ev_to_give": ("{amount} has to come back, or is kept for the next trip.", "{amount} परत द्यायचे आहेत किंवा पुढच्या प्रवासासाठी ठेवायचे आहेत."),
@@ -77,6 +81,7 @@ TEXTS = {
     "ev_settled_to": ("Accounts paid {amount} to {name} on {day}.", "अकाउंट्सने {day} ला {name} यांना {amount} दिले."),
     "ev_kept_yes": ("{name} keeps {amount} for the next trip and said yes.", "पुढच्या प्रवासासाठी {amount} ठेवल्याचा होकार {name} यांनी दिला."),
     "ev_kept_no": ("{name} says: I do not have the {amount}.", "{name} यांनी सांगितले: माझ्याकडे {amount} नाहीत."),
+    "ev_kept_back": ("{name} gave back {amount} on {day}. It had been kept for the next trip.", "{name} यांनी {day} ला {amount} परत दिले. ते पुढच्या प्रवासासाठी ठेवले होते."),
     "ev_closed": ("The trip is finished. The report is ready.", "प्रवास पूर्ण झाला. रिपोर्ट तयार आहे."),
     "ev_corrected": ("Accounts added a correction: {head}, {name}, {amount}", "अकाउंट्सने दुरुस्तीची नोंद केली: {head}, {name}, {amount}"),
     "ev_paper": ("The paper of {number} has come to accounts.", "{number} चा कागद अकाउंट्सकडे आला."),
@@ -223,7 +228,7 @@ def _expense(said):
 
 
 def _sent(said):
-    found = said.text("ev_" + said.event.what, amount=said.rupees())
+    found = said.text("ev_" + said.event.what, amount=said.rupees(), **said.named("name"))
     return found + " " + said.text("ev_no_bill", count=said.data["no_bill"]) if said.data.get("no_bill") else found
 
 
@@ -243,6 +248,8 @@ def _checked(said):
 
 def _settled(said):
     kind, name = said.data.get("kind"), said.data.get("name")
+    if kind == c.BROUGHT:
+        return said.text("ev_paid_brought", amount=said.rupees())
     code = {c.BACK: "back", c.KEPT: "kept_by" if name else "kept", c.TO_STAFF: "to" if name else "to_staff"}[kind]
     return said.text("ev_settled_" + code, amount=said.rupees(), day=said.day(), name=name)
 
@@ -275,9 +282,9 @@ SENTENCES = {
     "days_yes": _with_days, "days_no": lambda said: said.because(_with_days(said)), "person_asked": _person, "person_yes": _person,
     "person_no": lambda said: said.because(_person(said)), "person_off": _person, "day_on": _day, "day_off": _day, "day_moved": _day,
     "handed": _between, "handed_yes": _between, "handed_no": _between, "handed_dropped": _between, "pass_asked": _between, "passed": _between, "pass_no": _between,
-    "expense_added": _expense, "expense_changed": _expense, "expense_removed": _expense, "sent": _sent, "sent_again": _sent, "pulled_back": _plain,
-    "fix_asked": _fix_asked, "rate_typed": _between, "checked": _checked, "settled": _settled, "kept_yes": _between, "kept_no": _between, "closed": _plain,
-    "corrected": _corrected, "paper": _paper, "paper_not": _paper, "reminder": _reminder,
+    "expense_added": _expense, "expense_changed": _expense, "expense_removed": _expense, "sent": _sent, "sent_again": _sent, "sent_for": _sent, "pulled_back": _plain,
+    "fix_asked": _fix_asked, "rate_typed": _between, "checked": _checked, "check_again": _reason, "settled": _settled, "kept_yes": _between, "kept_no": _between, "closed": _plain,
+    "kept_back": lambda said: said.text("ev_kept_back", amount=said.rupees(), day=said.day(), **said.named("name")), "corrected": _corrected, "paper": _paper, "paper_not": _paper, "reminder": _reminder,
     "due_reminder": lambda said: said.text("ev_due_reminder_last" if said.data.get("last") else "ev_due_reminder", day=said.day()),
     "access_given": lambda said: said.text("ev_" + said.event.what, **said.named("login")),
     "access_taken": lambda said: said.text("ev_" + said.event.what, **said.named("login")),
@@ -290,6 +297,7 @@ def line(event, language):
     try:
         if event.what.startswith("set_"):       # rates, people away and the like: on no trip
             return said.because(said.text("ev_set", who=said.who))
-        return SENTENCES[event.what](said)
+        found = SENTENCES[event.what](said)
+        return found + " " + said.text("ev_alone") if said.data.get("alone") else found
     except (KeyError, TypeError, ValueError):
         return said.text("ev_else")   # a code of an older version: the history must open all the same

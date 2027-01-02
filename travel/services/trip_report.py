@@ -19,7 +19,8 @@ from django.utils import timezone
 from travel import constants as c
 from travel import words
 from travel.services import bills, layout
-from travel.services.money import totals
+from travel.services.money import totals, uses_of
+from travel.services.settling import lines_since
 
 EN = words.ENGLISH
 CHECKED, UNCHECKED, TAKEN_BACK = "checked", "unchecked", "taken_back"
@@ -328,12 +329,13 @@ def _money(trip, found):
     """Every payment that stands. Struck out ones are only in the history."""
     rows = []
     for row in found.money:
-        name, used = row.person.name, ""
+        name = row.person.name
+        if row.kind == c.LATER:
+            continue        # said with the line that kept the money
         if row.kind == c.BROUGHT:
             what = "Kept by {} from {}".format(name, row.source.trip.number if row.source else "an earlier trip")
         elif row.kind == c.KEPT:
-            use = row.used_in.filter(struck_at__isnull=True).select_related("trip").first()
-            used = "used on " + use.trip.number if use else "" if row.confirmed_at else "waits for a yes of " + name
+            used = _used(row) if row.confirmed_at else "waits for a yes of " + name
             what = "Kept by {} for the next trip{}".format(name, ", " + used if used else "")
         else:
             what = {c.ADVANCE: "Advance paid to {}", c.BACK: "Given back by {}", c.TO_STAFF: "Paid to {}"}[row.kind].format(name)
@@ -343,11 +345,24 @@ def _money(trip, found):
     return rows
 
 
+def _used(row):
+    """What became of kept money: "used on TR-2027-0014", or each part with its amount."""
+    uses, said = uses_of(row), []
+    for one in uses:
+        by = " ({})".format(_by(one)) if _by(one) else ""
+        said.append("used on " + one.trip.number if one.kind == c.BROUGHT else "given back on {}{}".format(words.day_words(one.day), by))
+    if len(uses) == 1 and uses[0].amount == row.amount:
+        return said[0]
+    return ", ".join("{} {}".format(words.rupees(one.amount), text) for one, text in zip(uses, said))
+
+
 def _closing(trip, found, money):
     """Sentences on how the balance was settled."""
     said = {c.BACK: "{} was given back by {} on {}.", c.TO_STAFF: "{} was paid to staff by {} on {}.", c.KEPT: "{} was kept for the next trip."}
     rows = [row for row in money if row["kind"] in said]
     lines = [said[row["kind"]].format(words.rupees(row["amount"]), row["way"] if row["way"] == "UPI" else row["way"].lower(), row["day"]) for row in rows]
+    lines += ["{} that {} had kept from an earlier trip was used.".format(words.rupees(row.amount), row.person.name)
+              for row in lines_since(trip, found.money) if row.kind == c.BROUGHT]
     if not lines and not found.balance:
         lines = ["Nothing had to be given back or paid."]
     if found.open:
@@ -409,7 +424,7 @@ def _history(trip):
 
     rows, sent = [], False
     for event in trip.events.select_related("person"):
-        sent = sent or event.what == "sent"
+        sent = sent or event.what in ("sent", "sent_for")
         if event.what in SMALL_STEPS or event.what in AFTER_SENDING and not sent:
             continue
         # The manager and accounts are named by their role, never by name.

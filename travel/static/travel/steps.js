@@ -196,6 +196,7 @@
       return;
     }
     if (api.send) { event.preventDefault(); api.send(); return; }
+    note("sent");             // the sign-in may be over: then the login page comes now, and after it this form once more
     setTimeout(function () { last.disabled = true; }, 0);
   });
   window.addEventListener("pageshow", function () { last.disabled = false; });
@@ -267,7 +268,7 @@
   }
 
   function note(more) {
-    var now = {at: Date.now(), step: here.dataset.step, pairs: pairs(), person: person(), language: more === "language"};
+    var now = {at: Date.now(), step: here.dataset.step, pairs: pairs(), person: person(), language: more === "language", sent: more === "sent"};
     try { sessionStorage.setItem(HELD, JSON.stringify(now)); } catch (error) { /* then the form starts empty */ }
   }
 
@@ -293,7 +294,8 @@
       var found = JSON.parse(sessionStorage.getItem(HELD) || "null");
       forget();
       if (!found || found.person !== person()) return null;
-      return Date.now() - found.at < (found.language ? 60000 : cameBack() ? 12 * 36e5 : 0) ? found : null;
+      if (form.dataset.open && found.sent) return null;      // it was sent, and the server found something: its answers count
+      return Date.now() - found.at < (found.language ? 60000 : found.sent || cameBack() ? 12 * 36e5 : 0) ? found : null;
     } catch (error) { return null; }
   }
 
@@ -302,6 +304,7 @@
   api.start = function () {
     var kept = held(), now;
     if (kept) restore(kept.pairs);
+    if (kept && kept.sent && document.getElementById("tm-still")) document.getElementById("tm-still").hidden = false;
     refresh();
     now = asked();
     var name = kept ? kept.step : form.dataset.open || form.dataset.start;

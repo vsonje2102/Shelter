@@ -4,7 +4,7 @@
 <section id="tr-kept" class="card" data-trip="{{ trip.key }}" hidden></section>
 <div class="wide"><div>
 <section class="card">
-  <div class="line"><h1>{% named trip.place %}</h1><span class="tag {{ card.tag }}">{% word "state" trip.state %}</span></div>
+  <div class="line name"><h1>{% named trip.place %}</h1><span class="tag {{ card.tag }}">{% word "state" trip.state %}</span></div>
   <p>{% span trip.start trip.end %} · {% count "days" trip.days %} · {{ trip.number }}</p>
   <p>{% for name, state in travellers %}{{ name }}{% if state == "waiting" %} <span class="tag t-w">{{ w.state_asked }}</span>{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
   <p class="s">{% if trip.work %}{% named trip.work %}{% else %}{{ trip.purpose }}{% endif %}{% if trip.origin %} · {{ w.tm_from }}: {% named trip.origin %}{% endif %}</p>

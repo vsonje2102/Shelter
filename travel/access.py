@@ -7,6 +7,7 @@ Everybody comes in with their Shelter login; the entry on the staff list it is t
 - The manager: the first senior of whoever asked, who is not on the trip, answers. They see the trips of everybody below them.
 - Accounts (travel.Access) see every trip. After the manager approved they pay, check and settle.
 - Management (travel.Access) reads everything, and answers where nobody above the traveller can.
+- Whoever gave the approval that stands does not also pay, check or settle, as long as somebody else of accounts can.
 - Nobody answers, pays, checks or settles a trip they are on themselves. An accounts login without an entry on the staff list
   only reads, because the site cannot tell which trips are its own. Somebody who has left reads nothing.
 - Being a super user gives nothing here.
@@ -190,8 +191,12 @@ def away_today(day=None):
     return set(Away.objects.filter(first__lte=day, last__gte=day).values_list("person_id", flat=True))
 
 
+def can_sign_in(person):
+    return bool(person.is_active and person.user and person.user.is_active)
+
+
 def cannot_sign_in():
-    return set(Person.objects.filter(Q(user__isnull=True) | Q(user__is_active=False)).values_list("pk", flat=True))
+    return set(Person.objects.filter(Q(is_active=False) | Q(user__isnull=True) | Q(user__is_active=False)).values_list("pk", flat=True))
 
 
 def chain(trip, tree=None):
@@ -257,7 +262,26 @@ def may_take_back(viewer, trip):
 
 
 def acts_for_accounts(viewer, trip):
-    return bool(viewer.accounts and viewer.person and not is_own(viewer, trip))
+    return bool(viewer.accounts and viewer.person and not is_own(viewer, trip) and not leaves_it(viewer, trip))
+
+
+def gave_approval(viewer, trip):
+    """Whether the approval that the trip runs on is theirs."""
+    gave = trip.events.filter(what="approved").last() if trip.approved_at else None
+    return bool(gave and (viewer.person and gave.person_id == viewer.person.pk or gave.login == viewer.login))
+
+
+def leaves_it(viewer, trip):
+    """Approved by this viewer, and somebody else of accounts can do the rest: one person alone never lets money go out."""
+    if not gave_approval(viewer, trip):
+        return False
+    others = [Viewer(user.appraisal_person, user) for user in accounts_people() if user.pk != viewer.user.pk and hasattr(user, "appraisal_person")]
+    return any(not is_own(one, trip) for one in others)
+
+
+def may_send_for(viewer, trip):
+    """Accounts sends the expenses of somebody who cannot sign in any more: they left, or their login is off."""
+    return trip.state in c.WRITING and not can_sign_in(trip.holder) and acts_for_accounts(viewer, trip)
 
 
 def accounts_people():
@@ -271,6 +295,9 @@ def management_people():
 
 # ---------------------------------------------------------------- guards
 
+FORMS = ("ask", "trip_edit", "days", "people", "team_money")      # where something was typed: back to the same page after signing in
+
+
 def wants_json(request):
     return request.path.endswith(".json")
 
@@ -279,7 +306,8 @@ def refuse(request):
     """Nobody is signed in: Shelter's login page, which leads back here."""
     if wants_json(request):
         return JsonResponse({"error": "signed_out"}, status=401)
-    return redirect_to_login(request.get_full_path() if request.method == "GET" else reverse("travel:home"))
+    stays = request.method == "GET" or request.resolver_match.url_name in FORMS
+    return redirect_to_login(request.get_full_path() if stays else reverse("travel:home"))
 
 
 def has_nul(request):

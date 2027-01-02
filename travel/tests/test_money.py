@@ -228,19 +228,26 @@ class RandomTrips(Case):
             return
         who, one = self.as_("gauri"), self.key_of(kept.person)
         before, paid_out = totals(trip).paid, self.paid_out()
-        new = self.approved(by=one, others=(), start=self.today - ONE * 40, days=2, amount=kept.amount + 100)
+        part = kept.amount if seed % 2 else (kept.amount / 3).quantize(Decimal("0.01")) or kept.amount
+        new = self.approved(by=one, others=(), start=self.today - ONE * 40, days=2, amount=part + 100)
         new = trips.pay(who, new, new.version, 100, self.today, c.UPI, use=[kept.pk])
         found = totals(new)
-        self.assertEqual((found.paid, found.to_pay, totals(trip).paid, totals(trip).open), (kept.amount + 100, 0, before, 0), seed)
+        self.assertEqual((found.paid, found.to_pay, totals(trip).paid, totals(trip).open), (part + 100, 0, before, 0), seed)
         self.assertEqual(self.paid_out(), paid_out + 100, seed)
-        self.assertNotIn(kept, trips.kept_for(kept.person))
+        left = kept.amount - part
+        self.assertEqual([row.left for row in trips.kept_for(kept.person) if row == kept], [left] if left else [])
+        if left:
+            sums = totals(trip).balance, totals(trip).open
+            settling.kept_back(who, trip, self.fresh(trip).version, kept.pk, left, self.today, c.CASH)
+            self.assertEqual((self.paid_out(), totals(trip).balance, totals(trip).open), (paid_out + 100 - left,) + sums, seed)
+            self.assertNotIn(kept, trips.kept_for(kept.person))
 
     def paid_out(self):
         """What really left Shelter's account, minus what came back."""
         sums = {kind: Decimal(0) for kind, _ in c.MONEY_KINDS}
         for row in Money.objects.filter(struck_at__isnull=True):
             sums[row.kind] += row.amount
-        return sums[c.ADVANCE] + sums[c.TO_STAFF] - sums[c.BACK]
+        return sums[c.ADVANCE] + sums[c.TO_STAFF] - sums[c.BACK] - sums[c.LATER]
 
 
 class Parts(Case):

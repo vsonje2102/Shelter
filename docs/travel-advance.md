@@ -17,8 +17,8 @@ settle the rest. In simple English and Marathi, on a phone or a computer. App: `
 - **One login.** Only the Shelter username and password open travel. A link in a mail leads to the login page and then to the trip.
 - **Somebody without a login** gets one under Staff appraisal > People > Make logins. It is in the group **Appraisal only** and opens the appraisal and
   travel, nothing else of the site (`appraisal/middleware.py`). The group keeps its name; never rename or delete it.
-- **Somebody who leaves**: finish their trips first, because only they can send their expenses (on a team trip accounts can pass the advance on). Then switch the
-  login off and mark the entry on the staff list as not active. Old trips stay in the reports.
+- **Somebody who leaves**: finish their trips first if possible. Then switch the login off and mark the entry on the staff list as not active. If they still hold an advance, accounts
+  sends the expenses for them ("Send for them", only while the holder cannot sign in) or passes the advance on to somebody else of the trip. Old trips stay in the reports.
 
 `travel/access.py` is the only place that decides who may see and do what. Every page and file asks there.
 
@@ -34,6 +34,8 @@ settle the rest. In simple English and Marathi, on a phone or a computer. App: `
   for them. If everybody with access is lost, mark their entries on the staff list as not active and use the command again.
 - Tie every login of accounts to its entry on the staff list. Without one it only reads, because the site cannot tell which trips are its own.
 - Nobody answers, pays, checks or settles a trip they are on. So at least two people of accounts need access.
+- Whoever gave the approval that stands for a trip does not pay, check or settle it either, as long as somebody else of accounts with a login can. Where nobody else can, it is allowed and the
+  history says so.
 
 ## A trip, step by step
 
@@ -54,6 +56,10 @@ settle the rest. In simple English and Marathi, on a phone or a computer. App: `
   advance has to come back or is kept for the next trip.
 - **Without an answer** a request closes after 5 days, and so does one where a change was asked for and never came. An approved trip never closes by itself.
 - **Without an advance**: ask for ₹0. After the approval the expenses are added, and what is accepted is paid.
+- **The last line closes the trip**, so it is shown once more before it is saved. A closed trip only gets corrections.
+- **Finished checking too early**: accounts opens the check again with a reason, as long as the trip is not closed, the approval stands and no money is noted after the check. Every expense keeps its mark.
+- **Kept money** belongs to the person, not to one trip. It is used in parts: for the next advance, or when Shelter has to pay at the end of a trip; what is over stays kept. If it is given back after its trip
+  was closed, accounts notes that on the closed trip. This is a line of its own (`later`) that changes no sum of the trip. `money.with_left` says what is left.
 - **Two people at the same moment**: whoever presses second is asked to look again. Nothing is done twice.
 
 ### Teams
@@ -72,7 +78,7 @@ counts after the yes, and accounts cannot finish before the answer. One more per
 
 The form asks for a photo first: of the bill or, without a bill, of the UPI screenshot or the signed cash voucher. After the photo it asks whether the original paper is attached
 after printing; "No" is chosen already. This is not asked for a screenshot or where only a PDF was given. Under "I cannot take a photo now" the photo can come later (the expense
-says "Photo is missing", and the trip is not sent without it), or only the original paper is given. When the language is changed while an expense is written, its photos stay. When a small phone closes the page while its camera is open, the answers of a new form are there again (the photo has to be taken once more).
+says "Photo is missing", and the trip is not sent without it), or only the original paper is given. When the language is changed while an expense is written, its photos stay. When a small phone closes the page while its camera is open, the answers of a new form are there again (the photo has to be taken once more). The same holds for somebody whose sign-in ended while they asked for an advance: after signing in again the form opens with their answers, and only for the same person.
 
 - **Photo**: turned upright, made smaller and written anew, so the place and anything else the phone put beside the picture is gone. In the report it is never cut
   or stretched. Plus and minus make it bigger or smaller, with a warning where it gets hard to read.
@@ -99,7 +105,7 @@ style sheets. After a change, look at a page as a copier shows it: `convert page
 
 - **No bill**: marked in yellow everywhere, in the reports also with a border and a thick line at the side. A UPI screenshot or a signed cash voucher can be given instead, or nothing; accounts decides.
 - The team and accounts can change sizes until the trip is finished.
-- Accounts notes when a paper has come. Setting "The original of every bill has to come": for all bills, not only those that the team wants to attach.
+- Accounts notes when a paper has come. Setting "The original of every bill has to come": for all bills, not only those that the team wants to attach. The form then picks Yes for the original and says that No is only for a bill without paper.
 - Accounts is warned about the same file, a photo that looks the same, the same day and amount, and a payment number used twice.
 
 ## Mails
@@ -112,8 +118,8 @@ Managers and accounts are named by their role. No bill and no payment number is 
 | What happened | To | CC |
 | --- | --- | --- |
 | Asked, asked again, more days, one more person, request taken back by the team | Who may answer now | Accounts, everybody on the trip |
-| Approved, not approved, change asked, approval taken back, answers on days and people, paid, checked, settled, finished, corrected, closed without an answer | Everybody on the trip, the holder first | Manager, accounts |
-| Expenses sent, or sent again | Accounts | Manager, everybody on the trip |
+| Approved, not approved, change asked, approval taken back, answers on days and people, paid, checked, check opened again, settled, finished, corrected, kept money given back, closed without an answer | Everybody on the trip, the holder first | Manager, accounts |
+| Expenses sent, sent again, or sent by accounts for somebody who cannot sign in | Accounts | Manager, everybody on the trip |
 | Reminder to answer | Who may answer now, the next level too | Everybody on the trip, accounts |
 | Reminder about the expenses | Holder | The others on the trip, manager, accounts |
 
@@ -170,7 +176,8 @@ Also there: cities, work with its project and donor, and days on which a manager
 
 For accounts and management, on screen and as Excel: a person, a city, a project, a donor, months; each trip and expense; the eight types; team trips; advances not settled; money to give back or pay; no bill or rejected;
 papers that have not come; money kept for a next trip; and rows for Tally, with debit and credit: what was
-spent goes from the ledger "Travel advance" to its type, a payment from Bank or Cash to "Travel advance". All rows together leave there what is still open. A person's total is their own DA and an equal part of what was spent for them, so nothing is counted twice. Each trip has a PDF with its bills and an Excel
+spent goes from the ledger "Travel advance" to its type, a payment from Bank or Cash to "Travel advance". All rows together leave there what is still open. Once a month accounts picks the month and "Only trips closed in these dates"; the reference of a row never changes, so a row that was entered before is found again.
+"Advances not settled" and the kept money can be asked **as on** an earlier day, for example 31 March: every line of money counts on its own day; a trip whose check was finished by then counts with its open balance, any other with the whole advance. A person's total is their own DA and an equal part of what was spent for them, so nothing is counted twice. Each trip has a PDF with its bills and an Excel
 in the layout of the old settlement sheet.
 
 ## Setting up a server
@@ -188,8 +195,9 @@ in the layout of the old settlement sheet.
 8. `BASE_APP_URL` must be the public address of the site, because the button in the mails uses it. `DEFAULT_FROM_EMAIL` in `local_settings.py` is the address the mails leave from.
    `EMAIL_TIMEOUT` is 30 seconds unless `local_settings.py` says otherwise, so a mail server that does not answer holds nothing for long. Look at Settings > People for who has no mail id yet.
 9. The report needs the PDF service: `PDF_SERVICE_URL`, `PDF_FETCH_URL` and `PDF_SECRET_KEY`.
-10. Accounts fills in the rates from Excel, the work with its projects and donors, and looks through the settings.
-11. Make logins for those who have none. Try one trip of two people from the request to the end before everybody starts.
+10. Advances that are open in the old sheet: whoever has the money asks for the trip with its true days (how far back is set under Settings > Rules), the manager approves, accounts notes the payment with its real date.
+11. Accounts fills in the rates from Excel, the work with its projects and donors, and looks through the settings.
+12. Make logins for those who have none. Try one trip of two people from the request to the end before everybody starts.
 
 Bills lie under `media/travel_bills`, about 300 KB a photo: 50 trips a month with 10 bills each take about 2 GB a year. Check the free space, and put the folder into
 the backup. On a full disk an expense with a photo is not saved, and the phone keeps it.

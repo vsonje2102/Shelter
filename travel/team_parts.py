@@ -17,7 +17,8 @@ from travel.services.refused import Refused
 from travel.words_events import line as event_line
 
 TAG = {c.ASKED: "t-w", c.CHANGE: "t-b", c.FIX: "t-b", c.REJECTED: "t-b", c.ENDED: "t-b", c.SENT: "t-w", c.SETTLE: "t-w"}
-MONEY_WORDS = {c.ADVANCE: "tm_paid_on", c.BROUGHT: "tm_brought", c.BACK: "tm_money_back", c.KEPT: "tm_money_kept", c.TO_STAFF: "tm_money_staff"}
+MONEY_WORDS = {c.ADVANCE: "tm_paid_on", c.BROUGHT: "tm_brought", c.BACK: "tm_money_back", c.KEPT: "tm_money_kept", c.TO_STAFF: "tm_money_staff",
+               c.LATER: "tm_money_later"}
 TO_ANSWER = (c.OPEN, c.SENT, c.FIX, c.SETTLE, c.CLOSED)     # money in the team is confirmed until the end
 
 
@@ -152,7 +153,12 @@ def counted(viewer, place, origin, start, end, people, language, trip=None):
     found, texts = rates.estimate(origin, place, start, end, people, taken), words.words(language)
     lines = []
     for person, days, rate, amount in found["da"]:
-        more = texts["tm_no_rate"] if rate is None else words.say(language, "tm_line_days", days=days_words(days, language), rate=words.rupees(rate))
+        if not days and any(one == person.pk for one, _ in taken):
+            more = texts["tm_days_elsewhere"]
+        elif rate is None:
+            more = texts["tm_no_rate"]
+        else:
+            more = words.say(language, "tm_line_days", days=days_words(days, language), rate=words.rupees(rate))
         lines.append({"name": words.say(language, "tm_line_da", name=name_of(person, viewer, language)), "more": more,
                       "amount": words.rupees(amount) if rate is not None else "–"})
     for code in ("fare", "hotel", "local"):
@@ -238,8 +244,14 @@ def da_rows(viewer, found, language):
 
 def team_money(viewer, trip, found, language):
     """Everybody but the holder: what they should have, what they have, and what is still open between them and the holder."""
-    return [{"line": line, "name": name_of(line.person, viewer, language), "gets": max(-line.left, c.ZERO), "gives": max(line.left, c.ZERO)}
-            for line in found.team if line.person.pk != trip.holder_id]
+    rows = []
+    for line in found.team:
+        if line.person.pk == trip.holder_id:
+            continue
+        name = ("tm_gets" if line.left < 0 else "tm_gives") + ("_you" if _is_me(line.person, viewer) else "")
+        rows.append({"line": line, "name": name_of(line.person, viewer, language), "gets": max(-line.left, c.ZERO), "gives": max(line.left, c.ZERO),
+                     "text": words.say(language, name, name=line.person.name, amount=words.rupees(abs(line.left))) if line.left else ""})
+    return rows
 
 
 def handovers(viewer, found, language):

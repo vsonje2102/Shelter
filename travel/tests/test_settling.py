@@ -2,9 +2,11 @@
 
 from decimal import Decimal
 
+from django.db import IntegrityError, transaction
+
 from travel import constants as c
 from travel.models import Correction, Money
-from travel.services import settling, trips
+from travel.services import expenses, settling, trip_report, trips
 from travel.services.money import totals
 from travel.tests.support import ONE, Case
 from verification.models import AppendOnlyError
@@ -86,10 +88,93 @@ class Settling(Case):
         other = self.next_trip("rohit", amount=12000)
         self.refused("changed", trips.pay, self.as_("gauri"), other, other.version, 100, self.today, c.BANK, reason="part_now", use=[kept.pk])
 
-    def test_more_kept_than_the_next_advance_is_refused(self):
-        kept = self.settle(self.due(), c.KEPT, 10600).money.get(kind=c.KEPT)
-        small = self.next_trip(amount=10000)
-        self.refused("amount_most", trips.pay, self.as_("gauri"), small, small.version, 0, self.today, "", use=[kept.pk])
+    def left(self, key="kavya"):
+        return [row.left for row in trips.kept_for(self.people[key])]
+
+    def test_more_kept_than_the_next_advance_is_used_in_parts(self):
+        first, who = self.settle(self.due(), c.KEPT, 10600), self.as_("gauri")
+        kept, small = first.money.get(kind=c.KEPT), self.next_trip(amount=10000)
+        self.refused("amount_most", trips.pay, who, small, small.version, 10000, self.today, c.BANK, use=[kept.pk])
+        small = trips.pay(who, small, small.version, 0, self.today, "", use=[kept.pk])
+        self.assertEqual((totals(small).paid, totals(small).to_pay, self.left()), (10000, 0, [600]))
+        other = self.next_trip(ago=40, amount=5000)
+        other = trips.pay(who, other, other.version, 4500, self.today, c.BANK, use=[kept.pk])
+        self.assertEqual((totals(other).paid, self.left(), totals(first).open), (5000, [100], 0))
+        line = other.money.get(kind=c.BROUGHT)
+        self.refused("state", trips.strike, who, first, first.version, kept.pk, "wrong")
+        other = trips.strike(who, other, other.version, line.pk, "Not this one")
+        self.assertEqual(self.left(), [600])
+        said, = [row["what"] for row in trip_report.data(first)["money"] if row["kind"] == c.KEPT]
+        self.assertEqual(said, "Kept by Kavya Example for the next trip, ₹10,000 used on {}".format(small.number))
+
+    def test_a_line_that_uses_kept_money_always_says_which(self):
+        trip = self.paid()
+        for more in (dict(kind=c.BROUGHT), dict(kind=c.ADVANCE, source=trip.money.get())):
+            with self.assertRaises(IntegrityError), transaction.atomic():
+                Money.objects.create(trip=trip, person=trip.holder, amount=5, day=self.today, noted_by="x", **more)
+
+    def test_shelter_has_to_pay_and_the_holder_still_keeps_money(self):
+        first, who = self.settle(self.due(), c.KEPT, 10600), self.as_("gauri")
+        kept = first.money.get(kind=c.KEPT)
+        trip = self.next_trip(amount=0)
+        self.spend(trip, amount=300)
+        trip = self.checked(self.sent(trip))
+        owed = -totals(trip).open
+        self.assertEqual(owed, 1400)
+        gives = self.due(start=self.today - ONE * 50)
+        self.refused("nothing_to_pay", settling.settle_with_kept, who, gives, gives.version, kept.pk)
+        self.refused("changed", settling.settle_with_kept, who, trip, trip.version, 0)
+        trip = settling.settle_with_kept(who, trip, trip.version, kept.pk)
+        self.assertEqual((trip.state, totals(trip).open, totals(trip).paid, self.left(), totals(first).open), (c.CLOSED, 0, owed, [10600 - owed], 0))
+        self.assertIn("₹1,400 that Kavya Example had kept from an earlier trip was used.", trip_report.data(trip)["closing"])
+
+    def test_kept_money_comes_back_after_the_trip_is_closed(self):
+        trip, who = self.settle(self.due(), c.KEPT, 10600), self.as_("gauri")
+        kept, before = trip.money.get(kind=c.KEPT), vars(totals(trip))
+        names = ("paid", "spent", "balance", "open", "given_back", "to_staff", "pending")
+        sums = [getattr(totals(trip), name) for name in names]
+        back = lambda amount, day=self.today, way=c.UPI, by="gauri": settling.kept_back(  # noqa: E731
+            self.as_(by), trip, self.fresh(trip).version, kept.pk, amount, day, way, "U7")
+        self.refused("not_yours", back, 600, by="kavya")
+        self.refused("amount_most", back, 10601)
+        self.refused("amount_most", back, 0)
+        self.refused("day_ahead", back, 600, day=self.today + ONE)
+        self.refused("way", back, 600, way="")
+        trip = back(600)
+        self.assertEqual((trip.state, self.left(), trip.events.last().what), (c.CLOSED, [10000], "kept_back"))
+        self.assertEqual([getattr(totals(trip), name) for name in names], sums)
+        self.assertEqual(list(totals(trip).lines), list(before["lines"]))
+        self.assertIn("₹600 given back on", next(row["what"] for row in trip_report.data(trip)["money"] if row["kind"] == c.KEPT))
+        trip = trips.strike(who, trip, trip.version, trip.money.get(kind=c.LATER).pk, "Another person")
+        self.assertEqual((trip.state, self.left()), (c.CLOSED, [10600]))
+        back(10600)
+        self.assertEqual(self.left(), [])
+        self.refused("changed", back, 1)
+
+    def test_the_check_is_opened_again(self):
+        trip, who = self.due(), self.as_("gauri")
+        marks = [one.state for one in trip.expenses.all()]
+        self.refused("words", settling.check_again, who, trip, trip.version, " ")
+        self.refused("not_yours", settling.check_again, self.as_("deepak"), trip, trip.version, "Wrong bill")
+        trip = settling.check_again(who, trip, trip.version, "B1 is not for this trip")
+        self.assertEqual((trip.state, trip.checked_at, [one.state for one in trip.expenses.all()]), (c.SENT, None, marks))
+        self.assertEqual((trip.events.last().what, trip.events.last().mail.trip), ("check_again", trip))
+        self.refused("checking", expenses.pull_back, self.as_("kavya"), trip, trip.version)
+        one = trip.expenses.get()
+        expenses.unjudge(who, one)
+        one.refresh_from_db()
+        expenses.judge(who, one, one.version, False, "not_clear")
+        trip = settling.finish(who, self.fresh(trip), self.fresh(trip).version)
+        self.assertEqual((trip.state, totals(trip).open), (c.SETTLE, 11800))
+
+    def test_not_opened_again_once_money_is_noted_or_the_approval_is_gone(self):
+        trip, who = self.settle(self.due(), c.BACK, 600), self.as_("gauri")
+        self.refused("settled_partly", settling.check_again, who, trip, trip.version, "Look again")
+        trip = trips.strike(who, trip, trip.version, trip.money.get(kind=c.BACK).pk, "Not yet")
+        self.assertEqual(settling.check_again(who, trip, trip.version, "Look again").state, c.SENT)
+        gone = self.paid(start=self.today - ONE * 50)
+        gone = trips.take_back(who, gone, gone.version, "cancelled")
+        self.refused("state", settling.check_again, who, gone, gone.version, "Look again")
 
     def test_a_struck_use_gives_the_kept_money_free_again(self):
         first = self.settle(self.due(), c.KEPT, 10600)

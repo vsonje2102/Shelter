@@ -4,5 +4,5 @@
 {% if found.no_bill %}<p class="line"><span class="tag t-w">{{ w.tm_no_bill_sum }}</span><span>{{ found.no_bill|rupees }}</span></p>{% endif %}
 {% if found.refused %}<p class="line"><span>{{ w.tm_rejected_sum }}</span><s>{{ found.refused|rupees }}</s></p>{% endif %}
 <p class="line"><span>{{ w.tm_got }}</span><span>{{ found.paid|rupees }}</span></p>
-{% if found.open > 0 %}<p class="say">{{ w.tm_give_back }}: <span class="money">{{ found.open|rupees }}</span></p>{% elif found.open < 0 %}<p class="say warn">{{ w.tm_you_get }}: <span class="money">{{ owed|rupees }}</span></p>{% else %}<p class="say">{{ w.tm_even }}</p>{% endif %}
+{% if trip.state == "approved" %}{# the advance comes first #}{% elif found.open > 0 %}<p class="say">{% if on_the_way %}{{ w.tm_left_over }}{% else %}{{ w.tm_give_back }}{% endif %}: <span class="money">{{ found.open|rupees }}</span></p>{% elif found.open < 0 %}<p class="say warn">{{ w.tm_you_get }}: <span class="money">{{ owed|rupees }}</span></p>{% else %}<p class="say">{{ w.tm_even }}</p>{% endif %}
 </section>

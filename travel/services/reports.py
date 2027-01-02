@@ -10,8 +10,9 @@ from appraisal.models import Person
 from travel import constants as c
 from travel import words
 from travel.models import Correction, Expense, Money, Place, Setup, Traveller, Trip, Work
+from travel.services.money import with_left
 from travel.services.report_pieces import (
-    ACCEPTED, CORRECTION, DA, EXPENSE, EXPENSE_DAY, GONE, LAST_DAY, REJECTED, WAITING, WITHOUT, Sums, between, correction_piece,
+    ACCEPTED, AS_ON, CORRECTION, DA, EXPENSE, EXPENSE_DAY, GONE, LAST_DAY, REJECTED, WAITING, WITHOUT, Sums, between, correction_piece,
     counted_days, inside, month_of, pieces_of, plain, totals_of, with_person)
 from travel.services.trips import due_day
 
@@ -404,19 +405,31 @@ class Reports:
         return self._load(rows.filter(holder=self.f.person) if self.f.person else rows, person=False).values()
 
     def advances(self):
-        """Advances that are not settled: who holds how much, since when, and whether the expenses are late."""
-        due, rows = {}, []
-        for found in self._open((c.OPEN, c.SENT, c.FIX, c.SETTLE), "advances"):
-            trip = found.trip
-            if not found.paid or trip.state == c.SETTLE and found.open <= 0:
+        """Advances that were not settled on a day, usually today: who had how much, since when, and whether the expenses were late.
+
+        Every line of money counts on its own day. What was spent counts once accounts had finished checking by then, so the
+        position on 31 March stays the same when it is asked for again in May."""
+        on, due, rows = self.f.on or self.today, {}, []
+        trips = Trip.objects.filter(between("end", *self.f.dates("advances")), ~Q(state=c.CLOSED) | Q(closed_at__date__gt=on),
+                                    pk__in=Money.objects.filter(kind__in=(c.ADVANCE, c.BROUGHT), struck_at__isnull=True, day__lte=on).values("trip"))
+        for found in self._load(trips.filter(holder=self.f.person) if self.f.person else trips, person=False).values():
+            trip, until = found.trip, [row for row in found.money if row.day <= on]
+            paid = [row for row in until if row.kind in (c.ADVANCE, c.BROUGHT)]
+            back = sum((row.amount for row in until if row.kind == c.BACK or row.kind == c.KEPT and row.confirmed_at), c.ZERO)
+            staff = sum((row.amount for row in until if row.kind == c.TO_STAFF), c.ZERO)
+            checked = trip.checked_at is not None and timezone.localdate(trip.checked_at) <= on
+            advance = sum(row.amount for row in paid)
+            holds = advance - (found.spent if checked else 0) - back + staff
+            if holds <= 0:
                 continue
             if trip.end not in due:
                 due[trip.end] = due_day(trip)
-            late = trip.state in (c.OPEN, c.FIX) and self.today > due[trip.end]
-            since = min(row.day for row in found.money if row.kind in (c.ADVANCE, c.BROUGHT))
-            rows.append(Row(mark="nb" if late else "", holder=self.names[trip.holder_id], since=since, end=trip.end, after=self.after(trip.end),
-                            due_day=due[trip.end], advance=found.paid, spent=found.spent, holds=max(found.open, c.ZERO),
-                            late=self.w["rp_late"] if late else "", state=self.state(trip), **self.where(trip)))
+            sent = trip.sent_at is not None and timezone.localdate(trip.sent_at) <= on and not (on == self.today and trip.state in c.WRITING)
+            late = not sent and on > due[trip.end]
+            state = self.state(trip) if on == self.today else self.w["rp_state_settle" if checked else "check_new"]
+            rows.append(Row(mark="nb" if late else "", holder=self.names[trip.holder_id], since=min(row.day for row in paid), end=trip.end,
+                            after=max((on - trip.end).days, 0), due_day=due[trip.end], advance=advance, spent=found.spent if checked else None,
+                            holds=holds, late=self.w["rp_late"] if late else "", state=state, **self.where(trip)))
         return [Table("advances", self.w["rp_k_advances"], self.cols("trip holder city -project since end after due_day advance spent holds late state"), rows)]
 
     def settle(self):
@@ -448,15 +461,18 @@ class Reports:
         return [Table("papers", self.w["rp_k_papers"], self.cols("trip no day payer city -project what head amount end after state"), rows)]
 
     def kept(self):
-        """Money that people kept for their next trip and have not used. Its own day counts."""
-        used = Money.objects.filter(source__isnull=False, struck_at__isnull=True).values("source")
+        """What is left of the money that people kept for their next trip, today or on another day. Its own day counts."""
+        on = self.f.on or self.today
         found = Money.objects.filter(between("day", *self.f.dates("kept")), self.f.of_trip("trip__"), kind=c.KEPT, struck_at__isnull=True,
-                                     confirmed_at__isnull=False)
+                                     confirmed_at__isnull=False, day__lte=on)
         if self.f.person:
             found = found.filter(person=self.f.person)
-        rows = [Row(person=self.names[row.person_id], since=row.day, ago=self.after(row.day), amount=row.amount, **self.where(row.trip))
-                for row in found.exclude(pk__in=used).select_related("trip__place", "trip__work").order_by("day", "id")]
-        return [Table("kept", self.w["rp_k_kept"], self.cols("person trip city project since ago amount"), rows)]
+        rows = []
+        for row in with_left(found.select_related("trip__place", "trip__work").order_by("day", "id"), on):
+            where = self.where(row.trip)
+            where["links"]["amount"] = ("kept", row.trip.key)
+            rows.append(Row(person=self.names[row.person_id], since=row.day, ago=(on - row.day).days, amount=row.left, **where))
+        return [Table("kept", self.w["rp_k_kept"], self.cols("person trip city project since ago amount"), rows, note=self.w["rp_n_kept"])]
 
     # ------------------------------------------------------------ Tally
 
@@ -480,10 +496,12 @@ class Reports:
                                     "Correction: " + row.reason))
             if row.way:     # money moved too
                 rows.append(self._paid(row.trip, "K{}P".format(row.pk), row, row.amount > 0, "Money for a correction"))
-        said = {c.ADVANCE: "Advance", c.TO_STAFF: "Balance paid to staff", c.BACK: "Balance given back"}
-        paid = Money.objects.filter(Q(trip__in=list(found)) if self.f.closed else mine, kind__in=said, struck_at__isnull=True)
+        said = {c.ADVANCE: "Advance", c.TO_STAFF: "Balance paid to staff", c.BACK: "Balance given back", c.LATER: "Kept money given back"}
+        # Kept money that came back after its trip was closed counts on its own day, like a correction: that month is still to be entered.
+        paid = Money.objects.filter(Q(trip__in=list(found)) & ~Q(kind=c.LATER) | mine & Q(kind=c.LATER) if self.f.closed else mine,
+                                    kind__in=said, struck_at__isnull=True)
         for row in paid.select_related("trip__place", "trip__work"):
-            rows.append(self._paid(row.trip, "P{}".format(row.pk), row, row.kind != c.BACK, said[row.kind]))
+            rows.append(self._paid(row.trip, "P{}".format(row.pk), row, row.kind not in (c.BACK, c.LATER), said[row.kind]))
         rows.sort(key=lambda row: (row.values["day"], row.values["ref"]))
         columns = self.cols("ref day voucher debit credit cost_centre donor amount person way number narration")
         totals = [Total(name, {"voucher": name}) for name in ("Journal", "Payment", "Receipt")]
@@ -520,6 +538,12 @@ def choices(language):
 
 
 def dates_in_words(filters, language, kind=""):
+    if kind in AS_ON and filters.on:
+        return "{}. {}".format(words.say(language, "rp_as_on_day", day=words.day_words(filters.on, language)), _between_words(filters, language, kind))
+    return _between_words(filters, language, kind)
+
+
+def _between_words(filters, language, kind):
     first, last = filters.dates(kind)
     a, b = (words.day_words(day, language) if day else "" for day in (first, last))
     return words.say(language, "rp_span" if a and b else "rp_since_day" if a else "rp_until_day" if b else "rp_dates_all", a=a, b=b)
@@ -542,7 +566,9 @@ def notes(filters, kind, language):
         return [w["rp_d_kept"]]
     if kind == "tally":
         return [w["rp_d_closed" if filters.closed else "rp_d_tally"]]
-    if kind in ("advances", "settle"):
+    if kind == "advances":
+        return [w["rp_d_as_on"], w["rp_d_end"]]
+    if kind == "settle":
         return [w["rp_d_open"]]
     checked = w["rp_n_waiting" if filters.waiting else "rp_n_checked"]
     if kind in ("papers", "team"):

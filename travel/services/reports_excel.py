@@ -20,7 +20,7 @@ from openpyxl.worksheet.properties import PageSetupProperties
 
 from travel import words
 from travel.services import reports as numbers
-from travel.services.report_pieces import OPEN_KINDS
+from travel.services.report_pieces import AS_ON, OPEN_KINDS
 from travel.services.reports import COUNT, DAY, MONEY, MONTH, TEXT
 
 GREY, BLUE, YELLOW, INK, WHITE = "545454", "8FB8EE", "F5C518", "2B2B2B", "FFFFFF"
@@ -306,4 +306,6 @@ def book(filters, kind, language, maker):
     report.book.book.active = 0
     first, last = filters.dates(kind)
     dates = "-to-".join(day.isoformat() for day in (first, last) if day) or timezone.localdate().isoformat()
+    if kind in AS_ON and filters.on:
+        dates = "as-on-" + filters.on.isoformat()
     return "travel-{}-{}.xlsx".format(kind, dates), report.book.saved()

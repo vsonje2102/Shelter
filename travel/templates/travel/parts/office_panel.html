@@ -1,13 +1,15 @@
 {% load donor_card travel_tags %}{# What the manager and accounts do on a trip: office_parts.context. Each form goes to office_views.office_act. #}
 {% if office.any %}<link rel="stylesheet" href="{% fresh_static "travel/office.css" %}"><script src="{% fresh_static "travel/office.js" %}" defer></script>
 {% with trip=office.trip found=office.found back="" no_reasons=office.no_reasons %}<div class="office" id="office" data-lost="{{ w.of_lost }}">
-{% if office.note == "no_person" %}<p class="say warn">{{ w.of_note_no_person }}</p>{% elif office.note == "own" %}<p class="say warn">{{ w.of_note_own }}</p>{% endif %}
+{% if office.note == "no_person" %}<p class="say warn">{{ w.of_note_no_person }}</p>{% elif office.note %}<p class="say warn">{% word "of_note" office.note %}</p>{% endif %}
 {% if office.stuck %}<p class="say bad">{{ w.of_stuck }}</p>{% elif office.first %}<section class="card"><p>{{ w.of_first }}</p><p class="s">{{ w.of_can_answer }}: {{ office.first|join:", " }}</p></section>{% endif %}
 
 {% if office.question %}<section class="card" id="answer"><h2>{{ w.of_your_answer }}</h2>{% include "travel/office/question.html" with one=office.question %}</section>{% endif %}
 {% for one in office.extras %}<section class="card"><h2>{% if one.extra.kind == "days" %}{{ w.of_more_days }}{% else %}{{ w.of_one_more }}{% endif %}</h2>{% include "travel/office/question.html" %}</section>{% endfor %}
 
 {% if office.pay %}{% include "travel/office/pay.html" %}{% endif %}
+{% if office.send_for %}<section class="card" id="send-for"><h2>{{ w.of_send_for }}</h2><p>{% say "of_send_for_words" name=trip.holder.name %}</p>
+  {% if office.over %}<form method="post" action="{% url "travel:office_act" trip.key %}">{% include "travel/office/hidden.html" with act="send_for" %}<button class="btn">{{ w.of_send_for }}</button></form>{% endif %}</section>{% endif %}
 {% if office.before %}<section class="card"><h2>{{ w.of_not_right }}</h2><p class="s">{{ w.of_before_words }}</p>
   {% include "travel/office/why.html" with act="change" title=w.of_change codes=no_reasons look="two" %}{% include "travel/office/why.html" with act="reject" title=w.of_reject codes=no_reasons %}</section>{% endif %}
 
@@ -17,6 +19,7 @@
 
 {% if office.check %}{% include "travel/office/check.html" %}{% endif %}
 {% if office.settle %}{% include "travel/office/settle.html" %}{% endif %}
+{% if office.kept %}{% include "travel/office/kept.html" %}{% endif %}
 {% if office.papers %}{% include "travel/office/papers.html" %}{% endif %}
 {% if office.money %}{% include "travel/office/money.html" %}{% endif %}
 

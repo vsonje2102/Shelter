@@ -338,7 +338,8 @@ class Money(Dated):
     number = models.CharField("payment number", max_length=60, blank=True)
     reason = models.CharField(max_length=20, blank=True, help_text="Why less than approved was paid")
     note = models.CharField(max_length=300, blank=True)
-    source = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT, related_name="used_in", help_text="brought: the line of the earlier trip that kept it")
+    source = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT, related_name="used_in",
+                               help_text="brought, later: the line that kept the money. Together they never use more than it has")
     confirmed_at = models.DateTimeField(null=True, blank=True, help_text="kept by another person: they said yes")
     noted_by = models.CharField(max_length=150)
     struck_at = models.DateTimeField(null=True, blank=True)
@@ -347,7 +348,8 @@ class Money(Dated):
 
     class Meta:
         ordering = ("id",)
-        constraints = [models.UniqueConstraint(fields=["source"], condition=Q(struck_at__isnull=True, source__isnull=False), name="tr_kept_used_once"),
+        constraints = [models.CheckConstraint(check=Q(kind__in=c.USES, source__isnull=False) | ~Q(kind__in=c.USES) & Q(source__isnull=True),
+                                              name="tr_money_from_kept"),
                        models.CheckConstraint(check=Q(amount__gt=0), name="tr_money_above_zero")]
 
 

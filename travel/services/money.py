@@ -1,9 +1,13 @@
-"""Every sum of a trip, worked out in one place from what is stored. Nothing here is rounded to rupees: amounts are in paise."""
+"""Every sum of a trip, and what is left of money that was kept, worked out in one place from what is stored. Nothing here is rounded
+to rupees: amounts are in paise."""
 
 from collections import OrderedDict
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
+from django.db.models import Sum
+
 from travel import constants as c
+from travel.models import Money
 from travel.services.refused import Refused
 
 PAISA = Decimal("0.01")
@@ -102,6 +106,8 @@ class Totals:
         self.money = list(trip.money.filter(struck_at__isnull=True).select_related("person", "source__trip"))
         self.paid = self.given_back = self.to_staff = self.pending = c.ZERO
         for row in self.money:
+            if row.kind == c.LATER:
+                continue        # the trip was settled when the money was kept
             line = self.line(row.person)
             if row.kind in (c.ADVANCE, c.BROUGHT):
                 self.paid += row.amount
@@ -160,3 +166,19 @@ class Totals:
 
 def totals(trip):
     return Totals(trip)
+
+
+def with_left(rows, until=None):
+    """The lines of kept money among these that still have something. Each gets `left`: what no later trip used and nobody gave back
+    (until: up to this day)."""
+    rows = list(rows)
+    used = Money.objects.filter(source__in=rows, struck_at__isnull=True).order_by()
+    used = dict((used.filter(day__lte=until) if until else used).values_list("source").annotate(Sum("amount")))
+    for row in rows:
+        row.left = row.amount - used.get(row.pk, c.ZERO)
+    return [row for row in rows if row.left > 0]
+
+
+def uses_of(row):
+    """What became of a line of kept money, the oldest first."""
+    return list(row.used_in.filter(struck_at__isnull=True).select_related("trip"))

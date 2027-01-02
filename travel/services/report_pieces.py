@@ -27,6 +27,7 @@ WITHOUT = "-"                                  # a filter: trips without a proje
 ACCEPTED, WAITING, REJECTED, GONE = "accepted", "waiting", "rejected", "gone"   # gone: the approval was taken back
 EXPENSE, DA, CORRECTION = "expense", "da", "correction"
 OPEN_KINDS = ("advances", "settle", "papers", "kept")   # reports of what is open today: every date, until dates are picked
+AS_ON = ("advances", "kept")                   # of these, what was open on another day can be asked too
 
 
 # ---------------------------------------------------------------- many trips at once
@@ -111,7 +112,7 @@ class Filters:
     """What was picked. Dates that were never picked are this financial year, and every date for what is open today."""
 
     def __init__(self, first=None, last=None, picked=False, by=LAST_DAY, person=None, city=None, work=None, project="", donor="",
-                 waiting=False, closed=False):
+                 waiting=False, closed=False, on=None):
         if first and last and first > last:
             first, last = last, first
         if not picked:
@@ -119,6 +120,7 @@ class Filters:
         self.first, self.last, self.picked, self.by = first, last, picked, by
         self.person, self.city, self.work, self.project, self.donor = person, city, work, project, donor
         self.waiting, self.closed = waiting, closed
+        self.on = on if on and on < timezone.localdate() else None      # the position on an earlier day; None: today
 
     def dates(self, kind=""):
         return (None, None) if kind in OPEN_KINDS and not self.picked else (self.first, self.last)
@@ -131,7 +133,7 @@ class Filters:
         for name in ("person", "city", "work", "project", "donor"):
             found[name] = getattr(self, name)
         found["by"] = self.by if self.by != LAST_DAY else ""
-        found["waiting"], found["closed"] = self.waiting and 1, self.closed and 1
+        found["waiting"], found["closed"], found["on"] = self.waiting and 1, self.closed and 1, self.on
         found.update(changes)
         return urlencode([(name, value) for name, value in found.items() if value or name in ("from", "to")])
 
@@ -167,7 +169,7 @@ def chosen(query):
     found = {name: number(name) for name in ("person", "city", "work")}
     found.update({name: query.get(name, "").replace("\0", "").strip()[:140] for name in ("project", "donor")})
     return Filters(day("from"), day("to"), "from" in query or "to" in query, EXPENSE_DAY if query.get("by") == EXPENSE_DAY else LAST_DAY,
-                   waiting=query.get("waiting") == "1", closed=query.get("closed") == "1", **found)
+                   waiting=query.get("waiting") == "1", closed=query.get("closed") == "1", on=day("on"), **found)
 
 
 def between(field, first, last):

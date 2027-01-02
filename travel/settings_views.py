@@ -191,11 +191,12 @@ def upload(request, viewer, kind, back):
         context["plan"] = rates_excel.check(kind, rows, viewer)
         if not any(entry["problem"] for entry in context["plan"]):
             request.session[kept] = rows
-    plan = context.get("plan", ())
+    plan, heads = context.get("plan", ()), [heading for _, heading in rates_excel.COLUMNS[kind]]
     for entry in plan:
+        entry["named"] = list(zip(heads, entry["cells"]))
         entry["text"] = pages.why_not(entry["problem"], language) if entry["problem"] else ""
     return show(request, viewer, "excel.html", dict(
-        context, heads=[heading for _, heading in rates_excel.COLUMNS[kind]], bad=sum(bool(entry["problem"]) for entry in plan),
+        context, heads=heads, bad=sum(bool(entry["problem"]) for entry in plan),
         back_address=back, template_address="travel:{}_template".format(kind)))
 
 
@@ -329,7 +330,7 @@ def change_away(request, viewer):
 
 # ---------------------------------------------------------------- the guide
 
-GUIDE = ("way", "manager", "away", "accounts", "check", "settle", "people", "wrong", "set_up")
+GUIDE = ("way", "manager", "away", "accounts", "check", "settle", "tally", "people", "wrong", "set_up", "old")
 
 
 @office_views.office_page

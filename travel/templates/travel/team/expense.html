@@ -70,7 +70,7 @@
 
 <section class="card" id="original" data-step="original" data-if="has_bill=yes given=now|later pdf_only= or has_bill=no proof=voucher given=now|later pdf_only=" data-short="{{ w.tm_original_short }}" data-auto><h2>{{ w.tm_original_q }}</h2><p class="s plain-only">{{ w.tm_if_original }}</p>{% include "travel/team/error.html" with step="original" %}
   <div class="grid"><label class="pick"><input type="radio" name="original" value="yes"{% if v.original == "yes" %} checked{% endif %}><span>{{ w.yes }}</span></label><label class="pick"><input type="radio" name="original" value="no"{% if v.original != "yes" %} checked{% endif %}><span>{{ w.no }}</span></label></div>
-  <p class="s">{{ w.tm_original_hint }}</p>
+  <p class="{% if all_papers %}say{% else %}s{% endif %}">{% if all_papers %}{{ w.tm_original_all }}{% else %}{{ w.tm_original_hint }}{% endif %}</p>
 </section>
 
 <section class="card" id="paper" data-step="paper" data-if="has_bill=yes given=paper or has_bill=no proof=voucher given=paper or has_bill=yes given=now|later pdf_only= original=yes or has_bill=no proof=voucher given=now|later pdf_only= original=yes" data-short="{{ w.tm_paper }}" data-miss="{{ w.no_paper }}"><h2>{{ w.tm_paper_q }}</h2><p class="s plain-only">{{ w.tm_if_paste }}</p>{% include "travel/team/error.html" with step="paper" %}

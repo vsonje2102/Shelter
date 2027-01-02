@@ -9,6 +9,6 @@
 {% for name, value, most in texts %}<div class="of-rule"><label class="for" for="r-{{ name }}">{% word "of_rule" name %}</label><p class="s" id="w-{{ name }}">{% word "of_why" name %}</p>
   <input class="field" id="r-{{ name }}" name="{{ name }}" value="{{ value }}" maxlength="{{ most }}" aria-describedby="w-{{ name }}"></div>{% endfor %}
 <button class="btn">{{ w.save }}</button></form>
-{% if changes %}<section class="card"><h2>{{ w.of_changes }}</h2><div class="wide-table"><table><thead><tr><th>{{ w.of_when }}</th><th>{{ w.of_who }}</th><th>{{ w.of_what }}</th></tr></thead><tbody>
-{% for row in changes %}<tr><td>{{ row.at|date:"j.n.Y H:i" }}</td><td>{{ row.login }}</td><td>{% word "of_log" row.what %}<br><span class="s">{{ row.data.text }}</span></td></tr>{% endfor %}</tbody></table></div></section>{% endif %}
+{% if changes %}<section class="card"><h2>{{ w.of_changes }}</h2><div class="wide-table rows"><table><thead><tr><th>{{ w.of_when }}</th><th>{{ w.of_who }}</th><th>{{ w.of_what }}</th></tr></thead><tbody>
+{% for row in changes %}<tr><td>{{ row.at|date:"j.n.Y H:i" }}</td><td data-name="{{ w.of_who }}">{{ row.login }}</td><td data-name="{{ w.of_what }}"><span>{% word "of_log" row.what %}<br><span class="s">{{ row.data.text }}</span></span></td></tr>{% endfor %}</tbody></table></div></section>{% endif %}
 {% endblock %}

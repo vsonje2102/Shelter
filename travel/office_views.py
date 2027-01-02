@@ -13,7 +13,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from travel import access, office_parts, pages, words, words_events
 from travel import constants as c
-from travel.models import Away, Event, Extra, Person
+from travel.models import Away, Event, Extra, Person, Rate, Trip, Work
 from travel.services import addresses, expenses, mail, settling, trips, typed
 from travel.services.history import note
 from travel.services.money import totals
@@ -109,13 +109,14 @@ def accounts(request, viewer):
     rows = access.trips(viewer).prefetch_related("travellers__person")
     mine = viewer.person.pk if viewer.person else None
     lists = {name: [] for name in ("pay", "check", "settle", "team", "out", "asked", "stuck")}
-    today, back = timezone.localdate(), {}
+    today, back, gone = timezone.localdate(), {}, access.cannot_sign_in()
     for trip_id, at in Event.objects.filter(what="fix_asked", trip__state=c.FIX).order_by("id").values_list("trip_id", "at"):
         back[trip_id] = at
     live = list(rows.filter(state__in=c.LIVE).annotate(waiting=Count("extras", filter=Q(extras__state=c.WAITING), distinct=True)))
     sums = totals_of(trip for trip in live if trip.state not in c.REQUEST)
     for trip in live:
         row = {"trip": trip, "own": mine in {trip.maker_id, trip.holder_id} | {one.person_id for one in trip.travellers.all() if one.state != c.NOT_APPROVED}}
+        row["gone"] = trip.state in c.WRITING and trip.holder_id in gone
         if trip.pk in sums:
             row["found"] = sums[trip.pk]
         if trip.state in (c.APPROVED, c.OPEN) and row["found"].to_pay:
@@ -137,7 +138,7 @@ def accounts(request, viewer):
     return pages.page(request, viewer, "office/accounts.html", dict(
         found_by(request, rows), tab="accounts", today=today, lists=lists, pay_sum=sum((row["found"].to_pay for row in lists["pay"]), c.ZERO),
         parts=[(name, len(lists[name])) for name in ("pay", "check", "settle", "out", "team", "asked") + (("mails",) if lists["mails"] else ())],
-        without_mail=addresses.without_one()))
+        without_mail=addresses.without_one(), no_rates=not Rate.objects.exists(), no_works=not Work.objects.filter(is_active=True).exists()))
 
 
 def mails_not_sent(language):
@@ -311,6 +312,22 @@ def settle_each(viewer, trip, p):
                                   p.get("number-{}".format(person)), who).version
 
 
+def settle_with_kept(viewer, trip, p):
+    settling.settle_with_kept(viewer, trip, p.version, p.number("row"))
+
+
+def kept_back(viewer, trip, p):
+    settling.kept_back(viewer, trip, p.version, p.number("row"), p.amount(), p.day(), p.get("way"), p.get("number"))
+
+
+def check_again(viewer, trip, p):
+    settling.check_again(viewer, trip, p.version, p.get("text"))
+
+
+def send_for(viewer, trip, p):
+    expenses.send_for(viewer, trip, p.version)
+
+
 def pass_on(viewer, trip, p):
     person = p.person()
     trips.pass_on(viewer, trip, p.version, person, c.ZERO if person.pk == trip.holder_id else p.amount())
@@ -341,11 +358,14 @@ ACTS = {
     "fix": (ask_fix, "of_done_change", ""), "pay": (pay, "of_done_pay", ""), "strike": (strike, "of_done_strike", ""),
     "accept": (accept, "", "check"), "refuse": (refuse, "", "check"), "undo": (undo, "", "check"), "accept_all": (accept_all, "saved", "office"),
     "rate": (rate, "saved", ""), "finish": (finish, "of_done_finish", ""), "settle": (settle, "saved", ""), "settle_each": (settle_each, "saved", ""),
-    "pass_on": (pass_on, "of_done_pass", ""), "correct": (correct, "of_done_correct", ""), "paper": (paper, "", "papers"),
+    "settle_with_kept": (settle_with_kept, "saved", ""), "kept_back": (kept_back, "saved", "money"), "check_again": (check_again, "of_done_again", ""),
+    "send_for": (send_for, "of_done_sent_for", ""), "pass_on": (pass_on, "of_done_pass", ""),
+    "correct": (correct, "of_done_correct", ""), "paper": (paper, "", "papers"),
     "papers": (papers, "saved", "papers"),
 }
 CHECKS = ("accept", "refuse", "undo")
-PAYS = ("pay", "settle", "settle_each", "correct")
+PAYS = ("pay", "settle", "settle_each", "settle_with_kept", "kept_back", "correct")
+SETTLES = ("settle", "settle_each", "settle_with_kept")
 
 
 @office_page
@@ -357,11 +377,12 @@ def office_act(request, viewer, key):
     if act not in ACTS:
         raise Http404
     work, done, place = ACTS[act]
+    posted = Posted(request, trip)
     if act in PAYS and not request.POST.get("sure") and access.acts_for_accounts(viewer, trip):      # a manager learns nothing of other payments
         before = [row for name, number in request.POST.items() if name.startswith("number") for row in office_parts.noted_before(number)]
-        if before:
-            return again(request, viewer, trip, before)
-    posted = Posted(request, trip)
+        lines, waits = closing(viewer, trip, work, posted) if act in SETTLES else ([], [])
+        if before or lines:
+            return look(request, viewer, trip, before, lines, waits)
     if act in CHECKS and request.POST.get("quick"):
         return quick_check(request, viewer, trip, work, posted)
     if not pages.act(request, viewer, lambda: work(viewer, trip, posted), done):
@@ -369,10 +390,27 @@ def office_act(request, viewer, key):
     return back_to(request, trip, next_to_check(trip, posted) if place == "check" else place)
 
 
-def again(request, viewer, trip, before):
-    """The payment number stands on a payment already: nothing is noted before somebody has looked."""
+def closing(viewer, trip, work, posted):
+    """(the lines that this act notes, who still has to say yes) where nothing is open after it: the trip closes, and a closed trip can
+    not be changed. The act is done and undone again, so nothing of it stays and nobody gets a mail."""
+    known = set(trip.money.values_list("pk", flat=True))
+    try:
+        with transaction.atomic():
+            work(viewer, trip, posted)
+            found = totals(Trip.objects.get(pk=trip.pk))
+            transaction.set_rollback(True)
+    except Refused:
+        return [], []       # the act itself says why
+    if found.open != found.pending:
+        return [], []
+    return [row for row in found.money if row.pk not in known], [row.person.name for row in found.money if row.kind == c.KEPT and not row.confirmed_at]
+
+
+def look(request, viewer, trip, before, lines, waits):
+    """Nothing is noted before somebody has looked: the payment number stands on a payment already, or this line closes the trip."""
     fields = [(name, value) for name, values in request.POST.lists() if name != "csrfmiddlewaretoken" for value in values]
-    return pages.page(request, viewer, "office/again.html", {"tab": "accounts", "trip": trip, "before": before, "fields": fields})
+    return pages.page(request, viewer, "office/again.html", {"tab": "accounts", "trip": trip, "before": before, "lines": lines, "waits": ", ".join(waits),
+                                                            "fields": fields})
 
 
 def next_to_check(trip, posted):

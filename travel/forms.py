@@ -188,7 +188,7 @@ class ExpenseForm:
         first, last = trips.reach(trip)
         if first <= today <= last:
             values["day"] = str(today)
-        values.update(given=NOW, original="no")
+        values.update(given=NOW, original="yes" if Setup.get().paper_always else "no")
         values.update(people=[str(one.pk) for one in cls.travellers(trip)], keep=[], sent_id=new_sent_id(), version="")
         for name in ("head", "what", "what_text", "mode", "amount", "pay"):
             values[name] = (given or {}).get(name, "")[:120] or values[name]

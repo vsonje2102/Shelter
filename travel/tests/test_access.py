@@ -6,13 +6,14 @@ import re
 from itertools import product
 
 from django.contrib.auth.models import User
-from django.db import transaction
+from django.db import connection, transaction
 from django.http import Http404
+from django.test.utils import CaptureQueriesContext
 from django.urls import URLPattern, get_resolver, reverse
 from django.utils import timezone
 
 from appraisal.models import Person
-from travel import access, office_views
+from travel import access, office_parts, office_views, words_events
 from travel import constants as c
 from travel.models import Access, Away, Event, Expense, Money, Trip
 from travel.services import expenses, reports, settling, trips
@@ -226,6 +227,58 @@ class WhoAnswers(Rights):
         self.assertEqual([(one.role, one.what) for one in trip.events.all()], [(c.TEAM, "asked"), (c.MANAGEMENT, "approved")])
 
 
+class Approver(Rights):
+    """Chitra is the manager of Gauri and works for accounts herself."""
+
+    def setUp(self):
+        super().setUp()
+        self.person("nisha", boss="asha", level=c.ACCOUNTS)
+        trip = self.request(by="gauri", others=())
+        self.trip = trips.approve(self.as_("chitra"), trip, trip.version)
+
+    def test_who_approved_does_not_pay_check_or_settle(self):
+        chitra, trip = self.as_("chitra"), self.trip
+        self.refused("not_yours", trips.pay, chitra, trip, trip.version, trip.approved, self.today, c.BANK)
+        self.assertEqual(office_parts.context(chitra, trip, totals(trip))["office"]["note"], "approved")
+        trip = trips.pay(self.as_("nisha"), trip, trip.version, trip.approved, self.today, c.BANK)
+        self.assertNotIn("alone", trip.events.last().data)
+        self.spend(trip, by="gauri")
+        trip = self.sent(trip)
+        self.refused("not_yours", expenses.judge, chitra, trip.expenses.get(), 1, True)
+        self.assertEqual(access.may_take_back(chitra, trip), c.MANAGER)
+        Person.objects.filter(pk=self.people["nisha"].pk).update(is_active=False)
+        self.assertTrue(access.acts_for_accounts(chitra, trip), "nobody else of accounts is left")
+
+    def test_where_nobody_else_can_it_is_allowed_and_the_history_says_so(self):
+        for more in (dict(is_active=False), dict(user=None)):
+            with transaction.atomic():
+                Person.objects.filter(pk=self.people["nisha"].pk).update(**more)
+                trip = trips.pay(self.as_("chitra"), self.trip, self.trip.version, self.trip.approved, self.today, c.BANK)
+                event = trip.events.last()
+                self.assertIn("The same person had approved this trip", words_events.line(event, "en"))
+                self.assertIn("याच व्यक्तीने", words_events.line(event, "mr"))
+                self.assertEqual(office_parts.context(self.as_("chitra"), trip, totals(trip))["office"]["note"], "")
+                transaction.set_rollback(True)
+
+    def test_only_the_approval_that_stands_counts(self):
+        chitra, trip = self.as_("chitra"), self.trip
+        trip = trips.ask_change(self.as_("nisha"), trip, trip.version, "dates")
+        data = trips.Ask(trip.place, trip.start, trip.end, [], 9000, origin=self.pune, work=self.work, reason="more_travel")
+        trip = trips.ask_again(self.as_("gauri"), trip, trip.version, data)
+        self.assertFalse(access.gave_approval(chitra, trip))
+        Trip.objects.filter(pk=trip.pk).update(asked_at=timezone.now() - HOUR * 25)
+        trip = trips.approve(self.as_("asha"), self.fresh(trip), trip.version)
+        self.assertTrue(access.acts_for_accounts(chitra, trip))
+
+    def test_it_costs_one_question_for_everybody_else(self):
+        nisha, trip = self.as_("nisha"), self.fresh(self.trip)
+        nisha.accounts
+        with CaptureQueriesContext(connection) as asked:
+            access.is_own(nisha, trip)
+        with self.assertNumQueries(len(asked) + 1):
+            access.acts_for_accounts(nisha, trip)
+
+
 class OwnTrip(Rights):
     """Nobody answers, pays, checks, settles, types a rate, corrects or passes on for a trip that is their own."""
 
@@ -247,6 +300,7 @@ class OwnTrip(Rights):
             ((c.SENT,), "accept all", lambda who: expenses.accept_with_bill(who, trip, {one.key: one.version})),
             ((c.SENT,), "ask for a fix", lambda who: expenses.ask_fix(who, trip, v, "not_clear")),
             ((c.SENT,), "finish", lambda who: settling.finish(who, trip, v)),
+            ((c.SETTLE,), "open the check again", lambda who: settling.check_again(who, trip, v, "wrong")),
             ((c.SETTLE,), "settle", lambda who: settling.settle(who, trip, v, c.BACK, 1, self.today, c.CASH)),
             ((c.CLOSED,), "correct", lambda who: settling.correct(who, trip, rohit, c.LOCAL, 5, self.today, "late bill")),
             ((c.SENT, c.CLOSED), "paper", lambda who: settling.paper_came(who, one, self.today)),

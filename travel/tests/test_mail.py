@@ -210,7 +210,7 @@ class PeopleTests(MailCase):
             found = mail.receivers(Event(trip=trip, what=what, role=c.SYSTEM, data={}))
             self.assertEqual(len(set(found.to + found.cc)), len(found.to + found.cc), what)
             self.assertLessEqual(set(work("kavya", "rohit", "deepak", "chitra", "gauri")), set(found.to + found.cc), what)
-            first = {"due_reminder": "kavya", "sent": "chitra", "sent_again": "chitra"}.get(what, "deepak" if what in mail.TO_MANAGER + ("reminder",) else "kavya")
+            first = {"due_reminder": "kavya", "sent": "chitra", "sent_again": "chitra", "sent_for": "chitra"}.get(what, "deepak" if what in mail.TO_MANAGER + ("reminder",) else "kavya")
             self.assertEqual(found.to[0], first + WORK, what)
 
     def test_accounts_with_private_addresses_or_without_an_entry_on_the_staff_list(self):

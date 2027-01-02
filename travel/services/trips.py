@@ -16,7 +16,7 @@ from travel import constants as c
 from travel.models import Counter, Day, Extra, Handover, Money, Setup, Traveller, Trip
 from travel.services import rates
 from travel.services.history import note
-from travel.services.money import paise, totals
+from travel.services.money import paise, totals, with_left
 from travel.services.refused import Refused
 
 ONE = datetime.timedelta(days=1)
@@ -326,29 +326,34 @@ def take_back(viewer, trip, version, reason, text=""):
 
 # ---------------------------------------------------------------- paying the advance
 
-def kept_for(person):
-    """Money this person kept from finished trips and has not used yet."""
+def kept_for(person, but=None):
+    """Money this person kept from other trips, as far as it is not used yet: each line with what is `left` of it."""
     rows = Money.objects.filter(person=person, kind=c.KEPT, confirmed_at__isnull=False, struck_at__isnull=True).select_related("trip")
-    return [row for row in rows if not row.used_in.filter(struck_at__isnull=True).exists()]
+    return with_left(rows.exclude(trip=but) if but else rows)
 
 
-def _take_kept(person, use):
-    """The lines of kept money that were picked. They are locked first and looked at after that: another trip may have used one, or
-    accounts struck one out, a moment ago."""
-    picked = {whole(one) for one in use}
+def use_kept(viewer, trip, use, most, day):
+    """Uses what the holder kept before, never more than `most`; what is over stays kept. Returns the sum. The lines are locked first
+    and looked at after that: another trip may have used one, or accounts struck one out, a moment ago."""
+    picked, used = {whole(one) for one in use}, c.ZERO
     if not picked:
-        return []
-    rows = list(Money.objects.select_for_update().filter(pk__in=picked - {None}))
-    free = {row.pk for row in kept_for(person)}
-    if {row.pk for row in rows} != picked or not picked <= free:
+        return used
+    list(Money.objects.select_for_update().filter(pk__in=picked - {None}).order_by("pk"))
+    rows = [row for row in kept_for(trip.holder, trip) if row.pk in picked]
+    if len(rows) != len(picked):
         raise Refused("changed")
-    return rows
+    for row in rows:
+        part = min(row.left, most - used)
+        if part > 0:
+            Money.objects.create(trip=trip, kind=c.BROUGHT, person=trip.holder, amount=part, day=day, source=row, noted_by=viewer.login)
+            used += part
+    return used
 
 
 @transaction.atomic
 def pay(viewer, trip, version, amount, day, way, number="", reason="", text="", use=()):
     """Accounts marks what was paid: all of the approved amount, or a part of it with the reason. use: ids of money the holder
-    kept from earlier trips, which counts as paid."""
+    kept from earlier trips, which fills what `amount` leaves and counts as paid."""
     trip = lock_seen(trip, version, (c.APPROVED, c.OPEN))
     if not access.acts_for_accounts(viewer, trip):
         raise Refused("not_yours")
@@ -358,16 +363,15 @@ def pay(viewer, trip, version, amount, day, way, number="", reason="", text="", 
     number = " ".join((number or "").split())[:60]
     if not left:
         raise Refused("nothing_to_pay")
-    brought = _take_kept(trip.holder, use)
-    used = sum((row.amount for row in brought), c.ZERO)
-    if amount < 0 or amount + used <= 0 or amount + used > left:
+    if not 0 <= amount <= left or use and amount == left:
+        raise Refused("amount_most", amount=left)
+    used = use_kept(viewer, trip, use, left - amount, day)
+    if not amount + used:
         raise Refused("amount_most", amount=left)
     if amount and way not in dict(c.MONEY_WAYS):
         raise Refused("way")
     less = amount + used < left
     reason, text = reason_of(c.PAY_REASONS, reason, text, needed=less)
-    for row in brought:
-        Money.objects.create(trip=trip, kind=c.BROUGHT, person=trip.holder, amount=row.amount, day=day, source=row, noted_by=viewer.login)
     if amount:
         Money.objects.create(trip=trip, kind=c.ADVANCE, person=trip.holder, amount=amount, day=day, way=way, number=number, reason=reason, note=text,
                              noted_by=viewer.login)
@@ -379,8 +383,8 @@ def pay(viewer, trip, version, amount, day, way, number="", reason="", text="", 
 
 @transaction.atomic
 def strike(viewer, trip, version, pk, why):
-    """A payment that was noted wrongly is struck out and stays readable."""
-    trip = lock_seen(trip, version, (c.OPEN, c.SENT, c.FIX, c.SETTLE))
+    """A payment that was noted wrongly is struck out and stays readable. On a closed trip only that kept money came back later."""
+    trip = lock_seen(trip, version, (c.OPEN, c.SENT, c.FIX, c.SETTLE, c.CLOSED))
     if not access.acts_for_accounts(viewer, trip):
         raise Refused("not_yours")
     why = " ".join((why or "").split())[:300]
@@ -389,6 +393,8 @@ def strike(viewer, trip, version, pk, why):
     row = trip.money.select_for_update().filter(pk=whole(pk), struck_at__isnull=True).first()
     if row is None:
         raise Refused("changed")
+    if trip.state == c.CLOSED and row.kind != c.LATER:
+        raise Refused("state")
     if row.kind == c.KEPT and row.used_in.filter(struck_at__isnull=True).exists():
         raise Refused("kept_used")
     row.struck_at, row.struck_by, row.struck_why = timezone.now(), viewer.login, why

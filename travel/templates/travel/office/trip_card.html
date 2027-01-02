@@ -1,2 +1,2 @@
-{% load travel_tags %}<a class="card of-card" href="{% url "travel:trip" trip.key %}"><span class="line"><b>{{ trip.holder.name }}</b><span class="tag">{% word "of_state" trip.state %}</span></span>
+{% load travel_tags %}<a class="card of-card" href="{% url "travel:trip" trip.key %}"><span class="line name"><b>{{ trip.holder.name }}</b><span class="tag">{% word "of_state" trip.state %}</span></span>
 <span class="line"><span>{% named trip.place %}</span><span>{{ trip.asked|rupees }}</span></span><span class="s">{% span trip.start trip.end %} · {% count "days" trip.days %} · {{ trip.number }}</span></a>

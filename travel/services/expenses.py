@@ -211,18 +211,35 @@ def send(viewer, trip, version):
     """The holder sends the expenses of everybody."""
     trip = lock_seen(trip, version, c.WRITING)
     holder_only(viewer, trip)
+    again = trip.state == c.FIX or trip.sent_at is not None
+    found = _to_accounts(trip, missing(trip))
+    note(trip, c.TEAM, "sent_again" if again else "sent", viewer, **_sent(found))
+    return trip
+
+
+@transaction.atomic
+def send_for(viewer, trip, version):
+    """Accounts does it for a holder who cannot sign in any more. A photo that is missing stops nothing: nobody can add it."""
+    trip = lock_seen(trip, version, c.WRITING)
+    if not access.may_send_for(viewer, trip):
+        raise Refused("not_yours")
+    found = _to_accounts(trip)
+    note(trip, c.ACCOUNTS, "sent_for", viewer, name=trip.holder.name, **_sent(found))
+    return trip
+
+
+def _to_accounts(trip, lacks=()):
     if timezone.localdate() < trip.end:
         raise Refused("still_travelling")
-    lacks = missing(trip)
     if lacks:
         raise Refused("photos", numbers=", ".join(one.label for one in lacks))
     rates.fill(trip)
-    again = trip.state == c.FIX or trip.sent_at is not None
     moved(trip, c.SENT, sent_at=timezone.now())
-    found = totals(trip)
-    note(trip, c.TEAM, "sent_again" if again else "sent", viewer, amount=str(found.spent), count=len(found.expenses),
-         no_bill=sum(not one.has_bill for one in found.expenses))
-    return trip
+    return totals(trip)
+
+
+def _sent(found):
+    return {"amount": str(found.spent), "count": len(found.expenses), "no_bill": sum(not one.has_bill for one in found.expenses)}
 
 
 def may_pull_back(viewer, trip):

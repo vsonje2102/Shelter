@@ -43,7 +43,7 @@ logger = logging.getLogger(__name__)
 # English for everybody and rebuilt from the first event alone: another subject would start another thread.
 SUBJECT = "Advance request {number}, {place}, {days}"
 TO_MANAGER = ("asked", "asked_again", "days_asked", "person_asked", "withdrawn")
-TO_ACCOUNTS = ("sent", "sent_again")
+TO_ACCOUNTS = ("sent", "sent_again", "sent_for")
 BY_ITSELF = ("reminder", "due_reminder", "lapsed")      # held back by the switch for scheduled emails (notification/services/routine.py)
 ON_TRIP = (c.IN, c.WAITING)
 ACCOUNTS_ADDRESS = "accounts"

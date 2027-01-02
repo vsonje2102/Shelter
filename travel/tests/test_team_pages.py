@@ -267,6 +267,8 @@ class Asking(Pages):
         self.assertTrue(found["taken"][0].startswith("Rohit Example: "))
         self.assertIn(old.number, found["taken"][0])
         self.assertEqual(found["lines"][1]["more"], "2 days × ₹500")
+        found = self.client.get(self.at("ask_count"), self.form(days="2")).json()
+        self.assertEqual([line["more"] for line in found["lines"][:2]], ["2 days × ₹550", "These days already count on another trip"])
 
     def test_another_amount_needs_a_reason_where_everything_was_counted(self):
         self.checked(others=(), start=self.today - ONE * 20, days=2)       # no hotel bill yet, so the count has a gap

@@ -89,7 +89,10 @@
     if (!field.start.value) return "";        // the usual check says so
     return count >= +field.days.dataset.min && count <= +field.days.dataset.max ? "" : form.querySelector("[data-step=when]").dataset.count;
   };
-  steps.answers.when = function () { return steps.day(field.start.value) + " – " + steps.day(days()); };
+  steps.answers.when = function () {
+    var end = days();
+    return steps.day(field.start.value) + (end && end !== field.start.value ? " – " + steps.day(end) : "");
+  };
   form.addEventListener("click", function (event) {
     var button = event.target.closest("[data-day]");
     if (!button) return;
@@ -188,6 +191,13 @@
     if (!form.querySelector("[data-step=who]").hidden) timer = setTimeout(count, 300);
     var typed = plain(amount.value);
     why.hidden = lacks && !wanted || field.no_advance.checked || !typed || Number(typed) === Number(total);
+    // "Need less" says nothing about more money, and the other way round. Nothing is left out where the total is not known.
+    var known = total !== null && !lacks, less = Number(typed) < Number(total);
+    list(why.querySelectorAll("input[type=radio]")).forEach(function (one) {
+      var label = one.closest("label");
+      label.hidden = known && one.value !== "other" && (one.value === "need_less") !== less;
+      if (label.hidden) one.checked = false;
+    });
     if (why.hidden) list(why.querySelectorAll("input:checked")).forEach(function (one) { one.checked = false; });
     document.getElementById("tm-keeps").hidden = field.no_advance.checked || !form.querySelector("input[name=people]:checked");
   });

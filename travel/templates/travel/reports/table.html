@@ -1,7 +1,7 @@
 {% load travel_tags %}{% if table.title != title %}<h2 class="rp-group">{{ table.title }}</h2>{% endif %}
 {% if table.note %}<p class="s">{{ table.note }}</p>{% endif %}
 {% if table.rows %}
-<div class="wide-table rp" tabindex="0" role="region" aria-label="{{ table.title }}"><table>
+<div class="wide-table rp rows" tabindex="0" role="region" aria-label="{{ table.title }}"><table>
 <thead><tr>{% for column in table.columns %}<th scope="col"{% if column.kind == "money" or column.kind == "count" %} class="n"{% endif %}>{{ column.title }}</th>{% endfor %}</tr></thead>
 <tbody>{% for row in table.rows %}<tr{% if row.mark %} class="{{ row.mark }}"{% endif %}>{% for cell in row.cells %}<td class="{% if cell.column.kind == "money" or cell.column.kind == "count" %}n{% elif cell.column.kind == "text" %}t{% else %}d{% endif %}{% if cell.empty %} empty{% endif %}" data-name="{{ cell.column.title }}">{% if cell.link %}<a href="{{ cell.link }}">{{ cell.text }}</a>{% else %}{{ cell.text }}{% endif %}</td>{% endfor %}</tr>
 {% endfor %}</tbody>

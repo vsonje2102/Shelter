@@ -79,9 +79,10 @@ NEW, ACCEPTED, REFUSED = "new", "accepted", "rejected"
 CHECK_STATES = ((NEW, "Not checked"), (ACCEPTED, "Accepted"), (REFUSED, "Rejected"))
 
 # ---------------------------------------------------------------- money between Shelter and the team
-ADVANCE, BROUGHT, BACK, KEPT, TO_STAFF = "advance", "brought", "back", "kept", "to_staff"
+ADVANCE, BROUGHT, BACK, KEPT, TO_STAFF, LATER = "advance", "brought", "back", "kept", "to_staff", "later"
 MONEY_KINDS = ((ADVANCE, "Advance paid"), (BROUGHT, "Kept from an earlier trip"), (BACK, "Given back"), (KEPT, "Kept for the next trip"),
-               (TO_STAFF, "Paid to staff"))
+               (TO_STAFF, "Paid to staff"), (LATER, "Kept money given back after the trip was closed"))
+USES = (BROUGHT, LATER)                         # lines that take something from money that was kept (Money.source)
 MONEY_WAYS = ((BANK, "Bank"), (UPI, "UPI"), (CASH, "Cash"))
 
 # ---------------------------------------------------------------- rates

@@ -2,8 +2,12 @@
 
 from decimal import Decimal
 
+from django.contrib.auth.models import User
+from django.db import transaction
+
+from appraisal.models import Person
 from travel import constants as c
-from travel import office_parts
+from travel import office_parts, words_events
 from travel.models import Event, Expense, Place, Rate
 from travel.services import expenses, settling, trips
 from travel.services.expenses import Draft
@@ -152,6 +156,34 @@ class Sending(Spent):
         self.refused("still_travelling", self.send, trip)
         trip = trips.change_days(self.as_("kavya"), trip, trip.version, trip.start, self.today)[0]
         self.assertEqual(self.send(trip).state, c.SENT)
+
+    def test_accounts_sends_for_somebody_who_cannot_sign_in(self):
+        trip, who = self.paid(), self.as_("gauri")
+        self.spend(trip, amount=50, photos=[])
+        self.refused("not_yours", expenses.send_for, who, trip, trip.version)
+        person, user = Person.objects.filter(pk=trip.holder_id), User.objects.filter(username="kavya")
+        for gone, back in ((lambda: person.update(is_active=False), lambda: person.update(is_active=True)),
+                           (lambda: user.update(is_active=False), lambda: user.update(is_active=True))):
+            gone()
+            trip = self.fresh(trip)
+            self.refused("not_yours", expenses.send_for, self.as_("deepak"), trip, trip.version)
+            with transaction.atomic():
+                sent = expenses.send_for(who, trip, trip.version)
+                event = sent.events.last()
+                self.assertEqual((sent.state, event.what, event.role), (c.SENT, "sent_for", c.ACCOUNTS))
+                self.assertIn("who cannot sign in", words_events.line(event, "en"))
+                one = sent.expenses.get()
+                expenses.judge(who, one, one.version, False, "not_clear")
+                trip_now = settling.finish(who, self.fresh(sent), self.fresh(sent).version)
+                self.assertEqual(settling.settle(who, trip_now, trip_now.version, c.BACK, totals(trip_now).open, self.today, c.CASH).state, c.CLOSED)
+                transaction.set_rollback(True)
+            back()
+
+    def test_not_before_the_trip_is_over(self):
+        trip = self.paid(start=self.today - ONE, days=4)
+        User.objects.filter(username="kavya").update(is_active=False)
+        trip = self.fresh(trip)
+        self.refused("still_travelling", expenses.send_for, self.as_("gauri"), trip, trip.version)
 
     def test_taking_it_back_only_before_the_first_check(self):
         trip = self.sent()

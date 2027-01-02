@@ -13,7 +13,7 @@ from travel import constants as c
 from travel import words
 from travel.models import Day, Expense, Money, Person, Setup
 from travel.services import bills, expenses, rates, settling, trips
-from travel.services.money import paise, totals
+from travel.services.money import paise, totals, with_left
 
 SMALL_PRINT = 3   # a photo that cannot be read at this place of PHOTO_SIZES is called small
 LINES = ("da", "fare", "hotel", "local")
@@ -183,9 +183,16 @@ def noted_before(number, but=None):
     return list(rows.exclude(pk=but.pk) if but else rows)
 
 
-def money_part(trip, may_strike):
+def _may_strike(trip, row):
+    """As trips.strike decides it."""
+    if row.struck_at or trip.state not in (c.OPEN, c.SENT, c.FIX, c.SETTLE, c.CLOSED) or trip.state == c.CLOSED and row.kind != c.LATER:
+        return False
+    return not (row.kind == c.KEPT and row.used_in.filter(struck_at__isnull=True).exists())
+
+
+def money_part(trip, works):
     rows = trip.money.select_related("person", "source__trip")
-    return [{"row": row, "strike": may_strike and row.struck_at is None and not (row.kind == c.KEPT and row.used_in.filter(struck_at__isnull=True).exists()),
+    return [{"row": row, "strike": works and _may_strike(trip, row),
              "also": sorted({one.trip.number for one in noted_before(row.number, row)}) if row.struck_at is None else []} for row in rows]
 
 
@@ -205,6 +212,8 @@ def settle_part(trip, found):
     left = found.open - found.pending
     others = [row.person for row in trip.travellers.filter(state=c.IN).select_related("person") if row.person_id != trip.holder_id]
     return {"left": left, "owed": -left, "others": others, "parts": parts_to_pay(found) if left < 0 and others else [],
+            "kept": [(row, min(row.left, -left)) for row in trips.kept_for(trip.holder, trip)] if left < 0 else [],
+            "again": not trip.taken_back_at and not settling.lines_since(trip, found.money),
             "waits": [row for row in found.money if row.kind == c.KEPT and row.confirmed_at is None]}
 
 
@@ -221,6 +230,8 @@ def notice(viewer, trip):
         return "no_person"
     if viewer.reads_all and access.is_own(viewer, trip):
         return "own"
+    if viewer.accounts and trip.state in c.RUNNING + c.DONE and access.leaves_it(viewer, trip):
+        return "approved"
     return ""
 
 
@@ -242,7 +253,7 @@ def context(viewer, trip, found):
     if state == c.SENT and may_change:
         office["fix"] = {"numbers": [one.number for one in found.expenses]}
     if viewer.reads_all:
-        office["money"] = money_part(trip, works and state in (c.OPEN, c.SENT, c.FIX, c.SETTLE))
+        office["money"] = money_part(trip, works)
         office["corrections"] = list(trip.corrections.select_related("person"))
     if works:
         _accounts(viewer, trip, found, office)
@@ -262,12 +273,15 @@ def _accounts(viewer, trip, found, office):
         office["pass_to"] = [row.person for row in trip.travellers.filter(state=c.IN).select_related("person") if row.person_id != trip.holder_id]
         holder = found.lines.get(trip.holder_id)
         office["pass_amount"] = max(holder.left, c.ZERO) if holder else c.ZERO
+        office["send_for"] = access.may_send_for(viewer, trip)
+        office["over"] = office["today"] >= trip.end
     if state == c.SENT:
         office["check"] = check_part(viewer, trip, found)
         office["finish"] = finish_part(viewer, trip, found, {row["one"].pk: row["warnings"] for row in office["check"]["rows"]})
     if state == c.SETTLE:
         office["settle"] = settle_part(trip, found)
     if state == c.CLOSED:
+        office["kept"] = with_left(row for row in found.money if row.kind == c.KEPT and row.person_id != viewer.person.pk)
         office["correct"] = {"people": list(Person.objects.filter(pk__in=access.people_of(trip))), "heads": c.HEADS}
     if state in (c.SENT, c.SETTLE, c.CLOSED):
         office["papers"] = papers_part(found)

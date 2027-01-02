@@ -1,8 +1,14 @@
 {% extends "travel/base.html" %}{% load travel_tags %}
-{% block title %}{{ w.of_again }}{% endblock %}{% block width %}narrow{% endblock %}
-{% block content %}<section class="card"><h1>{{ w.of_again }}</h1><p>{{ w.of_again_words }}</p>
-<div class="wide-table"><table><thead><tr><th>{{ w.trip }}</th><th>{{ w.of_who }}</th><th class="n">{{ w.of_amount }}</th><th>{{ w.of_day }}</th><th>{{ w.of_number }}</th></tr></thead><tbody>
-{% for row in before %}<tr><td><a href="{% url "travel:trip" row.trip.key %}">{{ row.trip.number }}</a></td><td>{{ row.person.name }}</td><td class="n">{{ row.amount|rupees }}</td><td>{% day row.day %}</td><td>{{ row.number }}</td></tr>{% endfor %}</tbody></table></div>
-<a class="btn" href="{% url "travel:trip" trip.key %}">{{ w.of_again_no }}</a>
+{% block title %}{% if lines %}{{ w.of_look }}{% else %}{{ w.of_again }}{% endif %}{% endblock %}{% block width %}narrow{% endblock %}
+{% block content %}<section class="card"><h1>{% if lines %}{{ w.of_look }}{% else %}{{ w.of_again }}{% endif %}</h1>
+{% if lines %}{% for row in lines %}<div class="exp"><p class="line"><b>{% word "of_kind" row.kind %}</b><b class="money">{{ row.amount|rupees }}</b></p>
+  <p>{{ row.person.name }} · {% day row.day "long" %}</p>
+  {% if row.source %}<p>{{ row.source.trip.number }}</p>{% endif %}{% if row.way %}<p>{% word "pay" row.way %} · {{ w.of_number }}: {{ row.number|default:"–" }}</p>{% endif %}</div>{% endfor %}
+<p class="say warn">{% if waits %}{% say "of_look_waits" name=waits %}{% else %}{{ w.of_look_words }}{% endif %}</p>{% if before %}<h2>{{ w.of_again }}</h2>{% endif %}{% endif %}
+{% if before %}<p>{{ w.of_again_words }}</p>
+<div class="wide-table rows"><table><thead><tr><th>{{ w.trip }}</th><th>{{ w.of_who }}</th><th class="n">{{ w.of_amount }}</th><th>{{ w.of_day }}</th><th>{{ w.of_number }}</th></tr></thead><tbody>
+{% for row in before %}<tr><td><a href="{% url "travel:trip" row.trip.key %}">{{ row.trip.number }}</a></td><td data-name="{{ w.of_who }}">{{ row.person.name }}</td><td class="n" data-name="{{ w.of_amount }}">{{ row.amount|rupees }}</td><td data-name="{{ w.of_day }}">{% day row.day %}</td><td{% if not row.number %} class="empty"{% endif %} data-name="{{ w.of_number }}">{{ row.number }}</td></tr>{% endfor %}</tbody></table></div>
+<a class="btn" href="{% url "travel:trip" trip.key %}">{{ w.of_again_no }}</a>{% endif %}
 <form method="post" action="{% url "travel:office_act" trip.key %}">{% csrf_token %}{% for name, value in fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}<input type="hidden" name="sure" value="1">
-  <button class="btn two">{{ w.of_again_yes }}</button></form></section>{% endblock %}
+  <button class="btn{% if before %} two{% endif %}">{% if not lines %}{{ w.of_again_yes }}{% elif waits %}{{ w.of_look_save }}{% else %}{{ w.of_look_yes }}{% endif %}</button></form>
+{% if not before %}<a class="btn two" href="{% url "travel:trip" trip.key %}#settle">{{ w.change }}</a>{% endif %}</section>{% endblock %}

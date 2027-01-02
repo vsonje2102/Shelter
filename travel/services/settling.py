@@ -7,9 +7,9 @@ from travel import access
 from travel import constants as c
 from travel.models import Correction, Expense, Money
 from travel.services.history import note
-from travel.services.money import paise, totals
+from travel.services.money import paise, totals, with_left
 from travel.services.refused import Refused
-from travel.services.trips import allow, close_when_even, lock, lock_seen, moved, whole
+from travel.services.trips import allow, close_when_even, lock, lock_seen, moved, use_kept, whole
 
 
 def _accounts(viewer, trip):
@@ -47,6 +47,28 @@ def finish(viewer, trip, version):
     return close_when_even(trip, viewer, c.ACCOUNTS)
 
 
+def lines_since(trip, rows):
+    """Those of the trip's lines that were noted after the check was finished: how the balance was settled."""
+    return [row for row in rows if row.struck_at is None and trip.checked_at and row.created_on >= trip.checked_at and row.kind != c.LATER]
+
+
+@transaction.atomic
+def check_again(viewer, trip, version, text):
+    """The check was finished too early. Every expense keeps its mark. Not once a line settles something: that is struck out first."""
+    trip = lock_seen(trip, version, (c.SETTLE,))
+    _accounts(viewer, trip)
+    text = " ".join((text or "").split())[:300]
+    if not text:
+        raise Refused("words")
+    if trip.taken_back_at:
+        raise Refused("state")
+    if lines_since(trip, trip.money.all()):
+        raise Refused("settled_partly")
+    moved(trip, c.SENT, checked_at=None)
+    note(trip, c.ACCOUNTS, "check_again", viewer, text=text)
+    return trip
+
+
 @transaction.atomic
 def settle(viewer, trip, version, kind, amount, day, way="", number="", person=None, text=""):
     """One line that settles a part or all of the balance: given back, kept for the next trip, or paid to one of the team.
@@ -81,6 +103,44 @@ def settle(viewer, trip, version, kind, amount, day, way="", number="", person=N
     moved(trip)
     note(trip, c.ACCOUNTS, "settled", viewer, kind=kind, amount=str(amount), day=str(day), way=way, number=number, name="" if own else person.name)
     return close_when_even(trip, viewer, c.ACCOUNTS)
+
+
+@transaction.atomic
+def settle_with_kept(viewer, trip, version, pk):
+    """Shelter has to pay, and the holder still keeps money from an earlier trip: that is used instead, as much as is needed."""
+    trip = lock_seen(trip, version, (c.SETTLE,))
+    _accounts(viewer, trip)
+    found = totals(trip)
+    owed = found.pending - found.open
+    if owed <= 0:
+        raise Refused("nothing_to_pay")
+    used = use_kept(viewer, trip, [pk], owed, timezone.localdate())
+    moved(trip)
+    note(trip, c.ACCOUNTS, "settled", viewer, kind=c.BROUGHT, amount=str(used))
+    return close_when_even(trip, viewer, c.ACCOUNTS)
+
+
+@transaction.atomic
+def kept_back(viewer, trip, version, pk, amount, day, way, number=""):
+    """Money that was kept came back after its trip was closed. The trip stays as it was; less is kept from now on."""
+    trip = lock_seen(trip, version, (c.CLOSED,))
+    _accounts(viewer, trip)
+    row = trip.money.select_for_update().filter(pk=whole(pk), kind=c.KEPT, confirmed_at__isnull=False, struck_at__isnull=True).first()
+    if row is None or not with_left([row]):      # that also sets row.left
+        raise Refused("changed")
+    amount, number = paise(amount), " ".join((number or "").split())[:60]
+    if row.person_id == viewer.person.pk:
+        raise Refused("not_yours")
+    if day > timezone.localdate():
+        raise Refused("day_ahead")
+    if not 0 < amount <= row.left:
+        raise Refused("amount_most", amount=row.left)
+    if way not in dict(c.MONEY_WAYS):
+        raise Refused("way")
+    Money.objects.create(trip=trip, kind=c.LATER, person=row.person, amount=amount, day=day, way=way, number=number, source=row, noted_by=viewer.login)
+    moved(trip)
+    note(trip, c.ACCOUNTS, "kept_back", viewer, name=row.person.name, amount=str(amount), day=str(day))
+    return trip
 
 
 @transaction.atomic

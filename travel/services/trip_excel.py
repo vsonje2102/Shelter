@@ -5,7 +5,7 @@ import re
 
 from travel import constants as c
 from travel import words
-from travel.services.money import totals
+from travel.services.money import totals, uses_of
 from travel.services.report_pieces import GONE, REJECTED, pieces_of
 from travel.services.reports import DAY, MONEY, TEXT, head_name
 from travel.services.reports_excel import BLUE, NO_BILL, OFF, TOTAL, Book
@@ -157,7 +157,11 @@ class Sheet:
         self.put(2, row.day, DAY)
         self.put(3, self.w["rp_c_pending"] if pending else self.w["rp_m_" + row.kind], to=4)
         self.put(5, row.person.name, to=7)
-        number = ", ".join(text for text in (self.w.get("pay_" + row.way, ""), row.number, row.source.trip.number if row.source_id else "", row.note) if text)
+        number = [self.w.get("pay_" + row.way, ""), row.number, row.source.trip.number if row.source_id else "", row.note]
+        for one in uses_of(row) if row.kind == c.KEPT else ():
+            said = "rp_t_used" if one.kind == c.BROUGHT else "rp_t_later"
+            number.append(words.say(self.language, said, amount=words.rupees(one.amount), day=words.day_words(one.day, self.language), number=one.trip.number))
+        number = ", ".join(text for text in number if text)
         self.put(FIRST, number, to=LAST)
         self.put(SUM, None if pending else row.amount, MONEY)
         self.put(NOT, row.amount if pending else None, MONEY)
