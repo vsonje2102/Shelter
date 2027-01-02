@@ -19,7 +19,7 @@
     {% for code, name in languages %}{% if code != language %}<button class="plain" name="language" value="{{ code }}" lang="{{ code }}">{{ name }}</button>{% endif %}{% endfor %}</form>
   <a class="plain" id="tr-sign-out" href="{% url "logout" %}">{{ w.sign_out }}</a>{% endif %}
 </div></header>
-{% if tabs %}<nav class="tabs" aria-label="{{ w.app }}"><div>{% for code, address, name in tabs %}<a href="{% url address %}"{% if code == tab %} aria-current="page"{% endif %}>{% for key, text in w.items %}{% if key == name %}{{ text }}{% endif %}{% endfor %}</a>{% endfor %}</div></nav>{% endif %}
+{% if tabs %}<nav class="tabs" aria-label="{{ w.app }}"><div>{% for code, address, name in tabs %}<a href="{% url address %}"{% if code == tab %} aria-current="page"{% endif %}>{% say name %}</a>{% endfor %}</div></nav>{% endif %}
 <main id="main" class="{% block width %}{% endblock %}">
 {% for message in messages %}<p class="say {% if message.tags == "error" %}bad{% endif %}" role="status">{{ message }}</p>{% endfor %}
 {% block content %}{% endblock %}
