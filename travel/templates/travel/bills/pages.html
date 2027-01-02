@@ -1,0 +1,16 @@
+{% load travel_tags %}{% for page in pages %}<section class="bl-page card"><h2>{% say "bl_page" n=forloop.counter all=pages|length %}</h2>
+<div class="bl-both"><div class="bl-paper" aria-hidden="true">{% if page.sheet %}<div class="bl-card paste bl-sheet"><div class="bl-label"><b>{{ page.sheet.label }}</b> {{ page.sheet.amount|rupees }}</div><p>{{ w.bl_paste }}</p></div>{% endif %}
+  {% if forloop.first and not page.sheet %}<div class="bl-top" style="{{ empty_top }}">{{ w.bl_title }}</div>{% endif %}
+  {% for card in page.cards %}<div class="bl-card {{ card.kind }}{% if not card.expense.has_bill and card.kind != "paste" %} nb{% endif %}" style="{{ card.box }}"><div class="bl-label" style="{{ card.label }}"><b>{{ card.expense.label }}</b> {{ card.expense.amount|rupees }}</div>
+    {% if card.kind == "photo" %}<div class="bl-frame" style="{{ card.frame }}"><img src="{% url "travel:file" card.file.key %}?small=1" alt="" loading="lazy" style="{{ card.image }}"></div>{% elif card.kind == "paste" %}<p>{{ w.bl_paste }}</p>{% endif %}</div>{% endfor %}</div>
+<div class="bl-changes">{% for one in page.changes %}<div class="exp bl-one" id="{{ one.id }}"><p><span class="num">{{ one.expense.label }}</span> <b>{{ one.expense.amount|rupees }}</b> · {% word "head" one.expense.head %}</p>
+  {% if one.kind == "photo" %}{% if one.warning %}<p class="say warn">{% say one.warning %}</p>{% endif %}
+  {% if may %}<form method="post" action="{{ one.act }}" class="bl-sizes">{% csrf_token %}
+    <button class="btn two" name="size" value="{{ one.smaller|default_if_none:"" }}"{% if one.smaller is None %} disabled{% endif %} aria-label="{{ w.bl_smaller }}, {{ one.expense.label }}"><span aria-hidden="true">−</span><small>{{ w.bl_smaller }}</small></button>
+    <button class="btn two" name="size" value="{{ one.bigger|default_if_none:"" }}"{% if one.bigger is None %} disabled{% endif %} aria-label="{{ w.bl_bigger }}, {{ one.expense.label }}"><span aria-hidden="true">+</span><small>{{ w.bl_bigger }}</small></button>
+    <button class="btn {% if not one.own %}no{% endif %} bl-own" name="size" value="" aria-pressed="{{ one.own|yesno:"true,false" }}">{{ w.bl_own }}</button></form>{% endif %}
+  {% else %}{% if may %}<p>{{ w.bl_paper_q }}</p><form method="post" action="{{ one.act }}" class="grid">{% csrf_token %}
+    {% for code in papers %}<button class="pick" name="paper" value="{{ code }}" aria-pressed="{% if code == one.paper %}true{% else %}false{% endif %}"><i class="bl-size bl-{{ code }}"></i><span>{% word "paper" code %}</span><small>{% word "paper" code|add:"_like" %}</small></button>{% endfor %}</form>
+  {% else %}<p>{% word "paper" one.paper %}</p>{% endif %}{% endif %}</div>{% endfor %}
+  {% for card in page.cards %}{% if card.kind == "line" %}<p class="bl-line"><span class="num">{{ card.expense.label }}</span> {% say card.says %}</p>{% endif %}{% endfor %}</div></div></section>
+{% endfor %}

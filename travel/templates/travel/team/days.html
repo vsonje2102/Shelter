@@ -1,0 +1,27 @@
+{% extends "travel/team/page.html" %}{% load travel_tags donor_card %}
+{% block title %}{{ w.tm_change_days }}{% endblock %}
+{% block width %}narrow{% endblock %}
+{% block content %}
+<p class="s">{% named trip.place %}, {% span trip.start trip.end %}, {{ trip.number }}</p>
+{% if holder %}<section class="card"><h1>{{ w.tm_come_back }}</h1>
+  {% span trip.start trip.end as planned %}<p>{% say "tm_planned" span=planned %}</p>
+  {% if waiting %}{% span waiting.start waiting.end as asked_days %}<p class="say warn">{% say "tm_days_wait" span=asked_days %}</p>
+  <form method="post" action="{% url "travel:trip_act" trip.key %}">{% csrf_token %}<input type="hidden" name="version" value="{{ trip.version }}"><button class="btn no" name="act" value="drop_days">{{ w.tm_drop_days }}</button></form>{% endif %}
+  <form method="post" id="tm-days" data-start="{{ trip.start|date:"Y-m-d" }}" data-end="{{ trip.end|date:"Y-m-d" }}">{% csrf_token %}<input type="hidden" name="act" value="dates"><input type="hidden" name="version" value="{{ trip.version }}">
+    <p><label class="for" for="end">{{ w.tm_last_day }}</label></p>
+    <div class="tm-step"><button type="button" class="btn two script-only" data-move="-1" aria-label="{{ w.tm_less }}">−</button><input class="field" type="date" id="end" name="end" value="{{ trip.end|date:"Y-m-d" }}" min="{{ trip.start|date:"Y-m-d" }}" max="{{ most|date:"Y-m-d" }}" required><button type="button" class="btn two script-only" data-move="1" aria-label="{{ w.tm_plus }}">+</button></div>
+    <details class="tm-gap"><summary>{{ w.tm_first_day }}: {% day trip.start %}. {{ w.change }}</summary><input class="field" type="date" name="start" aria-label="{{ w.tm_first_day }}" value="{{ trip.start|date:"Y-m-d" }}" max="{{ trip.end|date:"Y-m-d" }}" required></details>
+    <p class="say" id="tm-says" role="status">{{ w.tm_days_rule }}</p>
+    <fieldset id="tm-longer" class="tm-gap"><legend><b>{{ w.tm_why_longer }}</b> <span class="s plain-only">{{ w.tm_only_longer }}</span></legend><div class="grid tm-gap">{% for code in reasons %}<label class="pick"><input type="radio" name="reason" value="{{ code }}"><span>{% word "why" code %}</span></label>{% endfor %}</div>
+      <p class="tm-gap" id="tm-own"><label class="for" for="reason_text">{{ w.own_words }}</label><input class="field" id="reason_text" name="reason_text" maxlength="300"></p></fieldset>
+    <button class="btn tm-gap">{{ w.save }}</button></form>
+</section>{% endif %}
+<section class="card" id="da"><h2>{{ w.tm_da_days }}</h2><p>{{ w.tm_da_hint }}</p>
+  <form method="post">{% csrf_token %}<input type="hidden" name="act" value="da">
+  {% for row in people %}<fieldset class="tm-gap"><legend><b>{{ row.name }}</b></legend><div class="days tm-gap">{% for one in row.days %}<label class="pick"{% if one.other %} title="{{ one.other.number }}"{% endif %}><input type="checkbox" name="day" value="{{ row.person.pk }}|{{ one.day|date:"Y-m-d" }}"{% if one.on %} checked{% endif %}{% if one.fixed %} disabled{% endif %}><span>{% day one.day %}</span></label>{% if not one.fixed %}<input type="hidden" name="shown" value="{{ row.person.pk }}|{{ one.day|date:"Y-m-d" }}">{% endif %}{% endfor %}</div>
+    {% for one in row.days %}{% if one.other %}<p class="s">{% day one.day %}: {% say "tm_on_other" number=one.other.number %}</p>{% endif %}{% endfor %}{% if row.other %}<p class="s">{{ w.tm_other_hint }}</p>{% endif %}</fieldset>{% endfor %}
+  <button class="btn tm-gap">{{ w.save }}</button></form></section>
+<a class="btn two" href="{% url "travel:trip" trip.key %}">{{ w.back }}</a>
+{{ script_words|json_script:"tm-words" }}
+{% endblock %}
+{% block after %}<script src="{% fresh_static "travel/steps.js" %}"></script><script src="{% fresh_static "travel/ask.js" %}"></script>{{ block.super }}{% endblock %}

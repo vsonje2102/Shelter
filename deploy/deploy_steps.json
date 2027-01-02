@@ -289,6 +289,15 @@
       ],
       "when": "After migrate of appraisal. Safe on every deploy: fills only a list that is empty.",
       "pick_when_new": true
+    },
+    {
+      "id": "travel-setup",
+      "label": "Travel: add the rules and the cities with their Marathi names (no rates, no people, no logins)",
+      "args": [
+        "seed_travel_setup"
+      ],
+      "when": "After migrate of appraisal and travel. Safe on every deploy: fills only a list that is empty. Pick notification-config (the job travel_reminders) and menu-seed too on the first deploy.",
+      "pick_when_new": true
     }
   ]
 }

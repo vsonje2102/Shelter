@@ -1,0 +1,12 @@
+{% extends "travel/team/page.html" %}{% load travel_tags %}
+{% block title %}{{ w.tm_mine }}{% endblock %}
+{% block content %}
+<section class="card"><h1>{{ w.tm_mine }}</h1><p class="s">{{ w.tm_mine_hint }}</p>
+{% if years|length > 1 %}<div class="chips"><a class="pick{% if not year %} on{% endif %}" href="?">{{ w.tm_all_years }}</a>{% for one in years %}<a class="pick{% if one == year %} on{% endif %}" href="?year={{ one }}">{{ one }}</a>{% endfor %}</div>{% endif %}
+{% if not rows %}<p>{{ w.tm_mine_none }}</p>{% else %}<div class="wide-table"><table><thead><tr><th>{{ w.tm_type }}</th><th class="n">{{ w.tm_amount }}</th></tr></thead><tbody>
+  {% for code, sum in by_head %}<tr><td>{% word "head" code %}</td><td class="n">{{ sum|rupees }}</td></tr>{% endfor %}{% if corrected %}<tr><td>{{ w.tm_corrected }}</td><td class="n">{{ corrected|rupees }}</td></tr>{% endif %}
+  <tr class="total"><td>{{ w.total }}</td><td class="n">{{ whole|rupees }}</td></tr></tbody></table></div>{% endif %}</section>
+<div class="list">{% for row in rows %}<section class="card"><div class="line"><h2><a href="{% url "travel:trip" row.trip.key %}">{% named row.trip.place %}</a></h2><b>{{ row.cost|rupees }}</b></div><p class="s">{% span row.trip.start row.trip.end %} {{ row.trip.end.year }} · {{ row.trip.number }}</p>
+  <div class="wide-table"><table><tbody>{% for code, sum in row.parts %}<tr><td>{% word "head" code %}</td><td class="n">{{ sum|rupees }}</td></tr>{% endfor %}{% if row.corrected %}<tr><td>{{ w.tm_corrected }}</td><td class="n">{{ row.corrected|rupees }}</td></tr>{% endif %}</tbody></table></div></section>{% endfor %}</div>
+<a class="btn two" href="{% url "travel:home" %}">{{ w.back }}</a>
+{% endblock %}

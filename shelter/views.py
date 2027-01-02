@@ -35,8 +35,8 @@ class SiteLoginView(LoginView):
             return redirect(landing)
         if not requested:
             return redirect(settings.LOGIN_REDIRECT_URL)
-        if request.user.is_staff or requested.startswith(reverse("appraisal:home")):
-            return redirect(requested)  # the appraisal says itself who may not enter, and never sends them back here
+        if request.user.is_staff or requested.startswith((reverse("appraisal:home"), reverse("travel:home"))):
+            return redirect(requested)  # the appraisal and travel say themselves who may not enter, and never send them back here
         return render(request, "403.html", {"requested": requested}, status=403)
 
     def get_success_url(self):

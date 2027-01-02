@@ -1,0 +1,2 @@
+{% load travel_tags %}{% if office.finish.with_bill %}<form method="post" action="{% url "travel:office_act" trip.key %}">{% include "travel/office/hidden.html" with act="accept_all" %}{% for one in office.finish.with_bill %}<input type="hidden" name="seen" value="{{ one.key }}:{{ one.version }}">{% endfor %}
+  <button class="btn two">{% say "of_accept_all" n=office.finish.with_bill|length %}</button></form>{% endif %}

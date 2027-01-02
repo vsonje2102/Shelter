@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 LINK, REMINDER, RESULT, ACCOUNT = "link", "reminder", "result", "account"
 # Whom a mail brings a password. Only logins made for the appraisal ever get one; the others are not touched.
 MISSING, NEW = "missing", "new"
-PASSWORD_CHOICES = ((MISSING, "Only for new logins that have none yet"), (NEW, "A new password for every login that opens only the appraisal"))
+PASSWORD_CHOICES = ((MISSING, "Only for new logins that have none yet"), (NEW, "A new password for every login that opens only the appraisal and travel"))
 RESULT_DAYS = 60
 JOB_KEY = "appraisal_mails"
 REMIND_AGAIN_HOURS = 12

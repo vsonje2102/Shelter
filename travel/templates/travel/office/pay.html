@@ -1,0 +1,10 @@
+{% load travel_tags %}<section class="card" id="pay"><h2>{% if office.pay.first %}{{ w.of_pay }}{% else %}{{ w.of_pay_rest }}{% endif %}</h2>
+<p class="line"><span>{{ trip.holder.name }}</span><b class="money">{{ office.pay.left|rupees }}</b></p>
+{% if found.paid %}<p class="s">{% say "of_paid_of" paid=found.paid|rupees approved=trip.approved|rupees %}</p>{% endif %}
+<form method="post" action="{% url "travel:office_act" trip.key %}" class="of-form" data-pay="{{ office.pay.left|floatformat:"-2" }}">{% include "travel/office/hidden.html" with act="pay" %}
+  {% if office.pay.kept %}<fieldset><legend><b>{{ w.of_kept_before }}</b></legend><p class="s">{{ w.of_kept_words }}</p><div class="grid">{% for row in office.pay.kept %}<label class="pick"><input type="checkbox" name="use" value="{{ row.pk }}" data-amount="{{ row.amount|floatformat:"-2" }}">{{ row.amount|rupees }}<small>{{ row.trip.number }}</small></label>{% endfor %}</div></fieldset>{% endif %}
+  <label class="for">{{ w.of_paid_amount }}<input class="field money" name="amount" inputmode="decimal" value="{{ office.pay.left|floatformat:"-2" }}" autocomplete="off"></label>
+  <fieldset data-less><legend><b>{{ w.of_pay_less }}</b></legend><div class="grid">{% for code in office.pay_reasons %}<label class="pick"><input type="radio" name="reason" value="{{ code }}">{% word "why" code %}</label>{% endfor %}</div>
+    <label class="for">{{ w.of_words }}<input class="field" name="text" maxlength="300" autocomplete="off"></label></fieldset>
+  {% include "travel/office/how_paid.html" %}
+  <button class="btn">{{ w.of_mark_paid }}</button><p class="s">{{ w.of_no_transfer }}</p></form></section>

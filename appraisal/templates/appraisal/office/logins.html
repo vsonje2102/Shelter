@@ -5,7 +5,7 @@
 <div class="ao-head"><div><h1>Who has no login yet</h1><p>{% if rows %}{{ rows|length }} {{ rows|length|pluralize:"person,people" }} cannot open the appraisal, because only a Shelter login opens it.{% else %}Everybody who works here has a Shelter login.{% endif %}</p></div></div>
 {% if rows %}
 <section class="ao-card"><ul class="ao-list">
-  <li><b>Make a login</b>: for somebody who does not use Shelter. It opens only the appraisal and nothing else.</li>
+  <li><b>Make a login</b>: for somebody who does not use Shelter. It opens only the appraisal and travel, nothing else.</li>
   <li><b>Use a login that is there</b>: for somebody who already signs in to Shelter. Nothing about that login changes. Never pick one that several people share.</li>
   <li>Nobody is mailed from this page. A new login gets its password with the mail of the evaluation.</li></ul></section>
 <form method="post" class="ao-card" data-leave>{% csrf_token %}

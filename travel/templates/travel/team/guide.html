@@ -1,0 +1,14 @@
+{% extends "travel/team/page.html" %}{% load travel_tags %}
+{% block title %}{{ w.tm_guide }}{% endblock %}
+{% block width %}narrow{% endblock %}
+{% block content %}
+<h1>{{ w.tm_guide }}</h1><p></p>
+<section class="card"><h2>{{ w.tm_g1 }}</h2><p>{{ w.tm_g1_text }}</p></section>
+<section class="card"><h2>{{ w.tm_g2 }}</h2><p>{{ w.tm_g2_text }}</p><p>{{ w.tm_g8_text }}</p></section>
+<section class="card"><h2>{{ w.tm_g4 }}</h2><p>{{ w.tm_valid }}</p><p>{{ w.tm_g4_paste }}</p></section>
+<section class="card"><h2>{{ w.tm_g3 }}</h2><p>{{ w.tm_g3_text }}</p></section>
+<section class="card"><h2>{{ w.tm_g5 }}</h2><p>{{ w.tm_days_rule }}</p></section>
+<section class="card"><h2>{{ w.tm_g6 }}</h2><p>{{ w.tm_g6_text }}</p></section>
+<section class="card"><h2>{{ w.tm_g7 }}</h2><p>{% say "tm_g7_text" n=due_days %}</p></section>
+<a class="btn two" href="{% url "travel:home" %}">{{ w.back }}</a>
+{% endblock %}

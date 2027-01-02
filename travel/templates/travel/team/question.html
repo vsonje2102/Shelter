@@ -1,0 +1,4 @@
+{% load travel_tags %}<section class="say warn" aria-label="{{ one.trip.number }}"><p>{{ one.text }}</p><p class="s">{% named one.trip.place %}, {{ one.trip.number }}</p>
+  <form method="post" action="{% url "travel:trip_act" one.trip.key %}" class="row tm-gap">{% csrf_token %}<input type="hidden" name="act" value="{{ one.act }}"><input type="hidden" name="pk" value="{{ one.pk }}">
+    {% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
+    <button class="btn" name="answer" value="yes">{{ w.yes }}</button><button class="btn no" name="answer" value="no">{{ one.no }}</button></form></section>

@@ -1,0 +1,5 @@
+{% load travel_tags %}<section class="card" id="papers"><h2>{{ w.of_papers }}</h2><p class="s">{{ w.of_papers_words }}</p>
+{% for one in office.papers %}<form method="post" action="{% url "travel:office_act" trip.key %}" class="line of-paper">{% include "travel/office/hidden.html" with act="paper" %}<input type="hidden" name="expense" value="{{ one.key }}"><input type="hidden" name="came" value="{% if not one.paper_at %}1{% endif %}">
+  <span><span class="num">{{ one.label }}</span> {% word "head" one.head %}, {{ one.amount|rupees }}{% if one.paper %}<br><span class="s">{% word "paper" one.paper %}</span>{% endif %}</span>
+  <span>{% if one.paper_at %}<span class="tag">{% day one.paper_at as day %}{% say "of_paper_on" day=day %}</span> <button class="plain">{{ w.of_undo }}</button>{% else %}<button class="btn two small">{{ w.of_paper_came }}</button>{% endif %}</span></form>{% endfor %}
+{% if office.papers_wait %}<form method="post" action="{% url "travel:office_act" trip.key %}">{% include "travel/office/hidden.html" with act="papers" %}<button class="btn two">{{ w.of_papers_all }}</button></form>{% endif %}</section>

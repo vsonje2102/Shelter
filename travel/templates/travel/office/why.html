@@ -1,0 +1,10 @@
+{% load travel_tags %}{# An act that needs a reason: big answers to pick, and own words. #}
+<details class="of-more"><summary class="btn {{ look|default:"no" }}">{{ title }}</summary>
+  <form method="post" action="{% url "travel:office_act" trip.key %}" class="of-form"{% if quick %} data-quick{% endif %}>{% include "travel/office/hidden.html" %}
+    {% if extra %}<input type="hidden" name="extra" value="{{ extra.pk }}">{% endif %}{% if expense %}<input type="hidden" name="expense" value="{{ expense.key }}">{% endif %}
+    {% if hint %}<p class="say warn">{{ hint }}</p>{% endif %}
+    {% if numbers %}<fieldset><legend><b>{{ w.of_which_bills }}</b></legend><div class="chips">{% for n in numbers %}<label class="pick"><input type="checkbox" name="numbers" value="{{ n }}">B{{ n }}</label>{% endfor %}</div></fieldset>{% endif %}
+    <fieldset><legend><b>{{ w.pick_why }}</b></legend><div class="grid">{% for code in codes %}<label class="pick"><input type="radio" name="reason" value="{{ code }}" required>{% word "why" code %}</label>{% endfor %}</div></fieldset>
+    <label class="for">{{ w.of_words }}<input class="field" name="text" maxlength="300" autocomplete="off"></label>
+    <button class="btn">{{ title }}</button>
+  </form></details>

@@ -1,0 +1,18 @@
+{% load travel_tags %}<section class="card" id="settle"><h2>{{ w.of_settle }}</h2>
+{% include "travel/office/balance.html" %}{% if trip.taken_back_at %}<p>{{ w.of_taken_back }}</p>{% endif %}
+{% for row in office.settle.waits %}<p class="say warn">{% say "of_kept_waits" name=row.person.name amount=row.amount|rupees %}</p>{% endfor %}
+{% if office.settle.left > 0 %}
+<details class="of-more"><summary class="btn">{{ w.of_gave_back }}</summary><form method="post" action="{% url "travel:office_act" trip.key %}" class="of-form">{% include "travel/office/hidden.html" with act="settle" %}<input type="hidden" name="kind" value="back">
+  <label class="for">{{ w.of_amount }}<input class="field money" name="amount" inputmode="decimal" value="{{ office.settle.left|floatformat:"-2" }}" required autocomplete="off"></label>{% include "travel/office/how_paid.html" %}<button class="btn">{{ w.save }}</button></form></details>
+<details class="of-more"><summary class="btn two">{{ w.of_keep }}</summary><form method="post" action="{% url "travel:office_act" trip.key %}" class="of-form">{% include "travel/office/hidden.html" with act="settle" %}<input type="hidden" name="kind" value="kept">
+  <p>{{ w.of_keep_words }}</p><label class="for">{{ w.of_amount }}<input class="field money" name="amount" inputmode="decimal" value="{{ office.settle.left|floatformat:"-2" }}" required autocomplete="off"></label>
+  {% if office.settle.others %}<fieldset><legend><b>{{ w.of_keep_who }}</b></legend><div class="grid"><label class="pick"><input type="radio" name="person" value="{{ trip.holder_id }}" checked>{{ trip.holder.name }}</label>{% for person in office.settle.others %}<label class="pick"><input type="radio" name="person" value="{{ person.pk }}">{{ person.name }}<small>{{ w.of_keep_yes }}</small></label>{% endfor %}</div></fieldset>{% endif %}
+  <button class="btn">{{ w.save }}</button></form></details>
+{% elif office.settle.left < 0 %}
+<details class="of-more"><summary class="btn">{% say "of_pay_one" name=trip.holder.name %}</summary><form method="post" action="{% url "travel:office_act" trip.key %}" class="of-form">{% include "travel/office/hidden.html" with act="settle" %}<input type="hidden" name="kind" value="to_staff">
+  <label class="for">{{ w.of_amount }}<input class="field money" name="amount" inputmode="decimal" value="{{ office.settle.owed|floatformat:"-2" }}" required autocomplete="off"></label>{% include "travel/office/how_paid.html" %}<button class="btn">{{ w.of_mark_paid }}</button></form></details>
+{% if office.settle.parts %}<details class="of-more"><summary class="btn two">{{ w.of_pay_each }}</summary><form method="post" action="{% url "travel:office_act" trip.key %}" class="of-form">{% include "travel/office/hidden.html" with act="settle_each" %}
+  <p>{{ w.of_pay_each_words }}</p>{% for person, amount in office.settle.parts %}<fieldset class="of-each"><label class="pick"><input type="checkbox" name="each" value="{{ person.pk }}" checked>{{ person.name }}</label>
+    <label class="for">{{ w.of_amount }}<input class="field" name="amount-{{ person.pk }}" inputmode="decimal" value="{{ amount|floatformat:"-2" }}" autocomplete="off"></label><label class="for">{{ w.of_number_if }}<input class="field" name="number-{{ person.pk }}" maxlength="60" autocomplete="off"></label></fieldset>{% endfor %}
+  {% include "travel/office/how_paid.html" with no_number=True %}<button class="btn">{{ w.of_mark_paid }}</button></form></details>{% endif %}
+{% endif %}</section>

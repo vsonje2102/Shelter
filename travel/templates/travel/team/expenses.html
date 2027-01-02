@@ -1,0 +1,15 @@
+{% load travel_tags %}<section class="card" id="expenses"><h2>{{ w.tm_expenses }}</h2>
+{% for row in da_rows %}<div class="exp"><p class="line"><b>{{ w.head_da }}{% if da_rows|length > 1 %}, {{ row.name }}{% endif %}</b><b>{{ row.line.da|rupees }}</b></p>
+  <p class="s">{% if row.line.rate is None %}{{ row.days }}, {{ w.tm_no_rate }}{% else %}{{ row.days }} × {{ row.line.rate|rupees }}{% endif %}</p>{% if row.waiting %}<p class="s">{% say "tm_waiting_days" days=row.waiting %}</p>{% endif %}</div>{% endfor %}
+{% for row in expenses %}<div class="exp{% if not row.one.has_bill %} nobill{% endif %}" id="{{ row.one.label }}">
+  <p class="line"><b><span class="num">{{ row.one.label }}</span> {{ row.what }}</b><b>{% if row.one.state == "rejected" %}<s>{{ row.one.amount|rupees }}</s>{% else %}{{ row.one.amount|rupees }}{% endif %}</b></p>
+  <p class="s">{% word "head" row.one.head %}{% if row.one.mode %}, {% word "mode" row.one.mode %}{% endif %} · {% day row.one.day %} · {% word "pay" row.one.pay %}</p>
+  {% if da_rows|length > 1 %}<p class="s">{{ row.payer }}, {{ row.whom }}</p>{% endif %}
+  {% if row.one.note %}<p class="s">{{ row.one.note }}</p>{% endif %}
+  <p>{% if not row.one.has_bill %}<span class="tag t-w">{{ w.no_bill }}</span> {% if row.one.proof %}<span class="tag">{% word "proof" row.one.proof %}</span> {% endif %}{% endif %}{% if row.lacks %}<span class="tag t-w">{{ w.tm_no_photo }}</span> {% endif %}{% if row.paste %}<span class="tag">{{ w.tm_to_paste }}</span> {% endif %}{% if row.one.state == "accepted" %}<span class="tag">{{ w.check_accepted }}</span>{% endif %}</p>
+  {% if row.one.state == "rejected" %}<p class="say bad">{{ w.check_rejected }}: {{ row.why }}</p>{% endif %}
+  {% if row.files %}<details><summary>{{ w.tm_see_bill }} ({{ row.files|length }})</summary><div class="bills">{% for file in row.files %}{% url "travel:file" file.key as address %}{% if file.is_pdf %}<a class="btn two small" href="{{ address }}">{{ w.tm_pdf }}</a>{% else %}<a href="{{ address }}"><img src="{{ address }}" alt="{{ w.has_bill }} {{ row.one.label }}" loading="lazy"></a>{% endif %}{% endfor %}</div></details>{% endif %}
+  {% if row.mine %}<div class="row"><a class="btn two small" href="{% url "travel:expense" row.one.key %}">{% if row.lacks %}{% say "tm_add_photo" label=row.one.label %}{% else %}{{ w.change }}{% endif %}</a>
+    <details><summary>{{ w.remove }}</summary><p>{% say "tm_sure_remove" label=row.one.label %}</p><form method="post" action="{% url "travel:expense_act" row.one.key %}">{% csrf_token %}<input type="hidden" name="version" value="{{ row.one.version }}"><button class="btn no small" name="act" value="remove">{{ w.tm_yes_remove }}</button></form></details></div>{% endif %}
+</div>{% empty %}<p>{{ w.tm_none }}</p>{% endfor %}
+</section>

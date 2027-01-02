@@ -1,0 +1,8 @@
+{% load travel_tags %}<section class="card" id="money"><h2>{{ w.of_money }}</h2>
+{% for line in office.money %}{% with row=line.row %}<div class="exp"><p class="line"><b>{% word "of_kind" row.kind %}</b><b>{% if row.struck_at %}<s>{{ row.amount|rupees }}</s>{% else %}{{ row.amount|rupees }}{% endif %}</b></p>
+  <p class="s">{{ row.person.name }} · {% day row.day "full" %}{% if row.way %} · {% word "pay" row.way %}{% endif %}{% if row.number %} · {{ row.number }}{% endif %}{% if row.source %} · {{ row.source.trip.number }}{% endif %} · {{ row.noted_by }}</p>
+  {% if row.reason or row.note %}<p>{% if row.reason %}{% word "why" row.reason %}{% endif %}{% if row.reason and row.note %}. {% endif %}{{ row.note }}</p>{% endif %}
+  {% if line.also %}<p class="say warn">{% say "of_number_also" numbers=line.also|join:", " %}</p>{% endif %}
+  {% if row.struck_at %}<p><span class="tag t-b">{{ w.of_struck }}</span> {{ row.struck_why }}</p>{% endif %}
+  {% if line.strike %}<details><summary>{{ w.of_strike }}</summary><form method="post" action="{% url "travel:office_act" trip.key %}" class="of-form">{% include "travel/office/hidden.html" with act="strike" %}<input type="hidden" name="row" value="{{ row.pk }}">
+    <label class="for">{{ w.of_strike_why }}<input class="field" name="text" maxlength="300" required autocomplete="off"></label><button class="btn no">{{ w.of_strike }}</button></form></details>{% endif %}</div>{% endwith %}{% endfor %}</section>

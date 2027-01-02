@@ -11,9 +11,9 @@ def rupees(amount):
 
 
 @register.simple_tag(takes_context=True)
-def say(context, name, **values):
+def say(context, _text, **values):
     """{% say "no_twin" n=3 name=person %}: a text with values, in the language of the page. {{ w.back }} is enough without."""
-    return words.say(context["language"], name, **values)
+    return words.say(context["language"], _text, **values)
 
 
 @register.simple_tag(takes_context=True)

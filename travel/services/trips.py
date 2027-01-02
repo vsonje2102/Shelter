@@ -25,11 +25,26 @@ ONE = datetime.timedelta(days=1)
 def lock(trip, version=None, states=None):
     """The trip's newest row, held until the transaction ends."""
     found = Trip.objects.select_for_update().get(pk=trip.pk)
-    if version is not None and int(version) != found.version:
+    if version is not None and not same_version(version, found):
         raise Refused("changed")
     if states is not None and found.state not in states:
         raise Refused("state")
     return found
+
+
+def lock_seen(trip, version, states):
+    """For an act that answers what a page showed: a page that does not say what it saw is an older page."""
+    return lock(trip, version or "", states)
+
+
+def same_version(version, row):
+    """Whether a page saw this row as it is now. What comes from a page may be anything."""
+    return str(version) == str(row.version)
+
+
+def whole(number):
+    """A number that came from a page, or None."""
+    return int(number) if str(number).isdecimal() and len(str(number)) < 10 else None
 
 
 def moved(trip, state=None, **fields):
@@ -174,8 +189,11 @@ def _write(trip, ask, maker):
     gone = trip.travellers.exclude(person__in=ask.people)
     if trip.expenses.filter(Q(payer__in=gone.values("person")) | Q(for_rows__person__in=gone.values("person")), removed_at__isnull=True).exists():
         raise Refused("has_money")
+    if trip.handovers.filter(Q(giver__in=gone.values("person")) | Q(receiver__in=gone.values("person")), state__in=(c.WAITING, c.YES)).exists():
+        raise Refused("has_money")
     gone.delete()
-    for order, person in enumerate(ask.people, 1):
+    # Always in the order of the staff list: two requests that write the days of the same people never wait for each other.
+    for order, person in sorted(enumerate(ask.people, 1), key=lambda pair: pair[1].pk):
         row, _ = Traveller.objects.get_or_create(trip=trip, person=person)
         row.state, row.order, row.rate, row.rate_for = c.IN, order, None, ""
         row.save()
@@ -186,7 +204,12 @@ def _write(trip, ask, maker):
 
 
 def _said(trip):
-    return {"amount": str(trip.asked), "start": str(trip.start), "end": str(trip.end), "people": trip.travellers.count(), "place": trip.place_id}
+    return {"amount": str(trip.asked), "start": str(trip.start), "end": str(trip.end), "people": trip.travellers.count(), "place": trip.place_id,
+            "place_name": trip.place.name}
+
+
+def _sent_before(maker, sent_id):
+    return Trip.objects.filter(maker=maker, sent_id=sent_id[:40]).first()
 
 
 @transaction.atomic
@@ -196,7 +219,7 @@ def ask(viewer, data, sent_id=""):
     if maker is None:
         raise Refused("not_yours")
     if sent_id:
-        known = Trip.objects.filter(maker=maker, sent_id=sent_id[:40]).first()
+        known = _sent_before(maker, sent_id)
         if known:
             return known
 
@@ -205,13 +228,18 @@ def ask(viewer, data, sent_id=""):
         _write(trip, data, maker)
         note(trip, c.TEAM, "asked", viewer, **_said(trip))
         return trip
-    return one_da_a_day(work)
+    try:
+        return one_da_a_day(work)
+    except IntegrityError as error:
+        if "tr_trip_sent_once" in str(error):   # twice at the same moment
+            return _sent_before(maker, sent_id)
+        raise
 
 
 @transaction.atomic
 def ask_again(viewer, trip, version, data):
     """The request with changes: after a change was asked for, or while nobody has answered yet. The manager answers first again."""
-    trip = lock(trip, version, c.REQUEST)
+    trip = lock_seen(trip, version, c.REQUEST)
     if viewer.person is None or viewer.person.pk != trip.maker_id:
         raise Refused("not_yours")
 
@@ -226,7 +254,7 @@ def ask_again(viewer, trip, version, data):
 @transaction.atomic
 def withdraw(viewer, trip, version):
     """The team does not need the trip any more, before it was approved."""
-    trip = lock(trip, version, c.REQUEST)
+    trip = lock_seen(trip, version, c.REQUEST)
     if viewer.person is None or viewer.person.pk != trip.maker_id:
         raise Refused("not_yours")
     free_days(trip)
@@ -239,7 +267,7 @@ def withdraw(viewer, trip, version):
 
 @transaction.atomic
 def approve(viewer, trip, version):
-    trip = lock(trip, version, (c.ASKED,))
+    trip = lock_seen(trip, version, (c.ASKED,))
     role = allow(access.may_answer(viewer, trip))
     moved(trip, c.APPROVED if trip.asked else c.OPEN, approved=trip.asked, approved_at=timezone.now(), first_start=trip.start, first_end=trip.end)
     rates.fill(trip)
@@ -251,7 +279,7 @@ def approve(viewer, trip, version):
 def ask_change(viewer, trip, version, reason, text=""):
     """Of a request: by the manager before the approval, by accounts after it and before any payment. It starts again with the
     manager. Of the expenses: see expenses.ask_fix."""
-    trip = lock(trip, version, (c.ASKED, c.APPROVED))
+    trip = lock_seen(trip, version, (c.ASKED, c.APPROVED))
     role = allow(access.may_ask_change(viewer, trip))
     if trip.state == c.APPROVED and (role != c.ACCOUNTS or trip.money.filter(struck_at__isnull=True).exists()):
         raise Refused("state")
@@ -265,7 +293,7 @@ def ask_change(viewer, trip, version, reason, text=""):
 @transaction.atomic
 def reject(viewer, trip, version, reason, text=""):
     """By the manager, or by accounts after the manager approved and before any payment."""
-    trip = lock(trip, version, (c.ASKED, c.APPROVED))
+    trip = lock_seen(trip, version, (c.ASKED, c.APPROVED))
     if trip.state == c.ASKED:
         role = allow(access.may_answer(viewer, trip))
     else:
@@ -275,7 +303,7 @@ def reject(viewer, trip, version, reason, text=""):
     reason, text = reason_of(c.NO_REASONS, reason, text)
     drop_extras(trip)
     free_days(trip)
-    moved(trip, c.REJECTED)
+    moved(trip, c.REJECTED, next_holder=None, next_amount=None)
     note(trip, role, "rejected", viewer, reason=reason, text=text)
     return trip
 
@@ -284,14 +312,14 @@ def reject(viewer, trip, version, reason, text=""):
 def take_back(viewer, trip, version, reason, text=""):
     """An approval taken back. Before a payment the request ends; after it the whole advance has to come back or stays for the
     next trip, and nothing that was spent counts."""
-    trip = lock(trip, version, c.RUNNING)
+    trip = lock_seen(trip, version, c.RUNNING)
     role = allow(access.may_take_back(viewer, trip))
     reason, text = reason_of(c.NO_REASONS, reason, text)
     paid = totals(trip).paid
     drop_extras(trip)
     free_days(trip)
     now = timezone.now()
-    moved(trip, c.SETTLE if paid else c.ENDED, taken_back_at=now, checked_at=now if paid else None)
+    moved(trip, c.SETTLE if paid else c.ENDED, taken_back_at=now, checked_at=now if paid else None, next_holder=None, next_amount=None)
     note(trip, role, "taken_back", viewer, reason=reason, text=text, paid=str(paid))
     return trip
 
@@ -304,11 +332,24 @@ def kept_for(person):
     return [row for row in rows if not row.used_in.filter(struck_at__isnull=True).exists()]
 
 
+def _take_kept(person, use):
+    """The lines of kept money that were picked. They are locked first and looked at after that: another trip may have used one, or
+    accounts struck one out, a moment ago."""
+    picked = {whole(one) for one in use}
+    if not picked:
+        return []
+    rows = list(Money.objects.select_for_update().filter(pk__in=picked - {None}))
+    free = {row.pk for row in kept_for(person)}
+    if {row.pk for row in rows} != picked or not picked <= free:
+        raise Refused("changed")
+    return rows
+
+
 @transaction.atomic
 def pay(viewer, trip, version, amount, day, way, number="", reason="", text="", use=()):
     """Accounts marks what was paid: all of the approved amount, or a part of it with the reason. use: ids of money the holder
     kept from earlier trips, which counts as paid."""
-    trip = lock(trip, version, (c.APPROVED, c.OPEN))
+    trip = lock_seen(trip, version, (c.APPROVED, c.OPEN))
     if not access.acts_for_accounts(viewer, trip):
         raise Refused("not_yours")
     if day > timezone.localdate():
@@ -317,8 +358,7 @@ def pay(viewer, trip, version, amount, day, way, number="", reason="", text="", 
     number = " ".join((number or "").split())[:60]
     if not left:
         raise Refused("nothing_to_pay")
-    brought = [row for row in kept_for(trip.holder) if row.pk in {int(one) for one in use}]
-    brought = Money.objects.select_for_update().filter(pk__in=[row.pk for row in brought])
+    brought = _take_kept(trip.holder, use)
     used = sum((row.amount for row in brought), c.ZERO)
     if amount < 0 or amount + used <= 0 or amount + used > left:
         raise Refused("amount_most", amount=left)
@@ -340,13 +380,13 @@ def pay(viewer, trip, version, amount, day, way, number="", reason="", text="", 
 @transaction.atomic
 def strike(viewer, trip, version, pk, why):
     """A payment that was noted wrongly is struck out and stays readable."""
-    trip = lock(trip, version, (c.OPEN, c.SENT, c.FIX, c.SETTLE))
+    trip = lock_seen(trip, version, (c.OPEN, c.SENT, c.FIX, c.SETTLE))
     if not access.acts_for_accounts(viewer, trip):
         raise Refused("not_yours")
     why = " ".join((why or "").split())[:300]
     if not why:
         raise Refused("words")
-    row = trip.money.select_for_update().filter(pk=pk, struck_at__isnull=True).first()
+    row = trip.money.select_for_update().filter(pk=whole(pk), struck_at__isnull=True).first()
     if row is None:
         raise Refused("changed")
     if row.kind == c.KEPT and row.used_in.filter(struck_at__isnull=True).exists():
@@ -356,6 +396,14 @@ def strike(viewer, trip, version, pk, why):
     back = trip.state == c.OPEN and trip.asked and not trip.money.filter(struck_at__isnull=True).exists()
     moved(trip, c.APPROVED if back else None)
     note(trip, c.ACCOUNTS, "struck", viewer, amount=str(row.amount), kind=row.kind, text=why)
+    return close_when_even(trip, viewer, c.ACCOUNTS)
+
+
+def close_when_even(trip, viewer, role):
+    """Accounts has finished checking and nothing is left to give back or to pay: the trip closes by itself."""
+    if trip.state == c.SETTLE and totals(trip).open == 0 and not trip.money.filter(kind=c.KEPT, confirmed_at__isnull=True, struck_at__isnull=True).exists():
+        moved(trip, c.CLOSED, closed_at=timezone.now())
+        note(trip, role, "closed", viewer)
     return trip
 
 
@@ -369,6 +417,7 @@ def holder_only(viewer, trip):
 def drop_extras(trip):
     trip.extras.filter(state=c.WAITING).update(state=c.DROPPED, answered_at=timezone.now())
     trip.travellers.filter(state=c.WAITING).update(state=c.NOT_APPROVED)
+    Day.objects.filter(traveller__trip=trip, state=c.WAITING).update(state=c.OFF)
 
 
 def reach(trip):
@@ -385,7 +434,7 @@ def reach(trip):
 @transaction.atomic
 def change_days(viewer, trip, version, start, end, reason="", text=""):
     """Fewer days are saved at once. More days wait for the manager; nobody needs a new advance. Returns (trip, extra or None)."""
-    trip = lock(trip, version, c.WRITING)
+    trip = lock_seen(trip, version, c.WRITING)
     holder_only(viewer, trip)
     if end < start:
         raise Refused("days_order")
@@ -412,7 +461,7 @@ def change_days(viewer, trip, version, start, end, reason="", text=""):
         if longer:
             extra = Extra.objects.create(trip=trip, kind=c.DAYS, start=start, end=end, reason=reason, reason_text=text)
             new = [day for day in days_between(start, end) if not trip.start <= day <= trip.end]
-            for row in trip.travellers.filter(state=c.IN):
+            for row in trip.travellers.filter(state=c.IN).order_by("person"):
                 give_days(trip, row, new, c.WAITING)
         moved(trip)
         set_parts(trip)
@@ -430,6 +479,10 @@ def _close_days(trip, extra, state):
     if state == c.YES:
         rows.update(state=c.COUNTS)
         trip.start, trip.end = min(trip.start, extra.start), max(trip.end, extra.end)
+        # Somebody who joined while the question waited has no rows for these days yet.
+        for row in trip.travellers.filter(state=c.IN).order_by("person"):
+            have = set(row.day_rows.values_list("day", flat=True))
+            give_days(trip, row, [day for day in days_between(trip.start, trip.end) if day not in have], c.COUNTS)
     elif state == c.NO:
         rows.update(state=c.NOT_APPROVED)
     else:
@@ -441,7 +494,7 @@ def _close_days(trip, extra, state):
 @transaction.atomic
 def drop_days(viewer, trip, version):
     """The team does not need the extra days after all."""
-    trip = lock(trip, version, c.WRITING)
+    trip = lock_seen(trip, version, c.WRITING)
     holder_only(viewer, trip)
     extra = trip.extras.filter(kind=c.DAYS, state=c.WAITING).first()
     if extra is None:
@@ -455,7 +508,7 @@ def drop_days(viewer, trip, version):
 @transaction.atomic
 def add_person(viewer, trip, version, person):
     """One more person joins; the manager answers."""
-    trip = lock(trip, version, c.WRITING)
+    trip = lock_seen(trip, version, c.WRITING)
     holder_only(viewer, trip)
     if not person.is_active:
         raise Refused("people")
@@ -482,13 +535,17 @@ def add_person(viewer, trip, version, person):
 @transaction.atomic
 def answer_extra(viewer, trip, version, pk, yes, reason="", text=""):
     """More days or one more person: the manager of whoever asked for the trip, until accounts has finished."""
-    trip = lock(trip, version, c.RUNNING)
-    extra = trip.extras.select_related("person").filter(pk=pk, state=c.WAITING).first()
+    trip = lock_seen(trip, version, c.RUNNING)
+    extra = trip.extras.select_related("person").filter(pk=whole(pk), state=c.WAITING).first()
     if extra is None:
         raise Refused("changed")
     role = allow(access.may_answer(viewer, trip, extra.asked_at))
     if not yes:
         extra.answer_reason, extra.answer_text = reason_of(c.NO_REASONS, reason, text)
+    return one_da_a_day(lambda: _answered(viewer, trip, extra, yes, role))
+
+
+def _answered(viewer, trip, extra, yes, role):
     data = {"reason": extra.answer_reason, "text": extra.answer_text}
     if extra.kind == c.DAYS:
         data.update(n=(extra.end - extra.start).days + 1 - trip.days, start=str(extra.start), end=str(extra.end))
@@ -515,7 +572,10 @@ def answer_extra(viewer, trip, version, pk, yes, reason="", text=""):
 @transaction.atomic
 def set_day(viewer, trip, person, day, on):
     """Takes a day out of somebody's DA, or puts it back: the person themselves or the holder. A day that counts on another trip
-    of this person moves here only while that trip is still open to changes."""
+    of this person moves here only while that trip is still open to changes, and only the person themselves may move it."""
+    counted = Day.objects.filter(person=person, day=day, state__in=(c.COUNTS, c.WAITING)).values("traveller__trip_id")
+    # Both trips change, so both are locked, the older one first: two people who move days the other way round never block each other.
+    held = {one.pk: one for one in Trip.objects.select_for_update().filter(Q(pk=trip.pk) | Q(pk__in=counted)).order_by("pk")}
     trip = lock(trip, None, c.WRITING)
     if viewer.person is None or viewer.person.pk not in (person.pk, trip.holder_id):
         raise Refused("not_yours")
@@ -527,10 +587,14 @@ def set_day(viewer, trip, person, day, on):
         if on:
             other = Day.objects.select_related("traveller__trip").filter(person=person, day=day, state__in=(c.COUNTS, c.WAITING)).exclude(pk=row.pk).first()
             if other:
-                if other.state != c.COUNTS or other.traveller.trip.state not in c.WRITING + c.REQUEST:
+                there = held.get(other.traveller.trip_id)
+                if other.state != c.COUNTS or there is None or there.state not in c.WRITING + c.REQUEST:
                     raise Refused("day_taken")
+                if viewer.person.pk != person.pk:
+                    raise Refused("not_yours")
                 Day.objects.filter(pk=other.pk).update(state=c.OFF)
-                note(other.traveller.trip, c.TEAM, "day_moved", viewer, name=person.name, day=str(day), number=trip.number)
+                moved(there)
+                note(there, c.TEAM, "day_moved", viewer, name=person.name, day=str(day), number=trip.number)
         row.state = c.COUNTS if on else c.OFF
         row.save()
         moved(trip)
@@ -542,7 +606,7 @@ def set_day(viewer, trip, person, day, on):
 @transaction.atomic
 def take_off(viewer, trip, version, person):
     """Somebody did not come after all. Not possible once they paid or got money."""
-    trip = lock(trip, version, c.WRITING)
+    trip = lock_seen(trip, version, c.WRITING)
     holder_only(viewer, trip)
     row = trip.travellers.filter(person=person, state=c.IN).first()
     if row is None or person.pk == trip.holder_id:
@@ -556,9 +620,13 @@ def take_off(viewer, trip, version, person):
         if one.state == c.ACCEPTED:
             raise Refused("has_money")
         one.for_rows.filter(person=person).delete()
+        one.version += 1
+        one.save()
     row.state = c.LEFT
     row.save()
     row.day_rows.update(state=c.OFF)
+    if trip.next_holder_id == person.pk:
+        trip.next_holder = trip.next_amount = None
     moved(trip)
     note(trip, c.TEAM, "person_off", viewer, name=person.name)
     return trip
@@ -588,7 +656,7 @@ def hand_over(viewer, trip, giver, receiver, amount):
 @transaction.atomic
 def answer_handover(viewer, trip, pk, yes):
     trip = lock(trip, None, (c.OPEN, c.SENT, c.FIX, c.SETTLE, c.CLOSED))
-    row = trip.handovers.select_related("giver", "receiver").filter(pk=pk, state=c.WAITING).first()
+    row = trip.handovers.select_related("giver", "receiver").filter(pk=whole(pk), state=c.WAITING).first()
     if row is None:
         raise Refused("changed")
     me = viewer.person.pk if viewer.person else None
@@ -606,10 +674,16 @@ def answer_handover(viewer, trip, pk, yes):
 
 @transaction.atomic
 def pass_on(viewer, trip, version, person, amount):
-    """The holder cannot finish: accounts names another person of the trip, who says yes and takes over the money named here."""
-    trip = lock(trip, version, c.WRITING)
+    """The holder cannot finish: accounts names another person of the trip, who says yes and takes over the money named here.
+    Naming the holder again takes the question back, for somebody who never answers."""
+    trip = lock_seen(trip, version, c.RUNNING)
     if not access.acts_for_accounts(viewer, trip):
         raise Refused("not_yours")
+    if person.pk == trip.holder_id and trip.next_holder_id:
+        asked = trip.next_holder.name
+        moved(trip, next_holder=None, next_amount=None)
+        note(trip, c.ACCOUNTS, "pass_no", viewer, name=asked)
+        return trip
     amount = paise(amount)
     if person.pk == trip.holder_id or not trip.travellers.filter(person=person, state=c.IN).exists():
         raise Refused("people")
@@ -622,7 +696,8 @@ def pass_on(viewer, trip, version, person, amount):
 
 @transaction.atomic
 def answer_pass(viewer, trip, yes):
-    trip = lock(trip, None, c.WRITING)
+    """Also while accounts is checking: it cannot finish before this is answered."""
+    trip = lock(trip, None, c.RUNNING)
     if viewer.person is None or viewer.person.pk != trip.next_holder_id:
         raise Refused("not_yours")
     old, amount = trip.holder, trip.next_amount or c.ZERO

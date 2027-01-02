@@ -1,0 +1,5 @@
+{% load donor_card %}{% if viewer.person %}<div id="tm-keep" hidden data-person="{{ viewer.person.pk }}" data-token="{% url "travel:token" %}" data-kept="{{ w.tm_kept }}" data-send="{{ w.tm_send_now }}"
+  data-delete="{{ w.tm_delete }}" data-sure="{{ w.tm_sure_delete }}" data-correct="{{ w.tm_correct }}" data-sending="{{ w.tm_sending }}" data-sent="{{ w.tm_all_sent }}" data-failed="{{ w.tm_kept_ok }}"
+  data-signed-out="{{ w.tm_kept_out }}" data-twin="{{ w.tm_twin_no }}" data-out="{{ w.tm_out_q }}" data-out-stay="{{ w.tm_out_stay }}" data-out-hint="{{ w.tm_out_stay_hint }}"
+  data-out-delete="{{ w.tm_out_delete }}" data-out-back="{{ w.tm_out_back }}"></div>
+<script src="{% fresh_static "travel/keep.js" %}"></script>{% endif %}

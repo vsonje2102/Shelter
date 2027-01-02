@@ -11,7 +11,7 @@ from importlib import import_module
 
 from appraisal.constants import ENGLISH, MARATHI
 
-PARTS = ("words_shared", "words_team", "words_office", "words_events")
+PARTS = ("words_shared", "words_team", "words_office", "words_events", "words_reports", "words_bills")
 LANGUAGES = ((ENGLISH, "English"), (MARATHI, "मराठी"))
 MONTHS = {ENGLISH: ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"),
           MARATHI: ("जाने", "फेब्रु", "मार्च", "एप्रिल", "मे", "जून", "जुलै", "ऑगस्ट", "सप्टें", "ऑक्टो", "नोव्हें", "डिसें")}
@@ -35,9 +35,9 @@ def words(language):
     return found
 
 
-def say(language, name, **values):
-    """One text with its values filled in."""
-    return words(language)[name].format(**values)
+def say(language, _text, **values):
+    """One text with its values filled in, of which one may be called name."""
+    return words(language)[_text].format(**values)
 
 
 def rupees(amount):

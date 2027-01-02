@@ -9,7 +9,7 @@ colleagues below and on the same level give feedback without their name, and man
 | --- | --- | --- |
 | Appraisal office (appraisal access "Runs the appraisal and sees everything") | Shelter login | People, logins, questions, evaluations, mails, all results except their own |
 | Management (appraisal access "Only reads and exports results") | Shelter login | Reads and exports all results except their own; changes nothing |
-| Everybody on the staff list | Shelter login: the one they already use, or one the office makes for them that opens only the appraisal | Own form, forms given to them to check, feedback about colleagues, own earlier forms |
+| Everybody on the staff list | Shelter login: the one they already use, or one the office makes for them that opens only the appraisal and travel (docs/travel-advance.md) | Own form, forms given to them to check, feedback about colleagues, own earlier forms |
 | Seniors | Shelter login | Also the results of the people below them |
 
 - **Access** is a right of its own (`appraisal.models.Access`). Being a super user gives nothing: no menu entry, no results,
@@ -145,7 +145,7 @@ time, count alike, and the person answers the same questions about themselves.
 - **Logins**: every login with office or management rights should be set on that person's staff entry. Without it the site
   cannot tell which form is theirs. The page before the start lists logins without an entry.
 - **Passwords at the start**: a password of an evaluator that somebody evaluated in the evaluation has seen or set ends, if the login opens
-  only the appraisal. The first mail brings a new one. Until an evaluation is sent, the evaluator's login opens it, and the page says so.
+  only the appraisal and travel. The first mail brings a new one. Until an evaluation is sent, the evaluator's login opens it, and the page says so.
 - **What counts**: only questions that both the person and the evaluators answer count in the two percentages.
 
 Logic: `services/evaluators.py`, `services/feedback.py` (`named`, `picked`, `result_of`), `services/person_report.py`,
@@ -164,10 +164,10 @@ for everybody: `/accounts/login/?next=/appraisal/`.
 
 - **Somebody who already uses Shelter** keeps that login. The office ties it to their entry. What it opens and its password are never
   changed here, and the mail only says to use it as always. If it is lost, a Shelter administrator sets a new password.
-- **Somebody without a login** gets one from the office. It is in the group **Appraisal only** and opens nothing else of this site:
-  `appraisal/middleware.py` sends every other page back to the appraisal, the menu shows nothing else, and the login gets no API token and no
+- **Somebody without a login** gets one from the office. It is in the group **Appraisal only** and opens the appraisal and travel, nothing else
+  of this site: `appraisal/middleware.py` sends every other page back to the appraisal, the menu shows nothing else, and the login gets no API token and no
   HTTP Basic sign-in (`shelter/auth_throttle.py`). To let it open more, an administrator takes the user out of that group. From then on the
-  appraisal office cannot change its password any more. Never rename or delete the group itself: every login in it would then open what any login opens.
+  appraisal office cannot change its password any more, and neither that of somebody with access for accounts or management in travel. Never rename or delete the group itself: every login in it would then open what any login opens.
 - A new login has no password. One is made with the first mail; later mails bring one only if the office asks for it. Where there is no
   personal email, the office sees a new password once and tells it. Shelter stores the hash only.
 - Five wrong tries stop a username for 15 minutes, as everywhere in Shelter. A new password ends open visits. A changed personal email ends the

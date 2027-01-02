@@ -1,0 +1,8 @@
+{% extends "travel/base.html" %}{% load travel_tags %}
+{% block title %}{{ w.of_again }}{% endblock %}{% block width %}narrow{% endblock %}
+{% block content %}<section class="card"><h1>{{ w.of_again }}</h1><p>{{ w.of_again_words }}</p>
+<div class="wide-table"><table><thead><tr><th>{{ w.trip }}</th><th>{{ w.of_who }}</th><th class="n">{{ w.of_amount }}</th><th>{{ w.of_day }}</th><th>{{ w.of_number }}</th></tr></thead><tbody>
+{% for row in before %}<tr><td><a href="{% url "travel:trip" row.trip.key %}">{{ row.trip.number }}</a></td><td>{{ row.person.name }}</td><td class="n">{{ row.amount|rupees }}</td><td>{% day row.day %}</td><td>{{ row.number }}</td></tr>{% endfor %}</tbody></table></div>
+<a class="btn" href="{% url "travel:trip" trip.key %}">{{ w.of_again_no }}</a>
+<form method="post" action="{% url "travel:office_act" trip.key %}">{% csrf_token %}{% for name, value in fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}<input type="hidden" name="sure" value="1">
+  <button class="btn two">{{ w.of_again_yes }}</button></form></section>{% endblock %}

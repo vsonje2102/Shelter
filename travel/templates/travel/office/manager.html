@@ -1,0 +1,23 @@
+{% extends "travel/base.html" %}{% load donor_card travel_tags %}
+{% block title %}{{ w.tab_manager }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% fresh_static "travel/office.css" %}"><script src="{% fresh_static "travel/office.js" %}" defer></script>{% endblock %}
+{% block content %}
+<h1>{{ w.of_waiting }}</h1>
+{% if waiting %}<div class="list">{% for one in waiting %}<section class="card">{% include "travel/office/question.html" with full=True %}</section>{% endfor %}</div>
+{% else %}<p class="card">{{ w.of_nothing }}</p>{% endif %}
+
+<h2 class="of-head">{{ w.of_others }}</h2>
+{% include "travel/office/search.html" with address="travel:manager" %}
+{% if results is None %}{% if live or done %}<div class="list">{% for trip in live %}{% include "travel/office/trip_card.html" %}{% endfor %}</div>
+{% if done %}<details class="card"><summary>{{ w.of_done_trips }}</summary><div class="list">{% for trip in done %}{% include "travel/office/trip_card.html" %}{% endfor %}</div></details>{% endif %}
+{% else %}<p class="card">{{ w.of_no_trips }}</p>{% endif %}{% endif %}
+
+{% if viewer.person %}<section class="card" id="away"><h2>{{ w.of_away }}</h2><p>{{ w.of_away_words }}</p>
+  {% for row in away %}<form method="post" action="{% url "travel:away" %}" class="line">{% csrf_token %}<input type="hidden" name="act" value="end"><input type="hidden" name="pk" value="{{ row.pk }}">
+    <b>{% span row.first row.last as days %}{% say "of_away_row" days=days %}</b><button class="btn two small">{{ w.of_away_end }}</button></form>{% endfor %}
+  <form method="post" action="{% url "travel:away" %}" class="row of-end">{% csrf_token %}<input type="hidden" name="act" value="set">
+    <label class="for">{{ w.of_first_day }}<input class="field" type="date" name="first" value="{{ today|date:"Y-m-d" }}" required></label>
+    <label class="for">{{ w.of_last_day }}<input class="field" type="date" name="last" required></label>
+    <button class="btn two">{{ w.of_away_set }}</button></form></section>{% endif %}
+<p><a class="plain" href="{% url "travel:office_guide" %}">{{ w.of_guide }}</a></p>
+{% endblock %}

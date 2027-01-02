@@ -3,6 +3,7 @@
 The service keeps every PDF on its disk. These are confidential, so each gets a random id that tells nothing, is fetched at
 once, and is then written over with an empty page. Nothing is kept here either: every download makes the report afresh.
 The id is noted until the empty page is there, so a download that broke off is cleaned up by a later one.
+The trip reports of travel go the same way (travel/services/pdf.py), with their own table for the ids.
 """
 
 import base64
@@ -57,10 +58,10 @@ def put(html, report_id, timeout):
         answer = requests.post(settings.PDF_SERVICE_URL, headers={"X-PDF-KEY": settings.PDF_SECRET_KEY}, timeout=timeout,
                                json={"html": html, "report_id": report_id, "file_name": FILE_NAME, "report_type": REPORT_TYPE, "force_generate": True})
     except requests.exceptions.RequestException as error:
-        logger.error("Appraisal report: the PDF service could not be reached (%s)", type(error).__name__)
+        logger.error("Confidential report: the PDF service could not be reached (%s)", type(error).__name__)
         return None
     if answer.status_code != 200:
-        logger.error("Appraisal report: the PDF service answered %s", answer.status_code)
+        logger.error("Confidential report: the PDF service answered %s", answer.status_code)
     return answer.status_code == 200
 
 
@@ -69,24 +70,24 @@ def fetched(report_id):
         answer = requests.get(settings.PDF_FETCH_URL, headers={"X-PDF-KEY": settings.PDF_SECRET_KEY}, timeout=30,
                               params={"report_id": report_id, "report_type": REPORT_TYPE, "file_name": FILE_NAME})
     except requests.exceptions.RequestException as error:
-        logger.error("Appraisal report: the PDF could not be fetched (%s)", type(error).__name__)
+        logger.error("Confidential report: the PDF could not be fetched (%s)", type(error).__name__)
         return None
     return answer.content if answer.status_code == 200 and answer.content[:1024].lstrip().startswith(b"%PDF") else None
 
 
-def empty_old_ones():
+def empty_old_ones(ids=PdfToEmpty):
     """Writes over what broken downloads left behind."""
-    for noted in PdfToEmpty.objects.filter(made_at__lt=timezone.now() - LEFT_AFTER).order_by("made_at")[:5]:
+    for noted in ids.objects.filter(made_at__lt=timezone.now() - LEFT_AFTER).order_by("made_at")[:5]:
         if not put(EMPTY, noted.report_id, 10):
-            logger.error("Appraisal: %s reports may still be on the disk of the PDF service", PdfToEmpty.objects.count())
+            logger.error("%s: %s reports may still be on the disk of the PDF service", ids._meta.app_label.capitalize(), ids.objects.count())
             break
         noted.delete()
 
 
-def made(html):
-    """The bytes of the PDF, or NotMade. Whatever happens, no readable copy stays with the service."""
-    empty_old_ones()
-    noted = PdfToEmpty.objects.create(report_id=secrets.token_hex(24))
+def made(html, ids=PdfToEmpty):
+    """The bytes of the PDF, or NotMade. Whatever happens, no readable copy stays with the service. ids: where they are noted."""
+    empty_old_ones(ids)
+    noted = ids.objects.create(report_id=secrets.token_hex(24))
     answered = None
     try:
         answered = put(html, noted.report_id, 90)
@@ -97,7 +98,7 @@ def made(html):
         if emptied and answered is not None:
             noted.delete()
         else:
-            logger.error("Appraisal report %s may still be on the disk of the PDF service; a later download tries again", noted.report_id)
+            logger.error("%s report %s may still be on the disk of the PDF service; a later download tries again", ids._meta.app_label.capitalize(), noted.report_id)
     if content is None:
         raise NotMade
     return content

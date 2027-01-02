@@ -1,0 +1,14 @@
+{% extends "travel/office/settings_base.html" %}{% load travel_tags %}
+{% block title %}{{ w.tab_settings }}{% endblock %}
+{% block content %}<h1>{{ w.tab_settings }}</h1>{% include "travel/office/settings_menu.html" with here="settings" %}
+<form method="post" class="card of-rules">{% csrf_token %}<h2>{{ w.of_rules }}</h2>
+{% for name, value, least, most in numbers %}<div class="of-rule"><label class="for" for="r-{{ name }}">{% word "of_rule" name %}</label><p class="s" id="w-{{ name }}">{% word "of_why" name %}</p>
+  <input class="field of-number" type="number" id="r-{{ name }}" name="{{ name }}" value="{{ value }}" min="{{ least }}" max="{{ most }}" required aria-describedby="w-{{ name }}"></div>{% endfor %}
+{% for name, on in ticks %}<div class="of-rule"><p class="for"><b>{% word "of_rule" name %}</b></p><p class="s">{% word "of_why" name %}</p>
+  <div class="of-yes"><label class="pick"><input type="radio" name="{{ name }}" value="1"{% if on %} checked{% endif %}>{{ w.yes }}</label><label class="pick"><input type="radio" name="{{ name }}" value=""{% if not on %} checked{% endif %}>{{ w.no }}</label></div></div>{% endfor %}
+{% for name, value, most in texts %}<div class="of-rule"><label class="for" for="r-{{ name }}">{% word "of_rule" name %}</label><p class="s" id="w-{{ name }}">{% word "of_why" name %}</p>
+  <input class="field" id="r-{{ name }}" name="{{ name }}" value="{{ value }}" maxlength="{{ most }}" aria-describedby="w-{{ name }}"></div>{% endfor %}
+<button class="btn">{{ w.save }}</button></form>
+{% if changes %}<section class="card"><h2>{{ w.of_changes }}</h2><div class="wide-table"><table><thead><tr><th>{{ w.of_when }}</th><th>{{ w.of_who }}</th><th>{{ w.of_what }}</th></tr></thead><tbody>
+{% for row in changes %}<tr><td>{{ row.at|date:"j.n.Y H:i" }}</td><td>{{ row.login }}</td><td>{% word "of_log" row.what %}<br><span class="s">{{ row.data.text }}</span></td></tr>{% endfor %}</tbody></table></div></section>{% endif %}
+{% endblock %}

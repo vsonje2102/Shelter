@@ -2,7 +2,7 @@
 
 - Somebody who already works with this site keeps that login. The office ties it to their entry and never changes it.
 - For everybody else the office makes one. It is in the group "Appraisal only", and appraisal/middleware.py lets it open
-  nothing but the appraisal. To let somebody in elsewhere too, an administrator takes the login out of that group.
+  nothing but the appraisal and travel. To let somebody in elsewhere too, an administrator takes the login out of that group.
 - A new login has no password. One is made when it is mailed, or shown once to the office where there is no email. Shelter
   keeps its hash as for every login, so a lost one is replaced and never looked up.
 """
@@ -36,14 +36,15 @@ def address():
 
 
 def is_limited(user):
-    """True for a login that opens only the appraisal."""
+    """True for a login that opens only the appraisal and travel."""
     return bool(user.is_authenticated and not user.is_staff and not user.is_superuser and user.groups.filter(name=ONLY_APPRAISAL).exists())
 
 
 def may_reset(user):
-    """May the appraisal office give this login a new password? Only one that opens nothing else and sees nobody else's results."""
+    """May the appraisal office give this login a new password? Only one that opens nothing else and sees nothing of others: with
+    the password they could come in as them, also into everybody's travel money."""
     return bool(user and is_limited(user) and not user.groups.exclude(name=ONLY_APPRAISAL).exists()
-                and not user.user_permissions.exists() and not Access.objects.filter(user=user).exists())
+                and not user.user_permissions.exists() and not Access.objects.filter(user=user).exists() and not hasattr(user, "travel_access"))
 
 
 def can_sign_in(person):
@@ -113,7 +114,7 @@ def give(person, user):
 
 @transaction.atomic
 def make(who, person, username):
-    """A new login that opens only the appraisal. Nobody can sign in with it before a password is mailed or shown."""
+    """A new login that opens only the appraisal and travel. Nobody can sign in with it before a password is mailed or shown."""
     person, username = locked(person), (username or "").strip()
     User.username_validator(username)
     if len(username) > 150:
@@ -143,7 +144,7 @@ def tie(who, person, username):
     return user
 
 
-# ---------------------------------------------------------------- passwords of logins that open only the appraisal
+# ---------------------------------------------------------------- passwords of logins that open only the appraisal and travel
 
 def new_word(user):
     """Like "khr4-mw7p-t6xa": short enough to type on a phone, and good enough for Shelter's own rules."""

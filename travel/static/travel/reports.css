@@ -1,0 +1,39 @@
+/* Reports: a table on a computer, and the same table as one card for each line on a phone. */
+main.rp-wide { max-width: 1480px; }
+.rp-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.rp-list .card { margin: 0; text-decoration: none; display: block; }
+.rp-list a.card { border: 2px solid var(--edge); }
+.rp-list a.card:hover { border-color: var(--grey); background: var(--pale); }
+.rp-list b { font-size: 19px; }
+.rp-group { margin: 22px 0 10px; }
+.rp-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.rp-sums { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.rp-sums > div { border: 1px solid var(--line); border-top: 4px solid var(--blue); border-radius: 8px; padding: 10px 12px; }
+.rp-sums .money { font-size: 23px; display: block; }
+.rp tr.off td { background: #ececec; color: var(--soft); }
+.rp td:first-child { font-weight: 600; }
+.rp td.t { min-width: 110px; } .rp td.d { white-space: nowrap; }
+
+@media (min-width: 700px) {
+  .rp-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rp-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rp-form .all { grid-column: 1 / -1; }
+  .rp thead th { background: var(--blue); color: var(--ink); }
+  .rp th:first-child, .rp td:first-child { position: sticky; left: 0; z-index: 1; }
+  .rp tbody tr:not([class]) td:first-child { background: var(--card); }
+}
+@media (min-width: 1100px) { .rp-list, .rp-form { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+@media (max-width: 699px) {
+  .rp { overflow: visible; }
+  .rp table, .rp tbody, .rp tfoot, .rp tr, .rp td { display: block; width: auto; }
+  .rp table { border: 0; background: none; }
+  .rp thead { display: none; }
+  .rp tr { border: 2px solid var(--grey); border-radius: 10px; background: var(--card); margin-bottom: 12px; overflow: hidden; }
+  .rp td, .rp td.n { border: 0; border-top: 1px solid var(--line); padding: 8px 12px; display: flex; justify-content: space-between; gap: 14px; text-align: right; white-space: normal; }
+  .rp td:first-child { border-top: 0; background: var(--pale); font-size: 18px; }
+  .rp td::before { content: attr(data-name); color: var(--soft); font-weight: 400; text-align: left; flex: 0 1 46%; }
+  .rp td.empty { display: none; }
+  .rp tr.nb td { background: var(--ypale); }
+  .rp tr.total td { border-top: 1px solid #a9adb2; }
+}

@@ -19,18 +19,21 @@ def send_email(
     cc=None,
     bcc=None,
     attachments=None,
+    hide_addresses=False,
 ):
+    """hide_addresses: the log says how many people get it, not who (travel: private addresses of staff)."""
     context = context or {}
     cc = cc or []
     bcc = bcc or []
     to_emails, cc, bcc, subject, redirect_note = _dev_redirect(to_emails, cc, bcc, subject)
+    shown_to, shown_cc, shown_bcc = [len(one) if hide_addresses else one for one in (to_emails, cc, bcc)]
     logger.info(
         "Email render starting: subject=%s to=%s template=%s cc=%s bcc=%s",
         subject,
-        to_emails,
+        shown_to,
         template_name,
-        cc,
-        bcc,
+        shown_cc,
+        shown_bcc,
     )
     html_content = (
         render_to_string(template_name, context) if template_name else plain_message
@@ -41,7 +44,7 @@ def send_email(
     logger.info(
         "Email render finished: subject=%s to=%s template=%s html_length=%s",
         subject,
-        to_emails,
+        shown_to,
         template_name,
         len(html_content or ""),
     )
@@ -60,18 +63,18 @@ def send_email(
     logger.info(
         "Email send starting: subject=%s to=%s cc=%s bcc=%s message_id=%s",
         subject,
-        to_emails,
-        cc,
-        bcc,
+        shown_to,
+        shown_cc,
+        shown_bcc,
         message_id,
     )
     sent_count = msg.send(fail_silently=False)
     logger.info(
         "Email sent: subject=%s to=%s cc=%s bcc=%s sent_count=%s",
         subject,
-        to_emails,
-        cc,
-        bcc,
+        shown_to,
+        shown_cc,
+        shown_bcc,
         sent_count,
     )
     return message_id

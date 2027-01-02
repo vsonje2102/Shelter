@@ -1,0 +1,2 @@
+{% load travel_tags %}{% for one in handovers %}<div class="exp"><p>{{ one.text }}</p>{% if one.waits %}<p><span class="tag t-w">{% say "tm_wait_yes" name=one.waits %}</span></p>
+  {% if one.mine %}<form method="post" action="{% url "travel:trip_act" trip.key %}">{% csrf_token %}<input type="hidden" name="act" value="handed"><input type="hidden" name="pk" value="{{ one.row.pk }}"><button class="btn no small" name="answer" value="no">{{ w.tm_undo_hand }}</button></form>{% endif %}{% endif %}</div>{% endfor %}

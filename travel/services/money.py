@@ -1,15 +1,22 @@
 """Every sum of a trip, worked out in one place from what is stored. Nothing here is rounded to rupees: amounts are in paise."""
 
 from collections import OrderedDict
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from travel import constants as c
+from travel.services.refused import Refused
 
 PAISA = Decimal("0.01")
 
 
 def paise(amount):
-    return Decimal(amount).quantize(PAISA, rounding=ROUND_HALF_UP)
+    try:
+        found = Decimal(amount).quantize(PAISA, rounding=ROUND_HALF_UP)
+    except (InvalidOperation, TypeError, ValueError):
+        raise Refused("amount")
+    if not found.is_finite():
+        raise Refused("amount")
+    return found
 
 
 def shares(amount, people):
@@ -55,6 +62,8 @@ class Line:
 class Totals:
     def __init__(self, trip):
         self.trip = trip
+        # Nothing came of it: no DA and no expense counts.
+        void = trip.taken_back_at is not None or trip.state in c.DEAD
         self.lines = OrderedDict()
         for row in trip.travellers.select_related("person").prefetch_related("day_rows"):
             line = self.lines[row.person_id] = Line(row.person, row)
@@ -65,7 +74,7 @@ class Totals:
                     line.days += Decimal(day.part) / 100
                 elif day.state == c.WAITING:
                     line.waiting_days += 1
-            if not trip.taken_back_at:
+            if not void:
                 line.da = paise((row.rate or 0) * line.days)
         self.expenses = list(trip.expenses.filter(removed_at__isnull=True).select_related("payer").prefetch_related("for_rows", "files"))
         self.by_head = OrderedDict((code, c.ZERO) for code, _ in c.HEADS)
@@ -76,7 +85,7 @@ class Totals:
                 self.no_bill += one.amount
             if one.state == c.REFUSED:
                 self.refused += one.amount
-            if one.state == c.REFUSED or trip.taken_back_at:
+            if one.state == c.REFUSED or void:
                 continue
             if one.state == c.ACCEPTED:
                 self.accepted += one.amount
@@ -145,8 +154,8 @@ class Totals:
 
     @property
     def team(self):
-        """The people who are on the trip."""
-        return [line for line in self.lines.values() if line.traveller and line.traveller.state == c.IN or line.hand or line.paid]
+        """The people who are on the trip, and whoever else money stands for, so that their lines add up to the trip."""
+        return [line for line in self.lines.values() if line.traveller and line.traveller.state == c.IN or line.hand or line.paid or line.shared]
 
 
 def totals(trip):

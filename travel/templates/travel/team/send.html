@@ -1,0 +1,18 @@
+{% extends "travel/team/page.html" %}{% load travel_tags %}
+{% block title %}{{ w.tm_check_send }}{% endblock %}
+{% block width %}narrow{% endblock %}
+{% block content %}
+<section id="tr-kept" class="card" data-trip="{{ trip.key }}" hidden></section>
+<section class="card"><h1>{{ w.tm_check_send }}</h1><p class="s">{% named trip.place %}, {% span trip.start trip.end %}, {{ trip.number }}</p>
+  {% if back %}<p class="say bad">{{ back.text }}{% if back.numbers %} {% say "tm_fix_these" numbers=back.numbers %}{% endif %}</p>{% endif %}
+  <p>{% if count %}{% say "tm_count_sent" n=count m=no_bill %}{% else %}{{ w.tm_nothing_spent }}{% endif %}</p>{% if count and not early and not lacks and not refused %}<p class="say">{{ w.tm_ready }}</p>{% endif %}</section>
+{% if early %}<section class="card">{% day trip.end "long" as over %}<p class="say warn">{% say "tm_not_over" day=over %}</p><a class="btn two" href="{% url "travel:days" trip.key %}">{{ w.tm_back_early }}</a></section>{% endif %}
+{% if lacks %}<section class="card"><h2>{{ w.tm_photos_missing }}</h2>{% for row in lacks %}<div class="exp"><p class="line"><b><span class="num">{{ row.one.label }}</span> {{ row.what }}</b><b>{{ row.one.amount|rupees }}</b></p>
+  {% if row.mine %}<a class="btn" href="{% url "travel:expense" row.one.key %}?step=photos">{% say "tm_add_photo" label=row.one.label %}</a>{% else %}<p>{{ row.payer }}</p>{% endif %}</div>{% endfor %}<p class="s">{{ w.tm_or_no_bill }}</p></section>{% endif %}
+{% if refused %}<section class="card">{% for row in refused %}<p class="say bad">{% say "tm_change_rejected" label=row.one.label why=row.why %}</p>{% if row.mine %}<a class="btn two" href="{% url "travel:expense" row.one.key %}">{% say "tm_change_expense" label=row.one.label %}</a>{% endif %}{% endfor %}</section>{% endif %}
+{% if waiting %}{% span waiting.start waiting.end as asked_days %}<p class="say warn">{% say "tm_days_wait" span=asked_days %}</p>{% endif %}
+{% if team %}<section class="card"><h2>{{ w.tm_not_given }}</h2>{% for row in team %}<p class="say warn">{% if row.gets %}{% say "tm_gets" name=row.line.person.name amount=row.gets|rupees %}{% else %}{% say "tm_gives" name=row.line.person.name amount=row.gives|rupees %}{% endif %}</p>{% endfor %}<a class="btn two" href="{% url "travel:team_money" trip.key %}">{{ w.tm_team }}</a><p class="s">{{ w.tm_note_team }}</p></section>{% endif %}
+{% include "travel/team/totals.html" %}
+{% if not early and not lacks %}<form method="post" action="{% url "travel:trip_act" trip.key %}">{% csrf_token %}<input type="hidden" name="version" value="{{ trip.version }}"><button class="btn" name="act" value="send">{{ w.tm_send_accounts }}</button></form>{% endif %}
+<p></p><a class="btn two tm-gap" href="{% url "travel:trip" trip.key %}">{{ w.back }}</a>
+{% endblock %}

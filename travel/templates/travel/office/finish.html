@@ -1,0 +1,3 @@
+{% load travel_tags %}<h2>{{ w.of_finish }}</h2><p>{% if office.finish.left %}{% say "of_left_n" n=office.finish.left %}{% else %}{{ w.of_left_none }}{% endif %}</p>
+{% for text in office.finish.way %}<p class="say warn">{{ text }}</p>{% endfor %}
+<form method="post" action="{% url "travel:office_act" trip.key %}">{% include "travel/office/hidden.html" with act="finish" version=office.trip.version %}<button class="btn"{% if office.finish.way %} disabled{% endif %}>{{ w.of_finish }}</button></form>

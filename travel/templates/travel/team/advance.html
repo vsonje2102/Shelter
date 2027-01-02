@@ -1,0 +1,8 @@
+{% load travel_tags %}<section class="card"><h2>{{ w.tm_advance }}</h2>
+<p class="line"><span>{{ w.tm_asked_for }}</span><b>{{ trip.asked|rupees }}</b></p>
+{% if asked_why %}<p class="s">{% say "tm_difference" why=asked_why %}</p>{% endif %}
+{% if advance %}<details{% if trip.state == "asked" or trip.state == "change" %} open{% endif %}><summary>{{ w.tm_how_counted }}</summary>{% for name, amount in advance %}<p class="line"><span>{% say name %}</span><span>{% if amount is None %}{{ w.tm_no_rate }}{% else %}{{ amount|rupees }}{% endif %}</span></p>{% endfor %}<p class="line sum"><span>{{ w.total }}</span><span>{{ trip.counted|rupees }}</span></p></details>{% endif %}
+{% if trip.approved is not None %}<p class="line"><span>{{ w.tm_approved }}</span><b>{{ trip.approved|rupees }}</b></p>{% endif %}
+{% for text, amount in money_lines %}<p class="line"><span>{{ text }}</span><b>{{ amount|rupees }}</b></p>{% endfor %}
+{% if found.to_pay %}<p class="line sum"><span>{{ w.tm_to_come }}</span><span>{{ found.to_pay|rupees }}</span></p>{% endif %}
+</section>

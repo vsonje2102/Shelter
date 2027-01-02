@@ -1,0 +1,26 @@
+{% load travel_tags %}{# What the manager has to know, and the answer. one: office_parts.facts. full: also what the page of the trip says itself. #}
+{% with trip=one.trip extra=one.extra %}
+{% if full %}<h2>{% named trip.place %}</h2>
+<p class="s">{% span trip.start trip.end %} · {% count "days" trip.days %} · {{ trip.number }}</p>{% endif %}
+{% if not extra %}<p class="of-ask">{% say "of_asks" name=trip.maker.name amount=trip.asked|rupees %}</p>
+{% elif extra.kind == "days" %}<p class="of-ask">{% count "days" one.more as more %}{% span extra.start extra.end as span %}{% say "of_asks_days" name=trip.holder.name days=more span=span %}</p>
+{% else %}<p class="of-ask">{% say "of_asks_person" name=trip.holder.name person=extra.person.name %}</p>{% endif %}
+{% if full %}<p>{{ one.people|join:", " }}{% if trip.work %} · {% named trip.work %}{% endif %}{% if trip.purpose %} · {{ trip.purpose }}{% endif %}</p>{% endif %}
+{% if extra %}{% if extra.reason %}<p>{% word "why" extra.reason %}{% if extra.reason_text %}. {{ extra.reason_text }}{% endif %}</p>{% endif %}
+<p class="line"><span>{{ w.of_extra_da }}</span><b>{% if one.no_rate %}{{ w.of_no_rate }}{% else %}+ {{ one.da|rupees }}{% endif %}</b></p>
+<p class="s">{{ w.of_extra_no_advance }}</p>
+{% elif full %}<div>{% for code, amount, missing in one.lines %}{% if amount or missing %}<p class="line"><span>{% word "of_line" code %}</span><span>{% if missing %}{{ w.of_no_rate }}{% else %}{{ amount|rupees }}{% endif %}</span></p>{% endif %}{% endfor %}
+<p class="line sum"><span>{{ w.of_counted }}</span><span>{{ trip.counted|rupees }}</span></p></div>
+{% if one.differs %}<p class="say warn">{% if one.differs > 0 %}{% say "of_more_than" amount=one.differs|rupees %}{% else %}{% say "of_less_than" amount=one.less|rupees %}{% endif %}{% if trip.reason %} {% word "why" trip.reason %}{% if trip.reason_text %}. {{ trip.reason_text }}{% endif %}{% elif trip.reason_text %} {{ trip.reason_text }}{% endif %}</p>{% endif %}{% endif %}
+{% for old, paid in one.old %}<p class="say warn">{% day old.start as day %}{% named old.place as city %}{% say "of_old" number=old.number city=city day=day amount=paid|rupees %}</p>{% endfor %}
+{% for name in one.elsewhere %}<p class="say warn">{% say "of_elsewhere" name=name %}</p>{% endfor %}
+<p class="s">{% day one.since_day as day %}{% say "of_since" day=day %}{% if one.closes %} {% day one.closes as day %}{% say "of_closes" day=day %}{% endif %}</p>
+{% if one.instead and one.role %}<p class="s">{% word "of_instead" one.instead %}</p>{% endif %}
+{% if not one.role %}<p class="say">{{ w.of_other_manager }}</p>{% endif %}
+{% if extra %}<form method="post" action="{% url "travel:office_act" trip.key %}">{% include "travel/office/hidden.html" with act="extra_yes" %}<input type="hidden" name="extra" value="{{ extra.pk }}"><button class="btn">{{ w.of_approve }}</button></form>
+{% include "travel/office/why.html" with act="extra_no" title=w.of_reject codes=no_reasons %}
+{% else %}{% if one.role %}<form method="post" action="{% url "travel:office_act" trip.key %}">{% include "travel/office/hidden.html" with act="approve" %}<button class="btn">{% if trip.asked %}{% say "of_approve_amount" amount=trip.asked|rupees %}{% else %}{{ w.of_approve_none }}{% endif %}</button></form>{% endif %}
+{% include "travel/office/why.html" with act="change" title=w.of_change codes=no_reasons look="two" %}
+{% if one.role %}{% include "travel/office/why.html" with act="reject" title=w.of_reject codes=no_reasons %}{% endif %}{% endif %}
+{% if full %}<p><a class="plain" href="{% url "travel:trip" trip.key %}">{{ w.of_open_trip }}</a></p>{% endif %}
+{% endwith %}

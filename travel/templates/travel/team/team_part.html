@@ -1,0 +1,7 @@
+{% load travel_tags %}<section class="card"><h2>{{ w.tm_team }}</h2><p class="s">{% say "tm_settles" name=trip.holder.name %}</p>
+{% for row in team %}<div class="exp"><p class="line"><b>{{ row.name }}</b></p>
+  <p class="line"><span>{{ w.head_da }}</span><span>{{ row.line.da|rupees }}</span></p><p class="line"><span>{{ w.tm_paid_self }}</span><span>{{ row.line.paid|rupees }}</span></p>
+  <p class="line"><span>{{ w.tm_should_get }}</span><span>{{ row.line.due|rupees }}</span></p><p class="line"><span>{{ w.tm_has }}</span><span>{{ row.line.hand|rupees }}</span></p>
+  {% if row.gets %}<p><b>{% say "tm_gets" name=row.line.person.name amount=row.gets|rupees %}</b></p>{% elif row.gives %}<p><b>{% say "tm_gives" name=row.line.person.name amount=row.gives|rupees %}</b></p>{% endif %}</div>{% endfor %}
+{% include "travel/team/handovers.html" %}
+</section>

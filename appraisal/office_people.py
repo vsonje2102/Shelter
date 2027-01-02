@@ -170,7 +170,7 @@ def person_act(request, viewer, pk):
             raise ValidationError(NOT_YOURS)
         if act == "make":
             user = logins.make(viewer.name, found, request.POST.get("username"))
-            messages.success(request, "{} has the login {} now. It opens only the appraisal. The password goes with the first mail.".format(found.name, user.get_username()))
+            messages.success(request, "{} has the login {} now. It opens only the appraisal and travel. The password goes with the first mail.".format(found.name, user.get_username()))
         elif act == "tie":
             if me and me.pk == found.pk:
                 raise ValidationError("Somebody else of the office has to do that on your own entry.")

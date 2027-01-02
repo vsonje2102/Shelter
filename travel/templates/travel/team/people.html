@@ -1,0 +1,15 @@
+{% extends "travel/team/page.html" %}{% load travel_tags donor_card %}
+{% block title %}{{ w.tm_change_people }}{% endblock %}
+{% block width %}narrow{% endblock %}
+{% block content %}
+<section class="card"><h1>{{ w.tm_change_people }}</h1><p class="s">{% named trip.place %}, {{ trip.number }}</p>
+{% for row in rows %}<div class="exp"><p class="line"><b>{{ row.person.name }}</b>{% if row.state == "waiting" %}<span class="tag t-w">{{ w.state_asked }}</span>{% elif row.person_id == trip.holder_id %}<span class="tag">{{ w.tm_has_advance }}</span>{% endif %}</p>
+  {% if row.state == "in" and row.person_id != trip.holder_id %}<details><summary>{{ w.tm_take_off }}</summary><form method="post">{% csrf_token %}<input type="hidden" name="version" value="{{ trip.version }}"><input type="hidden" name="person" value="{{ row.person_id }}"><button class="btn no" name="act" value="off">{% say "tm_yes_off" name=row.person.name %}</button></form></details>{% endif %}</div>{% endfor %}
+</section>
+<form method="post" class="card">{% csrf_token %}<h2>{{ w.tm_add_person }}</h2><p class="s">{{ w.tm_add_person_hint }}</p><input type="hidden" name="version" value="{{ trip.version }}">
+  <input class="field script-only" type="search" data-search aria-label="{{ w.tm_find }}" placeholder="{{ w.tm_find }}">
+  <div class="tm-staff">{% for one in staff %}{% include "travel/team/person_pick.html" with type="radio" name="person" %}{% endfor %}</div>
+  <button class="btn" name="act" value="add">{{ w.tm_ask_person }}</button></form>
+<a class="btn two" href="{% url "travel:trip" trip.key %}">{{ w.back }}</a>
+{% endblock %}
+{% block after %}<script src="{% fresh_static "travel/steps.js" %}"></script><script src="{% fresh_static "travel/ask.js" %}"></script>{{ block.super }}{% endblock %}

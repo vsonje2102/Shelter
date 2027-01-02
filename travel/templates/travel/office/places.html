@@ -1,0 +1,12 @@
+{% extends "travel/office/settings_base.html" %}{% load travel_tags %}
+{% block title %}{{ w.of_places }}{% endblock %}
+{% block content %}<h1>{{ w.of_places }}</h1>{% include "travel/office/settings_menu.html" with here="places" %}
+<section class="card"><h2>{% if change %}{{ w.change }}: {{ change.name }}{% else %}{{ w.of_add_place }}{% endif %}</h2><form method="post" action="{% url "travel:places" %}" class="of-form">{% csrf_token %}<input type="hidden" name="pk" value="{{ change.pk|default:"" }}">
+  <div class="row"><label class="for">{{ w.of_name_en }}<input class="field" name="name" value="{{ change.name|default:"" }}" maxlength="60" required></label><label class="for">{{ w.of_name_mr }}<input class="field" name="name_mr" value="{{ change.name_mr|default:"" }}" maxlength="80" lang="mr"></label></div>
+  {% if change %}{% include "travel/office/offered.html" %}{% endif %}<button class="btn">{{ w.save }}</button></form>
+  {% if change %}<details class="of-more"><summary class="btn no">{{ w.of_join }}</summary><form method="post" action="{% url "travel:places" %}" class="of-form">{% csrf_token %}<input type="hidden" name="act" value="join"><input type="hidden" name="pk" value="{{ change.pk }}"><p>{% say "of_join_words" name=change.name %}</p>
+    <label class="for">{{ w.of_join_into }}<select class="field" name="into" required><option value=""></option>{% for row in rows %}{% if row.pk != change.pk %}<option value="{{ row.pk }}">{{ row.name }}</option>{% endif %}{% endfor %}</select></label><button class="btn">{{ w.of_join }}</button></form></details>
+  <p><a class="plain" href="{% url "travel:places" %}">{{ w.back }}</a></p>{% endif %}</section>
+<section class="card"><p>{{ w.of_places_words }}</p>{% if rows %}<div class="wide-table"><table><thead><tr><th>{{ w.of_name_en }}</th><th>{{ w.of_name_mr }}</th><th class="n">{{ w.of_trips }}</th><th class="n">{{ w.of_rates }}</th><th>{{ w.of_offered }}</th><th></th></tr></thead><tbody>
+{% for row in rows %}<tr{% if not row.is_active %} class="of-old"{% endif %}><td><b>{{ row.name }}</b></td><td lang="mr">{{ row.name_mr }}{% if not row.name_mr %}<span class="tag t-w">{{ w.of_missing }}</span>{% endif %}</td><td class="n">{{ row.trip_count }}</td><td class="n">{{ row.rate_count }}</td><td>{% if row.is_active %}{{ w.yes }}{% else %}{{ w.no }}{% endif %}</td><td><a class="plain" href="?change={{ row.pk }}">{{ w.change }}</a></td></tr>{% endfor %}</tbody></table></div>{% else %}<p>{{ w.of_no_places }}</p>{% endif %}</section>
+{% endblock %}

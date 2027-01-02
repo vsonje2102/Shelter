@@ -1,0 +1,17 @@
+/* The pages of the team, on top of travel.css. */
+.tm-gap { margin-top: 10px; }
+.tm-ask { margin-bottom: 18px; } .tm-ask > * + * { margin-top: 10px; }
+.tm-step { display: flex; align-items: center; gap: 10px; } .tm-step .btn { flex: 0 0 64px; width: 64px; font-size: 26px; } .tm-step .field { flex: 1 1 60px; text-align: center; font-size: 24px; font-weight: 700; } .tm-step .field[type=date] { font-size: 17px; padding: 8px 4px; }
+.tm-foot { position: sticky; bottom: 0; z-index: 2; margin: 0 -16px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); flex-wrap: nowrap; }
+.tm-foot > * { flex: 1 1 0; }
+.tm-staff { max-height: 46vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; }
+.tm-name { position: relative; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 12px; border-bottom: 1px solid var(--line); cursor: pointer; } .tm-name:last-child { border-bottom: 0; }
+.tm-name input { flex: 0 0 24px; width: 24px; height: 24px; margin: 0; accent-color: var(--grey); } .tm-name small { display: block; color: var(--soft); font-size: 15px; }
+.tm-answer { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding: 8px 0; } .tm-answer:first-child { border-top: 0; } .tm-answer > :first-child { flex: 1; } .tm-answer b { display: block; }
+.tm-photos { display: flex; flex-wrap: wrap; gap: 12px; } .tm-photos > * { flex: 0 1 132px; text-align: center; } .tm-photos img { display: block; max-width: 100%; max-height: 150px; margin: auto; border: 1px solid var(--line); background: #fff; }
+.tm-file { position: relative; display: flex; align-items: center; justify-content: center; } .tm-file input { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; } .tm-file:focus-within { outline: 3px solid var(--ink); outline-offset: 2px; }
+.tm-paper { display: block; margin: 0 auto 8px; background: #fff; border: 2px solid var(--grey); } .tm-small { width: 18px; height: 24px; } .tm-half { width: 30px; height: 42px; } .tm-full { width: 46px; height: 64px; } .tm-bigger { width: 76px; height: 64px; }
+/* One question at a time: only with the script. */
+.script-only { display: none; } .by-step .script-only { display: block; } .by-step .tm-foot.script-only { display: flex; } .by-step .plain-only { display: none !important; }
+.by-step .tm-file { display: flex; } form[data-steps]:not(.by-step) .tm-file input { position: static; height: auto; opacity: 1; } form[data-steps]:not(.by-step) .tm-file { display: block; }
+@media (max-width: 359px) { .tm-foot { margin: 0 -12px; padding-inline: 12px; } }

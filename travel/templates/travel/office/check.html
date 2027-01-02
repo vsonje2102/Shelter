@@ -1,0 +1,16 @@
+{% load travel_tags %}<section class="card" id="check"><h2>{{ w.of_check }}</h2>
+<div id="of-sums">{% include "travel/office/sums.html" %}</div>
+<div id="of-all">{% include "travel/office/accept_all.html" %}</div>
+{% if not office.check.rows %}<p>{{ w.of_no_expenses }}</p>{% endif %}
+{% for row in office.check.rows %}{% with one=row.one %}<article class="exp of-exp{% if not one.has_bill %} nobill{% endif %}" id="b{{ one.number }}"><div class="of-what">
+  <p class="line"><b><span class="num">{{ one.label }}</span> {% if one.what %}{% word "what" one.what %}{% else %}{{ one.what_text }}{% endif %}</b><b class="money">{{ one.amount|rupees }}</b></p>
+  <p>{% word "head" one.head %}{% if one.mode %}, {% word "mode" one.mode %}{% endif %} · {% day one.day "long" %} · {% word "pay" one.pay %}</p>
+  <p class="s">{% say "of_paid_by" name=one.payer.name %}{% if row.people|length > 1 or row.people.0 != one.payer.name %} · {{ w.of_for }} {{ row.people|join:", " }}{% endif %}</p>
+  {% if one.rate is not None %}<p class="s">{% say "of_fixed_rate" amount=one.rate|rupees %}</p>{% endif %}{% if one.note %}<p>{{ one.note }}</p>{% endif %}
+  {% if not one.has_bill or one.give == "paste" or one.give == "both" %}<p>{% if not one.has_bill %}<span class="tag t-w">{{ w.no_bill }}</span>{% if one.proof %} {% word "proof" one.proof %}{% endif %}{% endif %}{% if one.give == "paste" or one.give == "both" %} <span class="tag">{{ w.give_paste }}</span>{% endif %}</p>{% endif %}
+  {% for text in row.warnings %}<p class="say warn">{{ text }}</p>{% endfor %}
+  <div id="b{{ one.number }}-answer" data-answer>{% include "travel/office/check_answer.html" %}</div></div>
+  {% if row.files %}<div class="of-bills">{% for file in row.files %}{% url "travel:file" file.key as address %}{% if file.is_pdf %}<a class="btn two" href="{{ address }}" download>PDF: {{ file.name|default:one.label }}</a>{% else %}<a href="{{ address }}" target="_blank" rel="noopener"><img src="{{ address }}" alt="{% say "of_photo_of" label=one.label %}" width="{{ file.width }}" height="{{ file.height }}" loading="lazy"><span class="s">{{ w.of_bigger }}</span></a>{% endif %}{% endfor %}</div>{% endif %}
+</article>{% endwith %}{% endfor %}
+</section>
+<section class="card" id="finish">{% include "travel/office/finish.html" %}</section>

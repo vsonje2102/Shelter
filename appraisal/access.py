@@ -56,7 +56,7 @@ class Viewer:
 
     @property
     def only_here(self):
-        """Their login opens only the appraisal, so there is no way back to the rest of the site."""
+        """Their login opens only the appraisal and travel, so there is no way back to the rest of the site."""
         if self._only_here is None:
             self._only_here = logins.is_limited(self.user)
         return self._only_here

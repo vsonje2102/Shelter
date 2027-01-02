@@ -1,0 +1,11 @@
+{% load travel_tags %}{% if may.add or may.send or may.days or may.edit or may.again or may.pull or may.team %}<section class="card" aria-label="{{ w.tm_now }}">
+  {% if may.add %}<a class="btn" href="{% url "travel:expense_add" trip.key %}">{{ w.tm_add }}</a>{% endif %}
+  {% if may.send %}<a class="btn two" href="{% url "travel:send" trip.key %}">{{ w.tm_check_send }}</a>{% endif %}
+  {% if may.edit %}<a class="btn{% if trip.state != "change" %} two{% endif %}" href="{% url "travel:trip_edit" trip.key %}">{{ w.tm_change_ask }}</a>{% endif %}
+  {% if may.again %}<form method="post" action="{% url "travel:trip_act" trip.key %}">{% csrf_token %}<button class="btn" name="act" value="again">{{ w.tm_again }}</button></form>{% endif %}
+  {% if may.pull %}<form method="post" action="{% url "travel:trip_act" trip.key %}">{% csrf_token %}<input type="hidden" name="version" value="{{ trip.version }}"><button class="btn two" name="act" value="pull">{{ w.tm_pull_back }}</button></form>{% endif %}
+  {% if may.days or may.da or may.people or may.team %}<div class="row">{% if may.days or may.da %}<a class="btn two small" href="{% url "travel:days" trip.key %}">{% if may.days %}{{ w.tm_change_days }}{% else %}{{ w.tm_da_days }}{% endif %}</a>{% endif %}
+    {% if may.people %}<a class="btn two small" href="{% url "travel:people" trip.key %}">{{ w.tm_change_people }}</a>{% endif %}
+    {% if may.team %}<a class="btn two small" href="{% url "travel:team_money" trip.key %}">{{ w.tm_team }}</a>{% endif %}</div>{% endif %}
+  {% if may.withdraw %}<details><summary>{{ w.tm_withdraw }}</summary><form method="post" action="{% url "travel:trip_act" trip.key %}">{% csrf_token %}<input type="hidden" name="version" value="{{ trip.version }}"><button class="btn no" name="act" value="withdraw">{{ w.tm_yes_withdraw }}</button></form></details>{% endif %}
+</section>{% endif %}

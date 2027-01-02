@@ -1,0 +1,37 @@
+{% load donor_card travel_tags %}{# What the manager and accounts do on a trip: office_parts.context. Each form goes to office_views.office_act. #}
+{% if office.any %}<link rel="stylesheet" href="{% fresh_static "travel/office.css" %}"><script src="{% fresh_static "travel/office.js" %}" defer></script>
+{% with trip=office.trip found=office.found back="" no_reasons=office.no_reasons %}<div class="office" id="office" data-lost="{{ w.of_lost }}">
+{% if office.note == "no_person" %}<p class="say warn">{{ w.of_note_no_person }}</p>{% elif office.note == "own" %}<p class="say warn">{{ w.of_note_own }}</p>{% endif %}
+{% if office.stuck %}<p class="say bad">{{ w.of_stuck }}</p>{% elif office.first %}<section class="card"><p>{{ w.of_first }}</p><p class="s">{{ w.of_can_answer }}: {{ office.first|join:", " }}</p></section>{% endif %}
+
+{% if office.question %}<section class="card" id="answer"><h2>{{ w.of_your_answer }}</h2>{% include "travel/office/question.html" with one=office.question %}</section>{% endif %}
+{% for one in office.extras %}<section class="card"><h2>{% if one.extra.kind == "days" %}{{ w.of_more_days }}{% else %}{{ w.of_one_more }}{% endif %}</h2>{% include "travel/office/question.html" %}</section>{% endfor %}
+
+{% if office.pay %}{% include "travel/office/pay.html" %}{% endif %}
+{% if office.before %}<section class="card"><h2>{{ w.of_not_right }}</h2><p class="s">{{ w.of_before_words }}</p>
+  {% include "travel/office/why.html" with act="change" title=w.of_change codes=no_reasons look="two" %}{% include "travel/office/why.html" with act="reject" title=w.of_reject codes=no_reasons %}</section>{% endif %}
+
+{% for person, guess in office.rates %}<section class="card"><h2>{% say "of_rate_for" name=person.name %}</h2><p class="s">{{ w.of_rate_words }}</p>
+  <form method="post" action="{% url "travel:office_act" trip.key %}" class="row of-end">{% include "travel/office/hidden.html" with act="rate" %}<input type="hidden" name="person" value="{{ person.pk }}">
+    <label class="for">{{ w.of_rate_day }}<input class="field" name="amount" inputmode="decimal" value="{% if guess is not None %}{{ guess|floatformat:"-2" }}{% endif %}" required></label><button class="btn two">{{ w.save }}</button></form></section>{% endfor %}
+
+{% if office.check %}{% include "travel/office/check.html" %}{% endif %}
+{% if office.settle %}{% include "travel/office/settle.html" %}{% endif %}
+{% if office.papers %}{% include "travel/office/papers.html" %}{% endif %}
+{% if office.money %}{% include "travel/office/money.html" %}{% endif %}
+
+{% if office.fix %}<section class="card"><h2>{{ w.of_fix }}</h2><p class="s">{{ w.of_fix_words }}</p>{% include "travel/office/why.html" with act="fix" title=w.of_change codes=office.bill_reasons numbers=office.fix.numbers look="two" %}</section>{% endif %}
+
+{% if office.pass_to %}<details class="card"><summary>{{ w.of_pass }}</summary><p>{{ w.of_pass_words }}</p>
+  {% if trip.next_holder_id %}<p class="say warn">{% say "of_pass_waits" name=trip.next_holder.name %}</p>
+  <form method="post" action="{% url "travel:office_act" trip.key %}">{% include "travel/office/hidden.html" with act="pass_on" %}<input type="hidden" name="person" value="{{ trip.holder_id }}"><button class="btn no">{{ w.of_pass_stop }}</button></form>{% endif %}
+  <form method="post" action="{% url "travel:office_act" trip.key %}" class="of-form">{% include "travel/office/hidden.html" with act="pass_on" %}
+    <fieldset><legend><b>{{ w.of_pass_who }}</b></legend><div class="grid">{% for person in office.pass_to %}<label class="pick"><input type="radio" name="person" value="{{ person.pk }}" required>{{ person.name }}</label>{% endfor %}</div></fieldset>
+    <label class="for">{{ w.of_pass_amount }}<input class="field" name="amount" inputmode="decimal" value="{{ office.pass_amount|floatformat:"-2" }}" required></label>
+    <button class="btn two">{{ w.of_pass_send }}</button></form></details>{% endif %}
+
+{% if office.take_back %}<section class="card"><h2>{{ w.of_take_back }}</h2>{% if found.paid %}<p>{% say "of_take_back_paid" amount=found.paid|rupees %}</p>{% else %}<p>{{ w.of_take_back_unpaid }}</p>{% endif %}
+  {% include "travel/office/why.html" with act="take_back" title=w.of_take_back codes=no_reasons %}</section>{% endif %}
+
+{% if office.correct or office.corrections %}{% include "travel/office/corrections.html" %}{% endif %}
+</div>{% endwith %}{% endif %}

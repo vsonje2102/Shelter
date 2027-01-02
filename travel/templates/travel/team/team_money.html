@@ -1,0 +1,13 @@
+{% extends "travel/team/page.html" %}{% load travel_tags %}
+{% block title %}{{ w.tm_team }}{% endblock %}
+{% block width %}narrow{% endblock %}
+{% block content %}
+<section class="card"><h1>{{ w.tm_team }}</h1><p class="s">{% named trip.place %}, {{ trip.number }}</p><p>{{ w.tm_team_hint }}</p></section>
+{% for row in rows %}<form method="post" class="card">{% csrf_token %}<input type="hidden" name="person" value="{{ row.person.pk }}"><h2>{{ row.person.name }}</h2>
+  {% if row.even %}<p>{% say "tm_all_even" name=row.person.name %}</p>{% endif %}
+  <label class="for" for="sum-{{ row.person.pk }}">{{ w.tm_amount }} (₹)</label><input class="field money" id="sum-{{ row.person.pk }}" name="amount" inputmode="decimal" maxlength="14" value="{{ row.amount }}">
+  {% if row.give or row.even %}<button class="btn" name="way" value="gave">{% say "tm_i_gave" name=row.person.name %}</button><button class="btn two" name="way" value="got">{% say "tm_gave_me" name=row.person.name %}</button>
+  {% else %}<button class="btn" name="way" value="got">{% say "tm_gave_me" name=row.person.name %}</button><button class="btn two" name="way" value="gave">{% say "tm_i_gave" name=row.person.name %}</button>{% endif %}</form>{% endfor %}
+{% if handovers %}<section class="card">{% include "travel/team/handovers.html" %}</section>{% endif %}
+<a class="btn two" href="{% url "travel:trip" trip.key %}">{{ w.back }}</a>
+{% endblock %}

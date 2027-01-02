@@ -2,6 +2,6 @@
   {% csrf_token %}<input type="hidden" name="act" value="mail"><input type="hidden" name="kind" value="{{ kind }}">
   <p>{{ text }}{% if kind != "link" %} A new login that has no password yet gets one with it.{% endif %}</p>
   {% if kind == "link" %}<fieldset><legend class="ao-label">Send a password in the mail?</legend>
-      {% for value, label in password_choices %}<label class="ao-tick"><input type="radio" name="password" value="{{ value }}"{% if forloop.first %} checked{% endif %}{% if value == "new" %} data-text="Every login that opens only the appraisal is mailed again with a new password, and the ones sent before stop working. Other Shelter logins stay as they are."{% endif %}><span>{{ label }}</span>
+      {% for value, label in password_choices %}<label class="ao-tick"><input type="radio" name="password" value="{{ value }}"{% if forloop.first %} checked{% endif %}{% if value == "new" %} data-text="Every login that opens only the appraisal and travel is mailed again with a new password, and the ones sent before stop working. Other Shelter logins stay as they are."{% endif %}><span>{{ label }}</span>
         </label>{% endfor %}</fieldset>{% endif %}
   <button class="ph-btn{% if primary %} ph-btn--primary{% endif %}"{% if sending %} disabled{% endif %}>{{ words }}</button></form>

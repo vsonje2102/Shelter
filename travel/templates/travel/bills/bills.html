@@ -1,0 +1,12 @@
+{% extends "travel/base.html" %}{% load donor_card travel_tags %}
+{% block title %}{{ w.bl_title }}, {{ trip.number }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% fresh_static "travel/bills.css" %}">{% endblock %}
+{% block content %}
+<p><a class="plain" href="{% url "travel:trip" trip.key %}">{{ w.bl_to_trip }}</a></p>
+<section class="card"><h1>{{ w.bl_title }}</h1><p>{% named trip.place %} · {{ trip.number }}</p><p>{{ w.bl_intro }}</p>
+  {% if pages %}<p{% if not may %} class="say"{% endif %}>{% if may %}{{ w.bl_how }}{% else %}{{ w.bl_closed }}{% endif %}</p>{% else %}<p>{{ w.bl_none }}</p>{% endif %}
+  {% if ready %}<a class="btn two" href="{% url "travel:report" trip.key %}">{{ w.bl_report }}</a><p class="s">{{ w.bl_report_wait }}</p>{% endif %}</section>
+<p id="bl-say" class="say" role="status" data-saving="{{ w.bl_saving }}" data-failed="{{ w.bl_not_saved }}" hidden></p>
+<div id="bl-pages">{% include "travel/bills/pages.html" %}</div>
+{% endblock %}
+{% block after %}<script src="{% fresh_static "travel/bills.js" %}"></script>{% endblock %}

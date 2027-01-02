@@ -12,7 +12,7 @@ from travel.services import bills, rates
 from travel.services.history import note
 from travel.services.money import paise, totals
 from travel.services.refused import Refused
-from travel.services.trips import allow, holder_only, lock, moved, reach, reason_of
+from travel.services.trips import allow, holder_only, lock, lock_seen, moved, reach, reason_of, same_version, whole
 
 ONE = datetime.timedelta(days=1)
 
@@ -128,7 +128,7 @@ def _save(viewer, trip, draft, uploads, written, sent_id="", expense=None, versi
             one = Expense.objects.select_for_update().get(pk=expense.pk)
             if one.payer_id != viewer.person.pk or one.trip_id != trip.pk:
                 raise Refused("not_yours")
-            if one.removed_at or version is not None and int(version) != one.version:
+            if one.removed_at or version is not None and not same_version(version, one):
                 raise Refused("changed")
             if one.state == c.ACCEPTED:
                 raise Refused("accepted_already")
@@ -160,7 +160,7 @@ def remove(viewer, expense, version):
     one = Expense.objects.select_for_update().get(pk=expense.pk)
     if viewer.person is None or one.payer_id != viewer.person.pk:
         raise Refused("not_yours")
-    if one.removed_at or int(version) != one.version:
+    if one.removed_at or not same_version(version, one):
         raise Refused("changed")
     if one.state == c.ACCEPTED:
         raise Refused("accepted_already")
@@ -181,8 +181,9 @@ def set_size(viewer, row, size):
     trip = lock(row.expense.trip)
     if not may_size(viewer, trip) or row.is_pdf:
         raise Refused("not_yours")
-    if size is not None and not 0 <= int(size) < len(c.PHOTO_SIZES):
+    if size is not None and whole(size) not in range(len(c.PHOTO_SIZES)):
         raise Refused("size")
+    size = None if size is None else whole(size)
     BillFile.objects.filter(pk=row.pk).update(size=size)
     row.size = size
     return row
@@ -191,7 +192,8 @@ def set_size(viewer, row, size):
 @transaction.atomic
 def set_paper(viewer, expense, paper):
     trip = lock(expense.trip)
-    if not may_size(viewer, trip) or expense.give not in (c.PASTE, c.BOTH):
+    expense = trip.expenses.get(pk=expense.pk)
+    if not may_size(viewer, trip) or expense.removed_at or expense.give not in (c.PASTE, c.BOTH):
         raise Refused("not_yours")
     if paper not in dict(c.PAPERS):
         raise Refused("paper")
@@ -205,7 +207,7 @@ def set_paper(viewer, expense, paper):
 @transaction.atomic
 def send(viewer, trip, version):
     """The holder sends the expenses of everybody."""
-    trip = lock(trip, version, c.WRITING)
+    trip = lock_seen(trip, version, c.WRITING)
     holder_only(viewer, trip)
     if timezone.localdate() < trip.end:
         raise Refused("still_travelling")
@@ -228,7 +230,7 @@ def may_pull_back(viewer, trip):
 @transaction.atomic
 def pull_back(viewer, trip, version):
     """The holder takes the expenses back to correct them, as long as accounts has not looked at the first one."""
-    trip = lock(trip, version, (c.SENT,))
+    trip = lock_seen(trip, version, (c.SENT,))
     if not may_pull_back(viewer, trip):
         raise Refused("checking")
     moved(trip, c.OPEN)
@@ -238,8 +240,8 @@ def pull_back(viewer, trip, version):
 
 # ---------------------------------------------------------------- checking
 
-def _checker(viewer, trip, version=None):
-    trip = lock(trip, version, (c.SENT,))
+def _checker(viewer, trip):
+    trip = lock(trip, None, (c.SENT,))
     if not access.acts_for_accounts(viewer, trip):
         raise Refused("not_yours")
     return trip
@@ -248,15 +250,16 @@ def _checker(viewer, trip, version=None):
 def _mark(one, viewer, state, reason="", text=""):
     one.state, one.reason, one.reason_text = state, reason, text
     one.checked_by, one.checked_at = (viewer.login, timezone.now()) if state != c.NEW else ("", None)
+    one.version += 1
     one.save()
 
 
 @transaction.atomic
 def judge(viewer, expense, version, yes, reason="", text=""):
-    """Accounts accepts or rejects one expense. Refused where it was changed after the page was opened."""
+    """Accounts accepts or rejects one expense. Refused where it was changed, or answered by a colleague, after the page was opened."""
     _checker(viewer, expense.trip)
     one = Expense.objects.select_for_update().get(pk=expense.pk)
-    if one.removed_at or int(version) != one.version:
+    if one.removed_at or not same_version(version, one):
         raise Refused("changed")
     if not yes:
         reason, text = reason_of(c.BILL_REASONS, reason, text)
@@ -277,7 +280,7 @@ def accept_with_bill(viewer, trip, seen):
     """Accepts every expense that has a bill and was not looked at. seen: {key: version} of the page. Returns how many."""
     trip, done = _checker(viewer, trip), 0
     for one in trip.expenses.select_for_update().filter(removed_at__isnull=True, state=c.NEW, has_bill=True):
-        if str(seen.get(one.key)) == str(one.version):
+        if same_version(seen.get(one.key), one):
             _mark(one, viewer, c.ACCEPTED)
             done += 1
     return done
@@ -286,10 +289,10 @@ def accept_with_bill(viewer, trip, seen):
 @transaction.atomic
 def ask_fix(viewer, trip, version, reason, text="", numbers=()):
     """The expenses go back to the team. What is accepted already stays accepted."""
-    trip = lock(trip, version, (c.SENT,))
+    trip = lock_seen(trip, version, (c.SENT,))
     role = allow(access.may_ask_change(viewer, trip))
     reason, text = reason_of(c.BILL_REASONS, reason, text)
-    known = [one.label for one in trip.expenses.filter(removed_at__isnull=True, number__in=[int(n) for n in numbers])]
+    known = [one.label for one in trip.expenses.filter(removed_at__isnull=True, number__in=[whole(n) for n in numbers if whole(n)])]
     moved(trip, c.FIX)
     note(trip, role, "fix_asked", viewer, reason=reason, text=text, numbers=known)
     return trip
@@ -298,7 +301,7 @@ def ask_fix(viewer, trip, version, reason, text="", numbers=()):
 @transaction.atomic
 def set_rate(viewer, trip, version, person, amount):
     """Accounts types the DA rate of a traveller for whom the list has none."""
-    trip = lock(trip, version, c.RUNNING)
+    trip = lock_seen(trip, version, c.RUNNING)
     if not access.acts_for_accounts(viewer, trip):
         raise Refused("not_yours")
     row = trip.travellers.filter(person=person, state=c.IN, rate__isnull=True).first()

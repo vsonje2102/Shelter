@@ -1,0 +1,1 @@
+{% load travel_tags %}<p class="say{% if found.open < 0 %} warn{% endif %}">{% if found.open > 0 %}{{ w.of_to_take }}{% elif found.open < 0 %}{{ w.of_to_give }}{% else %}{{ w.of_even }}{% endif %}{% if found.open %} <span class="money">{{ office.balance|rupees }}</span>{% endif %}</p>

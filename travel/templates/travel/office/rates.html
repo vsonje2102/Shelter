@@ -1,0 +1,31 @@
+{% extends "travel/office/settings_base.html" %}{% load travel_tags %}
+{% block title %}{{ w.of_rates }}{% endblock %}
+{% block content %}<h1>{{ w.of_rates }}</h1>{% include "travel/office/settings_menu.html" with here="rates" %}
+{% if change %}<section class="card"><h2>{{ w.of_new_amount }}</h2><p>{% word "of_rate" change.kind %}: {% include "travel/office/rate_what.html" with rate=change %} · {{ change.amount|rupees }}, {% day change.starts "full" as day %}{% say "of_from_day" day=day %}</p><p class="s">{{ w.of_new_amount_words }}</p>
+  <form method="post" action="{% url "travel:rates" %}" class="row of-end">{% csrf_token %}<input type="hidden" name="act" value="newer"><input type="hidden" name="rate" value="{{ change.pk }}">
+    <label class="for">{{ w.of_amount }}<input class="field" name="amount" inputmode="decimal" required autocomplete="off"></label><label class="for">{{ w.of_starts }}<input class="field" type="date" name="starts" value="{{ today|date:"Y-m-d" }}" required></label><button class="btn">{{ w.save }}</button></form>
+  <p><a class="plain" href="{% url "travel:rates" %}">{{ w.back }}</a></p></section>{% endif %}
+<section class="card"><h2>{{ w.of_which_rate }}</h2><p>{{ w.of_exact_1 }}</p><p>{{ w.of_exact_2 }}</p>
+  <form method="get" class="row of-end" id="try"><label class="for">{{ w.of_person }}<select class="field" name="person" required><option value=""></option>{% for one in staff %}<option value="{{ one.pk }}"{% if one.pk == try_person.pk %} selected{% endif %}>{{ one.name }}</option>{% endfor %}</select></label>
+    <label class="for">{{ w.of_city }}<select class="field" name="place" required><option value=""></option>{% for one in places %}<option value="{{ one.pk }}"{% if one.pk == try_place.pk %} selected{% endif %}>{% named one %}</option>{% endfor %}</select></label>
+    <label class="for">{{ w.of_day }}<input class="field" type="date" name="day" value="{{ try_day|date:"Y-m-d" }}"></label><button class="btn two">{{ w.of_try }}</button></form>
+  {% if tried %}<div class="say"><p>{{ try_person.name }}, {% named try_place %}, {% day try_day "full" %}</p>
+    <p>{{ w.of_rate_da }}: {% if try_da %}<b>{{ try_da.amount|rupees }}</b> ({% include "travel/office/rate_what.html" with rate=try_da %}){% else %}{{ w.of_no_rate }}{% endif %}</p>
+    <p>{{ w.of_rate_local }}: {% if try_local is not None %}<b>{{ try_local|rupees }}</b>{% else %}{{ w.of_no_rate }}{% endif %}</p>
+    {% if try_home %}<p>{{ w.of_rate_fare }}, {% named try_home %} – {% named try_place %}: {% for mode, amount in try_fares %}{% if mode %}{% word "mode" mode %}{% else %}{{ w.of_any_mode }}{% endif %} <b>{{ amount|rupees }}</b>{% if not forloop.last %}, {% endif %}{% empty %}{{ w.of_no_rate }}{% endfor %}</p>{% endif %}</div>{% endif %}</section>
+
+{% for kind, rows, older in groups %}<section class="card" id="{{ kind }}"><h2>{% word "of_rate" kind %}</h2>
+{% if rows %}{% include "travel/office/rate_table.html" %}{% else %}<p>{{ w.of_no_rates }}</p>{% endif %}
+{% if older %}<details><summary>{{ w.of_older }}</summary>{% include "travel/office/rate_table.html" with rows=older old=True %}</details>{% endif %}</section>{% endfor %}
+
+<section class="card" id="add"><h2>{{ w.of_add_rate }}</h2><form method="post" action="{% url "travel:rates" %}" data-kinds class="of-form">{% csrf_token %}<input type="hidden" name="act" value="add">
+  <fieldset><legend><b>{{ w.of_kind }}</b></legend><div class="grid g3">{% for code, name in kinds %}<label class="pick"><input type="radio" name="kind" value="{{ code }}"{% if forloop.first %} checked{% endif %}>{% word "of_rate" code %}</label>{% endfor %}</div></fieldset>
+  <label class="for" data-for="fare">{{ w.of_from }}<select class="field" name="origin"><option value=""></option>{% for one in places %}<option value="{{ one.pk }}">{% named one %}</option>{% endfor %}</select></label>
+  <label class="for">{{ w.of_city }}<select class="field" name="place"><option value="">{{ w.of_every_city }}</option>{% for one in places %}<option value="{{ one.pk }}">{% named one %}</option>{% endfor %}</select></label>
+  <label class="for" data-for="fare">{{ w.of_mode }}<select class="field" name="mode"><option value="">{{ w.of_any_mode }}</option>{% for code, name in modes %}<option value="{{ code }}">{% word "mode" code %}</option>{% endfor %}</select></label>
+  <div class="row" data-for="da"><label class="for">{{ w.of_only_team }}<select class="field" name="team"><option value="">{{ w.of_everybody }}</option>{% for one in teams %}<option value="{{ one.pk }}">{{ one.name }}</option>{% endfor %}</select></label>
+    <label class="for">{{ w.of_only_person }}<select class="field" name="person"><option value="">{{ w.of_everybody }}</option>{% for one in staff %}<option value="{{ one.pk }}">{{ one.name }}</option>{% endfor %}</select></label></div>
+  <div class="row"><label class="for">{{ w.of_amount }}<input class="field" name="amount" inputmode="decimal" required autocomplete="off"></label><label class="for">{{ w.of_starts }}<input class="field" type="date" name="starts" value="{{ today|date:"Y-m-d" }}" required></label></div>
+  <button class="btn">{{ w.save }}</button></form></section>
+<section class="card"><h2>{{ w.of_many_rates }}</h2><p>{{ w.of_many_words }}</p><div class="row"><a class="btn two" href="{% url "travel:rates_template" %}">{{ w.of_template }}</a><a class="btn two" href="{% url "travel:rates_excel" %}">{{ w.of_upload }}</a></div></section>
+{% endblock %}

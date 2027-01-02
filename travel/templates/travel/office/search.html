@@ -1,0 +1,6 @@
+{% load travel_tags %}<form method="get" action="{% url address %}" class="row of-end card" role="search"><label class="for">{{ w.of_search }}<input class="field" type="search" name="q" value="{{ q }}" maxlength="80"></label><button class="btn two">{{ w.of_find }}</button></form>
+{% if results is not None %}<section class="card"><h2>{% say "of_found" text=q %}</h2>
+{% if results %}<div class="wide-table"><table><thead><tr><th>{{ w.trip }}</th><th>{{ w.of_who }}</th><th class="n">{{ w.of_advance }}</th><th>{{ w.of_state }}</th></tr></thead><tbody>
+{% for trip in results %}<tr>{% include "travel/office/trip_cells.html" %}<td class="n">{{ trip.asked|rupees }}</td><td>{% word "of_state" trip.state %}</td></tr>{% endfor %}</tbody></table></div>
+{% if many %}<p>{{ w.of_many }}</p>{% endif %}{% else %}<p>{{ w.of_none_found }}</p>{% endif %}
+<p><a class="plain" href="{% url address %}">{{ w.of_all_again }}</a></p></section>{% endif %}

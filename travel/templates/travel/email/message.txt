@@ -1,0 +1,18 @@
+{% autoescape off %}{{ subject }}
+{% for part in parts %}
+{{ part.line }}
+{{ part.next }}
+{% endfor %}
+{{ button }}:
+{{ address }}
+
+{% for label, value in facts %}{{ label }}: {{ value }}
+{% endfor %}{% if earlier %}
+{{ before }}:
+{% for day, english, marathi in earlier %}{{ day }}: {{ english }}
+{{ marathi }}
+{% endfor %}{% endif %}
+{% for part in parts %}{{ part.small|join:" " }}
+{% endfor %}
+Shelter Associates
+{% endautoescape %}

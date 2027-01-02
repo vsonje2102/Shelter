@@ -1,0 +1,38 @@
+{% extends "travel/base.html" %}{% load donor_card travel_tags %}
+{% block title %}{% word "rp_k" kind %}{% endblock %}
+{% block width %}rp-wide{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% fresh_static "travel/reports.css" %}">{% endblock %}
+{% block content %}
+<p><a class="plain" href="{% url "travel:reports" %}{% if query %}?{{ query }}{% endif %}">{{ w.rp_all_reports }}</a></p>
+<h1>{% word "rp_k" kind %}</h1>
+<p><b>{{ dates }}</b>{% for text in picked %} · {{ text }}{% endfor %}</p>
+<p class="s">{% for note in notes %}{{ note }} {% endfor %}</p>
+<section class="card" style="margin-top:14px">
+  <div class="chips" role="group" aria-label="{{ w.rp_year }}">{% for one in years %}<a class="pick{% if one.on and not is_all %} on{% endif %}" href="?{{ one.query }}"{% if one.on and not is_all %} aria-current="true"{% endif %}>{{ one.text }}</a>{% endfor %}<a class="pick{% if is_all %} on{% endif %}" href="?{{ all_dates }}"{% if is_all %} aria-current="true"{% endif %}>{{ w.rp_dates_all }}</a></div>
+  <details><summary>{{ w.rp_filters }}</summary>
+    <div class="chips" role="group" aria-label="{{ w.rp_months }}">{% for one in months %}<a class="pick{% if one.on %} on{% endif %}" href="?{{ one.query }}"{% if one.on %} aria-current="true"{% endif %}>{{ one.text }}</a>{% endfor %}</div>
+    <form class="rp-form" method="get" style="margin-top:14px">
+      <div><label class="for" for="rp-from">{{ w.rp_from }}</label><input class="field" id="rp-from" type="date" name="from" value="{% if not is_all %}{{ filters.first|date:"Y-m-d" }}{% endif %}"></div>
+      <div><label class="for" for="rp-to">{{ w.rp_to }}</label><input class="field" id="rp-to" type="date" name="to" value="{% if not is_all %}{{ filters.last|date:"Y-m-d" }}{% endif %}"></div>
+      {% for pick in picks %}<div><label class="for" for="rp-{{ pick.name }}">{{ pick.title }}</label><select class="field" id="rp-{{ pick.name }}" name="{{ pick.name }}"><option value="">{{ w.rp_everyone }}</option>{% for value, text, on in pick.options %}<option value="{{ value }}"{% if on %} selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>
+      {% endfor %}
+      {% if asks_day %}<fieldset class="all"><legend class="for">{{ w.rp_which }}</legend><div class="grid">
+        <label class="pick"><input type="radio" name="by" value="trip"{% if filters.by == "trip" %} checked{% endif %}>{{ w.rp_by_trip }}</label>
+        <label class="pick"><input type="radio" name="by" value="day"{% if filters.by == "day" %} checked{% endif %}>{{ w.rp_by_day }}</label></div></fieldset>{% endif %}
+      {% if asks_waiting %}<label class="pick all"><input type="checkbox" name="waiting" value="1"{% if filters.waiting %} checked{% endif %}>{{ w.rp_also_waiting }}</label>{% endif %}
+      {% if kind == "tally" %}<label class="pick all"><input type="checkbox" name="closed" value="1"{% if filters.closed %} checked{% endif %}>{{ w.rp_only_closed }}</label>{% endif %}
+      <button class="btn all">{{ w.rp_show }}</button>
+    </form>
+  </details>
+  {% if picked %}<p><a href="{% url "travel:report_page" kind %}">{{ w.rp_clear }}</a></p>{% endif %}
+</section>
+{% if sums %}<section class="card rp-sums">
+  <div><span class="s">{{ w.rp_accepted }}</span><b class="money">{{ sums.accepted|rupees }}</b></div>
+  {% if filters.waiting %}<div><span class="s">{{ w.rp_waiting }}</span><b class="money">{{ sums.waiting|rupees }}</b></div>{% endif %}
+  <div><span class="s">{{ w.rp_c_no_bill }}</span><b class="money">{{ sums.no_bill|rupees }}</b></div>
+  <div><span class="s">{{ w.rp_rejected }}</span><b class="money">{{ sums.rejected|rupees }}</b></div>
+</section>{% endif %}
+<a class="btn" href="{% url "travel:report_excel" kind %}{% if query %}?{{ query }}{% endif %}">{{ w.rp_excel }}</a>
+<div style="height:14px"></div>
+{% word "rp_k" kind as title %}{% for table in tables %}{% include "travel/reports/table.html" %}{% endfor %}
+{% endblock %}

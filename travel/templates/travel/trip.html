@@ -1,0 +1,31 @@
+{% extends "travel/team/page.html" %}{% load travel_tags %}
+{% block title %}{% named trip.place %}, {{ trip.number }}{% endblock %}
+{% block content %}
+<section id="tr-kept" class="card" data-trip="{{ trip.key }}" hidden></section>
+<div class="wide"><div>
+<section class="card">
+  <div class="line"><h1>{% named trip.place %}</h1><span class="tag {{ card.tag }}">{% word "state" trip.state %}</span></div>
+  <p>{% span trip.start trip.end %} · {% count "days" trip.days %} · {{ trip.number }}</p>
+  <p>{% for name, state in travellers %}{{ name }}{% if state == "waiting" %} <span class="tag t-w">{{ w.state_asked }}</span>{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+  <p class="s">{% if trip.work %}{% named trip.work %}{% else %}{{ trip.purpose }}{% endif %}{% if trip.origin %} · {{ w.tm_from }}: {% named trip.origin %}{% endif %}</p>
+  {% if card.back %}<p class="say bad">{{ card.back.text }}{% if card.back.numbers %} {% say "tm_fix_these" numbers=card.back.numbers %}{% endif %}</p>{% endif %}
+  {% if trip.taken_back_at and trip.state != "ended" %}<p class="say warn">{{ w.tm_back_all }}</p>{% endif %}
+  {% if card.waits %}<p{% if card.late %} class="say warn"{% endif %}>{{ card.waits }}</p>{% endif %}
+  {% if days_waiting %}<p class="say warn">{% span days_waiting.start days_waiting.end as asked_days %}{% say "tm_days_wait" span=asked_days %}</p>{% endif %}
+  {% for name in people_waiting %}<p class="say warn">{% say "tm_person_waits" name=name %}</p>{% endfor %}
+  {% if trip.next_holder %}<p class="say warn">{% say "tm_pass_waits" name=trip.next_holder.name %}</p>{% endif %}
+</section>
+{% for one in questions %}{% include "travel/team/question.html" %}{% endfor %}
+{% include "travel/team/todo.html" %}
+{% include "travel/parts/office_panel.html" %}
+{% if running and not office_checks %}{% include "travel/team/expenses.html" %}{% endif %}
+</div><div>
+{% if running %}{% include "travel/team/totals.html" %}{% endif %}
+{% include "travel/team/advance.html" %}
+{% if running and team %}{% include "travel/team/team_part.html" %}{% endif %}
+{% if shown %}<section class="card"><p class="s">{{ w.tm_report_hint }}</p>{% url "travel:report" trip.key as report %}{% if report %}<a class="btn two" href="{{ report }}">{{ w.tm_report }}</a>{% endif %}
+  {% url "travel:trip_excel" trip.key as excel %}{% if excel %}<a class="btn two" href="{{ excel }}">{{ w.tm_excel }}</a>{% endif %}
+  {% if sizes %}{% url "travel:bills" trip.key as bills %}{% if bills %}<a class="btn two" href="{{ bills }}">{{ w.tm_sizes }}</a>{% endif %}{% endif %}</section>{% endif %}
+{% if history %}<details class="card"><summary>{{ w.tm_history }} ({{ history|length }})</summary>{% for one in history %}<div class="event"><p>{{ one.text }}</p><p class="s">{% day one.at "full" %}, {{ one.at|time:"H:i" }}{% if one.login %} · {{ one.login }}{% endif %}</p></div>{% endfor %}</details>{% endif %}
+</div></div>
+{% endblock %}

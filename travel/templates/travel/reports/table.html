@@ -1,0 +1,12 @@
+{% load travel_tags %}{% if table.title != title %}<h2 class="rp-group">{{ table.title }}</h2>{% endif %}
+{% if table.note %}<p class="s">{{ table.note }}</p>{% endif %}
+{% if table.rows %}
+<div class="wide-table rp" tabindex="0" role="region" aria-label="{{ table.title }}"><table>
+<thead><tr>{% for column in table.columns %}<th scope="col"{% if column.kind == "money" or column.kind == "count" %} class="n"{% endif %}>{{ column.title }}</th>{% endfor %}</tr></thead>
+<tbody>{% for row in table.rows %}<tr{% if row.mark %} class="{{ row.mark }}"{% endif %}>{% for cell in row.cells %}<td class="{% if cell.column.kind == "money" or cell.column.kind == "count" %}n{% elif cell.column.kind == "text" %}t{% else %}d{% endif %}{% if cell.empty %} empty{% endif %}" data-name="{{ cell.column.title }}">{% if cell.link %}<a href="{{ cell.link }}">{{ cell.text }}</a>{% else %}{{ cell.text }}{% endif %}</td>{% endfor %}</tr>
+{% endfor %}</tbody>
+<tfoot>{% for total in table.totals %}<tr class="total"><td colspan="{{ total.before }}">{{ total.title|default:w.total }}</td>{% for cell in total.cells %}<td class="n{% if not cell.text %} empty{% endif %}" data-name="{{ cell.column.title }}">{{ cell.text }}</td>{% endfor %}</tr>
+{% endfor %}</tfoot></table></div>
+{% if table.last > 1 %}<p class="s">{% say "rp_page" n=table.number all=table.last %}. {% say "rp_total_all" n=table.count %}.</p>
+<div class="row">{% if table.before %}<a class="btn two small" href="?{{ table.before }}">{{ w.back }}</a>{% endif %}{% if table.after %}<a class="btn two small" href="?{{ table.after }}">{{ w.next }}</a>{% endif %}</div>{% endif %}
+{% else %}<p class="card">{{ w.rp_nothing }}</p>{% endif %}

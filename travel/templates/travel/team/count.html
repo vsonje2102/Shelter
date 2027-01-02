@@ -1,0 +1,2 @@
+<div id="tm-count" data-total="{{ w.total }}">{% if count %}<p class="s">{{ count.span }}</p>{% for line in count.lines %}<p class="line"><span>{{ line.name }}{% if line.more %}<br><span class="s">{{ line.more }}</span>{% endif %}</span><b>{{ line.amount }}</b></p>{% endfor %}
+<p class="line sum"><span>{{ w.total }}</span><span>{{ count.total_text }}</span></p>{% endif %}</div>

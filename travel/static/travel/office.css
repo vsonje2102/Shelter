@@ -1,0 +1,26 @@
+/* Travel: what only the pages of managers and accounts need beside travel.css. */
+.of-head { margin: 22px 0 10px; }
+.of-ask { font-weight: 700; font-size: 20px; }
+.of-form { border: 2px solid var(--line); border-radius: 10px; padding: 14px; margin-top: 10px; }
+.of-form > * + * { margin-top: 14px; }
+.of-form legend, .of-form .for { margin-bottom: 6px; }
+.for .field { display: block; margin-top: 4px; font-weight: 400; }
+.of-more > summary { list-style: none; } .of-more > summary::-webkit-details-marker { display: none; }
+.of-end { align-items: flex-end; }
+.of-card { display: block; text-decoration: none; } .of-card > * { display: flex; } .of-card > .s { display: block; }
+.of-part { scroll-margin-top: 16px; }
+.of-trip { min-width: 190px; } .of-who { min-width: 150px; }
+.of-exp { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: flex-start; padding: 18px 0; scroll-margin-top: 12px; } .of-exp > * { margin: 0; }
+.of-exp.nobill { padding-inline: 10px; }
+.of-what { flex: 1 1 270px; } .of-what > * + * { margin-top: 8px; } .of-what form + details { margin-top: 10px; }
+.of-bills { flex: 1 1 270px; display: flex; flex-wrap: wrap; gap: 12px; }
+.of-bills a { display: block; } .of-bills img { display: block; width: auto; height: auto; max-width: 100%; max-height: 75vh; border: 1px solid var(--line); }
+.of-paper { padding: 10px 0; border-top: 1px solid var(--line); align-items: center; }
+.of-each { border-top: 1px solid var(--line); padding-top: 12px; } .of-each > * + * { margin-top: 10px; }
+.of-lines li { margin: 0 0 8px 22px; }
+.of-busy { opacity: .6; }
+tr.of-picked td { background: var(--pale); } tr.of-old td { color: var(--soft); } tr.of-bad td { background: #fff; color: var(--bad); font-weight: 600; }
+.of-menu { margin: 12px 0 16px; }
+.of-rule { border-top: 1px solid var(--line); padding-top: 14px; } .of-rule .field, .of-yes { margin-top: 8px; max-width: 420px; } .of-rule .of-number { max-width: 160px; }
+.of-yes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; max-width: 300px; }
+.of-acts form { display: inline-block; } td .plain { padding: 4px 6px; }

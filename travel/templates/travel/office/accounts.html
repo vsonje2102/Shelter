@@ -1,0 +1,42 @@
+{% extends "travel/base.html" %}{% load donor_card travel_tags %}
+{% block title %}{{ w.tab_accounts }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% fresh_static "travel/office.css" %}">{% endblock %}
+{% block content %}
+<h1>{{ w.tab_accounts }}</h1>
+{% if not viewer.person %}<p class="say warn">{{ w.of_note_no_person }}</p>{% endif %}
+{% include "travel/office/search.html" with address="travel:accounts" %}
+{% if results is None %}
+<nav class="chips" aria-label="{{ w.tab_accounts }}">{% for name, number in parts %}<a class="pick" href="#{{ name }}"><span>{% word "of_list" name %} <b>{{ number }}</b></span></a>{% endfor %}</nav>
+
+{% if lists.stuck %}<section class="card of-part" id="stuck"><h2>{{ w.of_list_stuck }}</h2><p class="say bad">{{ w.of_stuck }}</p>
+<div class="wide-table"><table><thead><tr><th>{{ w.trip }}</th><th>{{ w.of_who }}</th><th>{{ w.of_asked_on }}</th></tr></thead><tbody>
+{% for one in lists.stuck %}<tr>{% include "travel/office/trip_cells.html" with trip=one.trip %}<td>{% day one.since %}</td></tr>{% endfor %}</tbody></table></div>
+<p><a class="plain" href="{% url "travel:office_people" %}">{{ w.of_people }}</a></p></section>{% endif %}
+
+<section class="card of-part" id="pay"><h2>{{ w.of_list_pay }}</h2>{% if lists.pay %}
+<div class="wide-table"><table><thead><tr><th>{{ w.trip }}</th><th>{{ w.of_who }}</th><th class="n">{{ w.of_approved }}</th><th class="n">{{ w.of_to_pay }}</th></tr></thead><tbody>
+{% for one in lists.pay %}<tr>{% include "travel/office/trip_cells.html" with trip=one.trip own=one.own %}<td class="n">{{ one.trip.approved|rupees }}</td><td class="n"><b>{{ one.found.to_pay|rupees }}</b></td></tr>{% endfor %}
+<tr class="total"><td colspan="3">{{ w.total }}</td><td class="n">{{ pay_sum|rupees }}</td></tr></tbody></table></div>{% else %}<p>{{ w.of_nothing }}</p>{% endif %}</section>
+
+<section class="card of-part" id="check"><h2>{{ w.of_list_check }}</h2>{% if lists.check %}
+<div class="wide-table"><table><thead><tr><th>{{ w.trip }}</th><th>{{ w.of_who }}</th><th class="n">{{ w.of_spent }}</th><th class="n">{{ w.of_left }}</th><th class="n">{{ w.no_bill }}</th></tr></thead><tbody>
+{% for one in lists.check %}<tr>{% include "travel/office/trip_cells.html" with trip=one.trip own=one.own %}<td class="n">{{ one.found.spent|rupees }}</td><td class="n">{{ one.left }}</td><td class="n">{% if one.no_bill %}<span class="tag t-w">{{ one.no_bill }}</span>{% else %}0{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p>{{ w.of_nothing }}</p>{% endif %}</section>
+
+<section class="card of-part" id="settle"><h2>{{ w.of_list_settle }}</h2>{% if lists.settle %}
+<div class="wide-table"><table><thead><tr><th>{{ w.trip }}</th><th>{{ w.of_who }}</th><th class="n">{{ w.of_to_take }}</th><th class="n">{{ w.of_to_give }}</th></tr></thead><tbody>
+{% for one in lists.settle %}<tr>{% include "travel/office/trip_cells.html" with trip=one.trip own=one.own %}<td class="n">{% if one.found.open > 0 %}{{ one.found.open|rupees }}{% endif %}</td><td class="n">{% if one.found.open < 0 %}{{ one.owed|rupees }}{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p>{{ w.of_nothing }}</p>{% endif %}</section>
+
+<section class="card of-part" id="out"><h2>{{ w.of_list_out }}</h2>{% if lists.out %}
+<div class="wide-table"><table><thead><tr><th>{{ w.trip }}</th><th>{{ w.of_who }}</th><th class="n">{{ w.of_advance }}</th><th>{{ w.of_open_for }}</th><th>{{ w.of_due }}</th></tr></thead><tbody>
+{% for one in lists.out %}<tr>{% include "travel/office/trip_cells.html" with trip=one.trip own=one.own %}<td class="n">{{ one.found.paid|rupees }}</td><td>{% if one.days is not None %}{% count "days" one.days %}{% endif %}</td><td>{% day one.due %}{% if one.late %} <span class="tag t-w">{{ w.of_late }}</span>{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p>{{ w.of_nothing }}</p>{% endif %}</section>
+
+<section class="card of-part" id="team"><h2>{{ w.of_list_team }}</h2><p class="s">{{ w.of_team_words }}</p>{% if lists.team %}
+<div class="wide-table"><table><thead><tr><th>{{ w.trip }}</th><th>{{ w.of_who }}</th><th>{{ w.of_what_back }}</th><th>{{ w.of_since_head }}</th></tr></thead><tbody>
+{% for one in lists.team %}<tr>{% include "travel/office/trip_cells.html" with trip=one.trip own=one.own %}<td>{% word "of_back" one.trip.state %}</td><td>{% day one.since %}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p>{{ w.of_nothing }}</p>{% endif %}</section>
+
+<section class="card of-part" id="asked"><h2>{{ w.of_list_asked }}</h2><p class="s">{{ w.of_first }}</p>{% if lists.asked %}
+<div class="wide-table"><table><thead><tr><th>{{ w.trip }}</th><th>{{ w.of_who }}</th><th>{{ w.of_asked_for }}</th><th>{{ w.of_can_answer }}</th><th>{{ w.of_asked_on }}</th><th>{{ w.of_closes_on }}</th></tr></thead><tbody>
+{% for one in lists.asked %}<tr>{% include "travel/office/trip_cells.html" with trip=one.trip %}<td>{% if not one.extra %}{{ one.trip.asked|rupees }}{% elif one.extra.kind == "days" %}{{ w.of_more_days }}{% else %}{{ w.of_one_more }}: {{ one.extra.person.name }}{% endif %}</td><td>{{ one.who|join:", " }}</td><td>{% day one.since %}</td><td>{% day one.closes %}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p>{{ w.of_nothing }}</p>{% endif %}</section>
+{% endif %}
+<p><a class="plain" href="{% url "travel:office_guide" %}">{{ w.of_guide }}</a></p>
+{% endblock %}

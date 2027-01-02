@@ -1,5 +1,5 @@
-"""Keeps a login with appraisal access out of the hands of super users without it: a new password would let them in.
-And where an administrator sets the password of somebody on the staff list, the history of that person says so."""
+"""Keeps a login with access to the appraisal or to travel out of the hands of super users without it: a new password would let
+them in. And where an administrator sets the password of somebody on the staff list, the history of that person says so."""
 
 from django.contrib import messages
 from django.contrib.admin.utils import unquote
@@ -9,8 +9,16 @@ from appraisal.access import guards_login
 from appraisal.models import Person
 from appraisal.services import logins
 from appraisal.services.audit import note
+from travel.access import Viewer
+from travel.models import Access
 
-WORDS = "This login has access to the staff appraisal. Only they, or somebody else with full access, can change it."
+WORDS = ("This login has access to the staff appraisal or to everybody's travel. Only they, or somebody else with full access to it, "
+         "can change it.")
+
+
+def guards_travel(user, other):
+    """The same as appraisal.access.guards_login, for a login that works on everybody's trips."""
+    return user.pk != other.pk and Access.objects.filter(user=other).exists() and not Viewer(None, user).accounts
 
 
 class GuardedLogins:
@@ -18,7 +26,7 @@ class GuardedLogins:
 
     def is_guarded(self, request, pk):
         other = self.get_object(request, unquote(pk)) if pk else None
-        return other is not None and guards_login(request.user, other)
+        return other is not None and (guards_login(request.user, other) or guards_travel(request.user, other))
 
     def user_change_password(self, request, id, form_url=""):
         if self.is_guarded(request, id):

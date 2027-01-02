@@ -1,0 +1,89 @@
+{% extends "travel/team/page.html" %}{% load travel_tags donor_card %}
+{% block title %}{% if expense %}{% say "tm_change_expense" label=expense.label %}{% else %}{{ w.tm_add }}{% endif %}{% endblock %}
+{% block width %}narrow{% endblock %}
+{% block content %}
+<p class="s">{% if expense %}{% say "tm_change_expense" label=expense.label %}{% else %}{{ w.tm_add }}{% endif %} · {% named trip.place %}, {{ trip.number }}</p>
+{% if error %}<p class="say bad plain-only"><a href="#{{ open_step }}">{{ error }}</a></p>{% endif %}
+<div class="bar script-only" aria-hidden="true"><i></i></div>
+<form method="post" id="tm-expense" enctype="multipart/form-data" data-steps data-open="{{ open_step }}" data-start="{{ start_step }}" autocomplete="off">{% csrf_token %}
+<input type="hidden" name="person" value="{{ viewer.person.pk }}"><input type="hidden" name="sent_id" value="{{ v.sent_id }}" autocomplete="off"><input type="hidden" name="version" value="{{ v.version }}">
+
+<section class="card" id="head" data-step="head" data-short="{{ w.tm_type }}" data-miss="{{ w.no_head }}" data-auto><h2>{{ w.tm_what }}</h2>{% include "travel/team/error.html" with step="head" %}
+  <div class="grid g3">{% for head in heads %}<label class="pick"><input type="radio" name="head" value="{{ head }}" required{% if v.head == head %} checked{% endif %}>{% include "travel/team/icon.html" %}<span>{% word "head" head %}</span></label>{% endfor %}</div>
+  {% if before %}<h3 class="tm-gap">{{ w.tm_before }}</h3><div class="grid g3">{% for one in before %}<a class="pick" data-before href="?head={{ one.head }}&amp;what={{ one.what }}&amp;what_text={{ one.what_text|urlencode:"" }}&amp;mode={{ one.mode }}&amp;amount={{ one.amount_plain }}&amp;pay={{ one.pay }}"><span>{{ one.name }}</span><small>{{ one.amount|rupees }}{% if not one.own %}, {{ w.tm_others_paid }}{% endif %}</small></a>{% endfor %}</div>{% endif %}
+</section>
+
+<section class="card" id="what" data-step="what" data-short="{{ w.tm_what_short }}" data-miss="{{ w.no_what }}" data-auto><h2>{{ w.tm_which }}</h2>{% include "travel/team/error.html" with step="what" %}
+  {% for head, codes in whats %}<div data-if="head={{ head }}"><p class="s plain-only">{% word "head" head %}</p><div class="grid">{% for code in codes %}<label class="pick"><input type="radio" name="what" value="{{ code }}" required{% if v.what == code %} checked{% endif %}><span>{% word "what" code %}</span></label>{% endfor %}</div></div>{% endfor %}
+  <label class="pick"><input type="radio" name="what" value="own" required data-stay{% if v.what == "own" %} checked{% endif %}><span>{{ w.tm_own }}</span></label>
+  <p data-if="what=own"><label class="for" for="what_text">{{ w.own_words }}</label><input class="field" id="what_text" name="what_text" maxlength="120" value="{{ v.what_text }}" data-required></p>
+</section>
+
+<section class="card" id="mode" data-step="mode" data-if="head=fare" data-short="{{ w.tm_mode_short }}" data-miss="{{ w.no_tm_mode }}" data-auto><h2>{{ w.tm_mode }}</h2><p class="s plain-only">{{ w.head_fare }}</p>{% include "travel/team/error.html" with step="mode" %}
+  <div class="grid">{% for code in modes %}<label class="pick"><input type="radio" name="mode" value="{{ code }}" data-required{% if v.mode == code %} checked{% endif %}><span>{% word "mode" code %}</span></label>{% endfor %}</div>
+</section>
+
+<section class="card" id="amount" data-step="amount" data-short="{{ w.tm_amount }}" data-miss="{{ w.no_amount }}" data-auto><h2>{{ w.tm_how_much }}</h2>{% include "travel/team/error.html" with step="amount" %}
+  {% if has_rates %}<div class="grid" id="tm-fixed"><label class="pick"><input type="radio" name="fixed" value="yes"{% if v.fixed == "yes" %} checked{% endif %}><span id="tm-fixed-text">{{ w.tm_fixed_any }}</span><small id="tm-fixed-more"></small></label>
+    <label class="pick"><input type="radio" name="fixed" value="no" data-stay{% if v.fixed == "no" %} checked{% endif %}><span>{{ w.tm_actual }}</span></label></div>{% endif %}
+  <p data-if="fixed=no|"><label class="for" for="amount_typed">{{ w.tm_amount }} (₹)</label><input class="field money" id="amount_typed" name="amount" inputmode="decimal" maxlength="14" value="{{ v.amount }}" data-required></p>
+</section>
+
+<section class="card" id="day" data-step="day" data-short="{{ w.tm_day }}" data-miss="{{ w.no_tm_day }}" data-auto><h2>{{ w.tm_which_day }}</h2>{% include "travel/team/error.html" with step="day" %}
+  <div class="days">{% for one in days %}<label class="pick"><input type="radio" name="day" value="{{ one|date:"Y-m-d" }}" required{% if v.day == one|date:"Y-m-d" %} checked{% endif %}><small data-weekday="{{ one|date:"Y-m-d" }}"></small><span>{% day one %}</span></label>{% endfor %}</div>
+  <label class="pick"><input type="radio" name="day" value="before" required data-stay{% if v.day == "before" %} checked{% endif %}><span>{{ w.tm_before_trip }}</span></label>
+  <p data-if="day=before"><label class="for" for="day_before">{{ w.tm_day_before }}</label><input class="field" type="date" id="day_before" name="day_before" min="{{ before_first|date:"Y-m-d" }}" max="{{ before_last|date:"Y-m-d" }}" value="{{ v.day_before }}" data-required></p>
+</section>
+
+{% if people|length > 1 %}<section class="card" id="people" data-step="people" data-short="{{ w.tm_for_whom }}" data-miss="{{ w.no_people }}" data-some><h2>{{ w.tm_for_whom }}</h2><p class="s">{{ w.tm_for_hint }}</p>{% include "travel/team/error.html" with step="people" %}
+  <div class="grid">{% for one in people %}<label class="pick"><input type="checkbox" name="people" value="{{ one.pk }}"{% if one.pk|stringformat:"d" in v.people %} checked{% endif %}><span>{% if one.pk == viewer.person.pk %}{{ w.tm_you }}{% else %}{{ one.name }}{% endif %}</span></label>{% endfor %}</div>
+</section>{% endif %}
+
+<section class="card" id="pay" data-step="pay" data-short="{{ w.tm_paid_short }}" data-miss="{{ w.no_tm_pay }}" data-auto><h2>{{ w.tm_how_paid }}</h2>{% include "travel/team/error.html" with step="pay" %}
+  <div class="grid"><label class="pick"><input type="radio" name="pay" value="upi" required{% if v.pay == "upi" %} checked{% endif %}><span>{{ w.pay_upi }}</span></label><label class="pick"><input type="radio" name="pay" value="cash" required{% if v.pay == "cash" %} checked{% endif %}><span>{{ w.pay_cash }}</span></label></div>
+</section>
+
+<section class="card" id="bill" data-step="bill" data-short="{{ w.has_bill }}" data-miss="{{ w.no_tm_bill }}" data-auto><h2>{{ w.tm_bill_q }}</h2>{% include "travel/team/error.html" with step="bill" %}
+  <div class="grid"><label class="pick"><input type="radio" name="has_bill" value="yes" required{% if v.has_bill == "yes" %} checked{% endif %}><span>{{ w.yes }}</span></label><label class="pick"><input type="radio" name="has_bill" value="no" required{% if v.has_bill == "no" %} checked{% endif %}><span>{{ w.no_bill }}</span></label></div>
+</section>
+
+<section class="card" id="proof" data-step="proof" data-if="has_bill=no" data-short="{{ w.tm_proof_short }}" data-miss="{{ w.no_tm_proof }}" data-auto><h2>{{ w.tm_proof }}</h2><p class="s plain-only">{{ w.tm_if_no_bill }}</p>{% include "travel/team/error.html" with step="proof" %}
+  <p class="say warn script-only">{{ w.tm_nobill_note }}</p>
+  <div class="grid"><label class="pick"><input type="radio" name="proof" value="shot" data-required{% if v.proof == "shot" %} checked{% endif %}><span>{{ w.proof_shot }}</span></label><label class="pick"><input type="radio" name="proof" value="voucher" data-required{% if v.proof == "voucher" %} checked{% endif %}><span>{{ w.proof_voucher }}</span></label>
+    <label class="pick"><input type="radio" name="proof" value="none" data-required{% if v.proof == "none" %} checked{% endif %}><span>{{ w.give_none }}</span></label></div>
+</section>
+
+<section class="card" id="give" data-step="give" data-if="has_bill=yes or has_bill=no proof=voucher" data-short="{{ w.tm_give_q }}" data-miss="{{ w.no_give }}" data-auto><h2>{{ w.tm_give_q }}</h2>{% include "travel/team/error.html" with step="give" %}
+  <div class="grid g3">{% for code in gives %}<label class="pick"><input type="radio" name="give" value="{{ code }}" data-required{% if v.give == code %} checked{% endif %}><span>{% word "give" code %}</span></label>{% endfor %}</div>
+  <p class="s">{{ w.tm_valid }}</p>
+</section>
+
+<section class="card" id="paper" data-step="paper" data-if="has_bill=yes give=paste|both or has_bill=no proof=voucher give=paste|both" data-short="{{ w.tm_paper }}" data-miss="{{ w.no_paper }}"><h2>{{ w.tm_paper_q }}</h2><p class="s plain-only">{{ w.tm_if_paste }}</p>{% include "travel/team/error.html" with step="paper" %}
+  <div class="grid">{% for code in papers %}<label class="pick"><input type="radio" name="paper" value="{{ code }}"{% if v.paper == code %} checked{% endif %}><i class="tm-paper tm-{{ code }}"></i><span>{% word "paper" code %}</span><small>{% word "paper" code|add:"_like" %}</small></label>{% endfor %}</div>
+  <p class="say">{{ w.tm_write_paper }}</p>
+</section>
+
+<section class="card" id="photos" data-step="photos" data-if="has_bill=yes give=photo|both or has_bill=no proof=shot or has_bill=no proof=voucher give=photo|both" data-short="{{ w.tm_photos_q }}"><h2>{{ w.tm_photos_q }}</h2><p class="s plain-only">{{ w.tm_if_photo }}</p>{% include "travel/team/error.html" with step="photos" %}
+  {% if files %}<div class="tm-photos">{% for one in files %}<div data-old>{% url "travel:file" one.key as address %}{% if one.is_pdf %}<p>{{ w.tm_pdf }}</p>{% else %}<img src="{{ address }}" alt="{{ w.has_bill }}" loading="lazy">{% endif %}
+    <label class="plain-only"><input type="checkbox" name="keep" value="{{ one.key }}" checked> {{ w.tm_keep_photo }}</label><button type="button" class="plain script-only" data-drop>{{ w.remove }}</button></div>{% endfor %}</div>{% endif %}
+  <div class="tm-photos script-only" id="tm-new"></div>
+  <p id="tm-busy" class="s" role="status" hidden>{{ w.tm_photo_small }}</p>
+  <div class="grid"><label class="btn two tm-file"><span>{{ w.tm_take }}</span><input type="file" name="photos" accept="image/*" capture="environment"></label>
+    <label class="btn two tm-file"><span>{{ w.tm_choose }}</span><input type="file" name="photos" accept="image/*,application/pdf" multiple></label></div>
+  <p class="s">{{ w.tm_photo_hint }}</p>
+</section>
+
+<section class="card" id="look" data-step="look"><h2>{{ w.tm_look }}</h2>{% include "travel/team/error.html" with step="look" %}
+  <div class="script-only" data-summary="{{ w.change }}"></div>
+  <p class="say warn script-only" id="tm-later" hidden>{{ w.tm_photo_later }}</p>
+  <p><label class="for" for="note">{{ w.tm_note }}</label><input class="field" id="note" name="note" maxlength="300" value="{{ v.note }}"></p>
+  <div class="say warn" id="tm-twin" role="alert"{% if not twin %} hidden{% endif %}><p id="tm-twin-text"></p><p class="s" id="tm-twin-other">{{ twin|default:"" }}</p>{% if twin %}<p class="plain-only">{{ w.tm_twin_photos }}</p>{% endif %}
+    <div class="row tm-gap"><a class="btn two" href="{{ back }}">{{ w.tm_twin_yes }}</a><button class="btn two" name="sure" value="1" data-sure>{{ w.tm_twin_no }}</button></div></div>
+  <p class="say" id="tm-sending" role="status" hidden></p>
+</section>
+{% include "travel/team/foot.html" with send=w.save %}
+</form>
+<section class="card" id="tm-stays" role="status" hidden><p class="say"></p>{% if not expense %}<button type="button" class="btn" id="tm-next-one">{{ w.tm_add }}</button>{% endif %}<a class="btn two" href="{{ back }}">{{ w.trip }}</a></section>
+{{ script_words|json_script:"tm-words" }}{{ script_data|json_script:"tm-data" }}
+{% endblock %}
+{% block after %}<script src="{% fresh_static "travel/steps.js" %}"></script>{{ block.super }}<script src="{% fresh_static "travel/expense.js" %}"></script>{% endblock %}

@@ -1,0 +1,64 @@
+{% extends "travel/team/page.html" %}{% load travel_tags donor_card %}
+{% block title %}{% if trip %}{{ w.tm_change_ask }}{% else %}{{ w.tm_ask }}{% endif %}{% endblock %}
+{% block width %}narrow{% endblock %}
+{% block content %}
+{% if trip %}{% url "travel:trip" trip.key as back %}{% else %}{% url "travel:home" as back %}{% endif %}
+<p class="s">{% if trip %}{{ w.tm_change_ask }}, {{ trip.number }}{% else %}{{ w.tm_ask }}{% endif %}</p>
+{% for text in old_open %}<p class="say warn">{{ text }}</p>{% endfor %}
+{% if error %}<p class="say bad plain-only"><a href="#{{ open_step }}">{{ error }}</a></p>{% endif %}
+<div class="bar script-only" aria-hidden="true"><i></i></div>
+<form method="post" id="tm-ask" data-steps data-open="{{ open_step }}" data-start="{{ start_step }}" data-count="{% url "travel:ask_count" %}" data-today="{{ today|date:"Y-m-d" }}" autocomplete="off">{% csrf_token %}
+<input type="hidden" name="sent_id" value="{{ v.sent_id }}">{% if trip %}<input type="hidden" name="version" value="{{ trip.version }}"><input type="hidden" name="trip" value="{{ trip.key }}">{% endif %}
+
+<section class="card" id="where" data-step="where" data-short="{{ w.tm_city }}" data-miss="{{ w.no_tm_place }}" data-auto><h2>{{ w.tm_where }}</h2>{% include "travel/team/error.html" with step="where" %}
+  <div class="grid g3">{% for one in places %}<label class="pick"><input type="radio" name="place" value="{{ one.pk }}" required{% if v.place == one.pk|stringformat:"d" %} checked{% endif %}><span>{% named one %}</span>{% if one.pk == last_place %}<small>{{ w.tm_last_trip }}</small>{% endif %}</label>{% endfor %}
+    <label class="pick"><input type="radio" name="place" value="new" required data-stay{% if v.place == "new" %} checked{% endif %}><span>{{ w.tm_other_city }}</span></label></div>
+  <p data-if="place=new"><label class="for" for="place_new">{{ w.tm_type_city }}</label><input class="field" id="place_new" name="place_new" maxlength="60" value="{{ v.place_new }}" data-required></p>
+  {% if more_places %}<details><summary>{{ w.tm_more_cities }}</summary><div class="grid g3">{% for one in more_places %}<label class="pick"><input type="radio" name="place" value="{{ one.pk }}" required{% if v.place == one.pk|stringformat:"d" %} checked{% endif %}><span>{% named one %}</span></label>{% endfor %}</div></details>{% endif %}
+  <details data-no-answer><summary><span>{{ w.tm_from }}: <b id="tm-from">{% for one in all_places %}{% if v.origin == one.pk|stringformat:"d" %}{% named one %}{% endif %}{% endfor %}{% if v.origin == "new" %}{{ v.origin_new }}{% endif %}</b>. {{ w.change }}</span></summary>
+    <select class="field" name="origin" aria-label="{{ w.tm_from }}">{% for one in all_places %}<option value="{{ one.pk }}"{% if v.origin == one.pk|stringformat:"d" %} selected{% endif %}>{% named one %}</option>{% endfor %}<option value="new"{% if v.origin == "new" %} selected{% endif %}>{{ w.tm_other_city }}</option></select>
+    <p class="tm-gap" data-if="origin=new"><label class="for" for="origin_new">{{ w.tm_type_city }}</label><input class="field" id="origin_new" name="origin_new" maxlength="60" value="{{ v.origin_new }}"></p></details>
+</section>
+
+<section class="card" id="when" data-step="when" data-short="{{ w.tm_days }}" data-miss="{{ w.no_tm_day }}" data-count="{{ w.no_tm_count }}"><h2>{{ w.tm_when }}</h2>{% include "travel/team/error.html" with step="when" %}
+  <h3><label for="start">{{ w.tm_first_day }}</label></h3>
+  <div class="script-only"><div class="days">{% for one in soon %}<button type="button" class="pick" data-day="{{ one|date:"Y-m-d" }}" aria-pressed="false"><small data-weekday="{{ one|date:"Y-m-d" }}"></small>{% day one %}</button>{% endfor %}</div></div>
+  <input class="field" type="date" id="start" name="start" value="{{ v.start }}" required>
+  <h3><label for="days">{{ w.tm_how_many }}</label></h3>
+  <div class="tm-step"><button type="button" class="btn two script-only" data-add="-1" data-for="days" aria-label="{{ w.tm_less }}">−</button><input class="field" id="days" name="days" inputmode="numeric" value="{{ v.days }}" required data-min="1" data-max="{{ most_days }}"><button type="button" class="btn two script-only" data-add="1" data-for="days" aria-label="{{ w.tm_plus }}">+</button></div>
+  <p id="tm-until" class="say" role="status" hidden></p>
+</section>
+
+<section class="card" id="who" data-step="who" data-short="{{ w.tm_people }}"><h2>{{ w.tm_who }}</h2>{% include "travel/team/error.html" with step="who" %}
+  <div class="grid"><span class="pick on"><span data-name>{{ w.tm_you }}</span><small>{{ viewer.person.name }}</small></span>
+    {% for one in near %}<label class="pick"><input type="checkbox" name="people" value="{{ one.pk }}"{% if one.pk|stringformat:"d" in v.people %} checked{% endif %}><span>{{ one.name }}</span>{% if one.pk in along %}<small>{{ w.tm_went }}</small>{% endif %}</label>{% endfor %}</div>
+  <h3>{{ w.tm_staff }}</h3>
+  <input class="field script-only" type="search" data-search aria-label="{{ w.tm_find }}" placeholder="{{ w.tm_find }}">
+  <div class="tm-staff">{% for one in staff %}{% if one.pk|stringformat:"d" in v.people %}{% include "travel/team/person_pick.html" with picked=True %}{% else %}{% include "travel/team/person_pick.html" with picked=False %}{% endif %}{% endfor %}</div>
+  <div data-taken role="status">{% for text in count.taken %}<p class="say warn">{{ text }}</p>{% endfor %}</div>
+</section>
+
+<section class="card" id="work" data-step="work" data-short="{{ w.tm_work }}" data-miss="{{ w.no_purpose }}" data-auto><h2>{% if works %}{{ w.tm_work_q }}{% else %}{{ w.tm_what_for }}{% endif %}</h2>{% include "travel/team/error.html" with step="work" %}
+  {% if works %}<div class="grid g3">{% for one in works %}<label class="pick"><input type="radio" name="work" value="{{ one.pk }}" required{% if v.work == one.pk|stringformat:"d" %} checked{% endif %}><span>{% named one %}</span></label>{% endfor %}
+    <label class="pick"><input type="radio" name="work" value="own" required data-stay{% if v.work == "own" %} checked{% endif %}><span>{{ w.tm_other_work }}</span></label></div>{% else %}<input type="hidden" name="work" value="own">{% endif %}
+  <p data-if="work=own"><label class="for" for="purpose">{{ w.own_words }}</label><input class="field" id="purpose" name="purpose" maxlength="200" value="{{ v.purpose }}" data-required></p>
+</section>
+
+<section class="card" id="money" data-step="money" data-short="{{ w.tm_advance }}" data-miss="{{ w.no_amount }}"><h2>{{ w.tm_money_q }}</h2>{% include "travel/team/error.html" with step="money" %}
+  <div class="script-only" data-summary="{{ w.change }}"></div>
+  <div data-taken>{% for text in count.taken %}<p class="say warn">{{ text }}</p>{% endfor %}</div>
+  <h3>{{ w.tm_counted }}</h3>{% include "travel/team/count.html" %}
+  <p class="s plain-only">{{ w.tm_empty_counts }}</p>
+  <p class="say warn" id="tm-missing"{% if not count.missing %} hidden{% endif %}>{{ w.tm_missing }}</p>
+  <div data-if="no_advance="><label class="for" for="amount">{{ w.tm_advance }} (₹)</label><input class="field money" id="amount" name="amount" inputmode="decimal" maxlength="14" value="{{ v.amount }}" data-total="{{ count.total }}" data-required><p class="s">{{ w.tm_amount_hint }}</p></div>
+  <label class="pick"><input type="checkbox" name="no_advance" value="1"{% if v.no_advance %} checked{% endif %}><span>{{ w.tm_no_advance }}</span></label>
+  <fieldset id="tm-why" data-miss="{{ w.no_reason }}"><legend class="tm-gap"><b>{{ w.tm_why }}</b></legend>
+    <div class="grid tm-gap">{% for code in reasons %}<label class="pick"><input type="radio" name="reason" value="{{ code }}"{% if v.reason == code %} checked{% endif %}><span>{% word "why" code %}</span></label>{% endfor %}</div>
+    <p class="tm-gap" data-if="reason=other"><label class="for" for="reason_text">{{ w.own_words }}</label><input class="field" id="reason_text" name="reason_text" maxlength="300" value="{{ v.reason_text }}" data-required></p></fieldset>
+  <p class="s" id="tm-keeps">{{ w.tm_keeps }}</p>
+</section>
+{% include "travel/team/foot.html" with send=w.tm_send_manager %}
+</form>
+{{ script_words|json_script:"tm-words" }}
+{% endblock %}
+{% block after %}<script src="{% fresh_static "travel/steps.js" %}"></script><script src="{% fresh_static "travel/ask.js" %}"></script>{{ block.super }}{% endblock %}

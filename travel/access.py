@@ -8,7 +8,7 @@ Everybody comes in with their Shelter login; the entry on the staff list it is t
 - Accounts (travel.Access) see every trip. After the manager approved they pay, check and settle.
 - Management (travel.Access) reads everything, and answers where nobody above the traveller can.
 - Nobody answers, pays, checks or settles a trip they are on themselves. An accounts login without an entry on the staff list
-  only reads, because the site cannot tell which trips are its own.
+  only reads, because the site cannot tell which trips are its own. Somebody who has left reads nothing.
 - Being a super user gives nothing here.
 """
 
@@ -48,7 +48,7 @@ class Viewer:
     @property
     def level(self):
         if self._level is None:
-            self._level = Access.objects.filter(user_id=self.user.pk).values_list("level", flat=True).first() or ""
+            self._level = working(Access.objects.filter(user_id=self.user.pk)).values_list("level", flat=True).first() or ""
         return self._level
 
     @property
@@ -84,6 +84,11 @@ class Viewer:
         return bool(self.below())
 
 
+def working(rows, login="user__"):
+    """Without people who have left: the right of a login ends with its person, also where the login itself is still on."""
+    return rows.exclude(**{login + "appraisal_person__is_active": False})
+
+
 def viewer_of(request):
     """The Viewer behind this request, or None. Looked up once per request."""
     if not hasattr(request, "_travel_viewer"):
@@ -101,7 +106,7 @@ def _viewer(request):
 def uses_travel(user):
     """For the side menu: everybody on the staff list, accounts and management."""
     try:
-        return bool(Access.objects.filter(user_id=user.pk).exists()
+        return bool(working(Access.objects.filter(user_id=user.pk)).exists()
                     or Person.objects.filter(user_id=user.pk, user__isnull=False, is_active=True).exists())
     except ProgrammingError:
         return False  # the tables are not there yet, and every page of the site draws the menu
@@ -253,11 +258,11 @@ def acts_for_accounts(viewer, trip):
 
 def accounts_people():
     """Logins that work for accounts, with their entry on the staff list where there is one."""
-    return User.objects.filter(is_active=True, travel_access__level=c.ACCOUNTS).select_related("appraisal_person")
+    return working(User.objects.filter(is_active=True, travel_access__level=c.ACCOUNTS), "").select_related("appraisal_person")
 
 
 def management_people():
-    return User.objects.filter(is_active=True, travel_access__level=c.MANAGEMENT).select_related("appraisal_person")
+    return working(User.objects.filter(is_active=True, travel_access__level=c.MANAGEMENT), "").select_related("appraisal_person")
 
 
 # ---------------------------------------------------------------- guards

@@ -9,7 +9,7 @@ from travel.models import Correction, Expense, Money
 from travel.services.history import note
 from travel.services.money import paise, totals
 from travel.services.refused import Refused
-from travel.services.trips import allow, lock, moved
+from travel.services.trips import allow, close_when_even, lock, lock_seen, moved, whole
 
 
 def _accounts(viewer, trip):
@@ -32,17 +32,10 @@ def in_the_way(trip, found=None):
     return why
 
 
-def _close_when_even(trip, viewer):
-    if trip.state == c.SETTLE and totals(trip).open == 0 and not trip.money.filter(kind=c.KEPT, confirmed_at__isnull=True, struck_at__isnull=True).exists():
-        moved(trip, c.CLOSED, closed_at=timezone.now())
-        note(trip, c.ACCOUNTS, "closed", viewer)
-    return trip
-
-
 @transaction.atomic
 def finish(viewer, trip, version):
     """Every expense is looked at: the sums stand, and the balance has to be settled."""
-    trip = lock(trip, version, (c.SENT,))
+    trip = lock_seen(trip, version, (c.SENT,))
     _accounts(viewer, trip)
     found = totals(trip)
     why = in_the_way(trip, found)
@@ -51,14 +44,14 @@ def finish(viewer, trip, version):
     moved(trip, c.SETTLE, checked_at=timezone.now())
     refused = [one.label for one in found.expenses if one.state == c.REFUSED]
     note(trip, c.ACCOUNTS, "checked", viewer, amount=str(found.spent), balance=str(found.balance), accepted=len(found.expenses) - len(refused), refused=refused)
-    return _close_when_even(trip, viewer)
+    return close_when_even(trip, viewer, c.ACCOUNTS)
 
 
 @transaction.atomic
 def settle(viewer, trip, version, kind, amount, day, way="", number="", person=None, text=""):
     """One line that settles a part or all of the balance: given back, kept for the next trip, or paid to one of the team.
     Somebody else who keeps the money has to say yes first."""
-    trip = lock(trip, version, (c.SETTLE,))
+    trip = lock_seen(trip, version, (c.SETTLE,))
     _accounts(viewer, trip)
     found, amount, person = totals(trip), paise(amount), person or trip.holder
     left = found.open - found.pending
@@ -85,14 +78,14 @@ def settle(viewer, trip, version, kind, amount, day, way="", number="", person=N
                          note=" ".join((text or "").split())[:300], confirmed_at=timezone.now() if kind != c.KEPT or own else None, noted_by=viewer.login)
     moved(trip)
     note(trip, c.ACCOUNTS, "settled", viewer, kind=kind, amount=str(amount), day=str(day), way=way, number=number, name="" if own else person.name)
-    return _close_when_even(trip, viewer)
+    return close_when_even(trip, viewer, c.ACCOUNTS)
 
 
 @transaction.atomic
 def answer_kept(viewer, trip, pk, yes):
     """The person named by accounts says that they have the money for their next trip."""
     trip = lock(trip, None, (c.SETTLE,))
-    row = trip.money.select_for_update().filter(pk=pk, kind=c.KEPT, confirmed_at__isnull=True, struck_at__isnull=True).first()
+    row = trip.money.select_for_update().filter(pk=whole(pk), kind=c.KEPT, confirmed_at__isnull=True, struck_at__isnull=True).first()
     if row is None:
         raise Refused("changed")
     if viewer.person is None or viewer.person.pk != row.person_id:
@@ -104,7 +97,7 @@ def answer_kept(viewer, trip, pk, yes):
     row.save()
     moved(trip)
     note(trip, c.TEAM, "kept_yes" if yes else "kept_no", viewer, name=row.person.name, amount=str(row.amount))
-    return _close_when_even(trip, viewer)
+    return close_when_even(trip, viewer, c.TEAM)
 
 
 @transaction.atomic

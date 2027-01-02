@@ -1,0 +1,4 @@
+{% extends "travel/office/settings_base.html" %}
+{% block title %}{{ w.of_guide }}{% endblock %}
+{% block content %}<h1>{{ w.of_guide }}</h1><nav class="chips of-menu" aria-label="{{ w.of_guide }}">{% for part in parts %}<a class="pick" href="#{{ part.name }}">{{ part.title }}</a>{% endfor %}</nav>
+{% for part in parts %}<section class="card of-part" id="{{ part.name }}"><h2>{{ part.title }}</h2><ol class="of-lines">{% for line in part.lines %}<li>{{ line }}</li>{% endfor %}</ol></section>{% endfor %}{% endblock %}

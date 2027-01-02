@@ -1,0 +1,1 @@
+<label class="tm-name" data-find="{{ one.name|lower }} {{ one.team.name|default:""|lower }}"><input type="{{ type|default:"checkbox" }}" name="{{ name|default:"people" }}" value="{{ one.pk }}"{% if picked %} checked{% endif %}><span><span data-name>{{ one.name }}</span>{% if one.team %}<small>{{ one.team.name }}</small>{% endif %}</span></label>

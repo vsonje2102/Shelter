@@ -1,0 +1,16 @@
+{% extends "travel/base.html" %}{% load donor_card travel_tags %}
+{% block title %}{{ w.rp_title }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% fresh_static "travel/reports.css" %}">{% endblock %}
+{% block content %}
+<h1>{{ w.rp_title }}</h1>
+<p class="s">{{ dates }}{% for text in picked %} · {{ text }}{% endfor %}</p>
+{% for group, kinds in groups %}
+<h2 class="rp-group">{% word "rp_g" group %}</h2>
+<div class="rp-list">{% for kind in kinds %}
+  <a class="card" href="{% url "travel:report_page" kind %}{% if query %}?{{ query }}{% endif %}"><b>{% word "rp_k" kind %}</b><p class="s">{% word "rp_a" kind %}</p></a>{% endfor %}
+</div>
+{% endfor %}
+<h2 class="rp-group">Excel</h2>
+<a class="btn" href="{% url "travel:report_excel" "all" %}{% if query %}?{{ query }}{% endif %}">{{ w.rp_excel_all }}</a>
+<p class="s">{{ w.rp_a_all }}</p>
+{% endblock %}
