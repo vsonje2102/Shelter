@@ -1,0 +1,6 @@
+{% load travel_tags %}{% if now != "taken_back" and travellers %}<h2 class="first">Daily allowance</h2>
+<table><colgroup><col><col style="width: 12%"><col style="width: 25%"><col style="width: 21%"></colgroup><thead><tr><th>Name</th><th class="n">Days</th><th class="n">Rate for a day</th><th class="n">Amount</th></tr></thead>
+  {% for line in travellers %}<tr><td>{{ line.name }}{% if line.note %}<br><span class="note">{{ line.note }}</span>{% endif %}</td><td class="n">{{ line.days }}</td>
+    <td class="n">{% if line.rate is None %}No rate yet{% else %}{{ line.rate|rupees }}{% endif %}</td><td class="n">{% if line.rate is None %}Not counted{% else %}{{ line.da|rupees }}{% endif %}</td></tr>{% endfor %}
+  <tr class="total stay"><td>Total</td><td></td><td></td><td class="n">{{ da|rupees }}</td></tr></table>
+{% if no_rate %}<p class="below">Accounts has no daily allowance rate for {{ no_rate }} yet. Their days are not in the sums.</p>{% endif %}{% endif %}

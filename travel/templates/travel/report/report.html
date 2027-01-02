@@ -2,35 +2,27 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Travel settlement {{ trip.number }}</title>
-<style>{% include "travel/report/style.css" %}</style>
+<title>Travel settlement {{ trip.number }}{% if short %}, short report{% endif %}</title>
+<style>{% include "travel/report/style.css" %}{% if short %}{% include "travel/report/short.css" %}{% endif %}</style>
 </head>
 <body>
-<table class="hero"><tr><td><h1>Travel settlement report</h1><p>{{ trip.place.name }} trip, {{ dates }}</p><p class="number">{{ trip.number }}</p></td>
+<table class="hero"><tr><td><h1>Travel settlement{% if short %}, short report{% else %} report{% endif %}</h1><p>{{ trip.place.name }} trip, {{ dates }}</p><p class="number">{{ trip.number }}</p></td>
   <td class="logo"><img src="{{ logo|safe }}" alt="Shelter Associates"></td></tr></table>
 <div class="in">
 {% if now == "unchecked" %}<div class="mark"><b>{{ mark }}</b><br>Accounts has not finished checking. The amounts may still change.</div>{% endif %}
 {% if now == "taken_back" %}<div class="mark"><b>{{ mark }}</b><br>Nothing that was spent on this trip is paid. The whole advance comes back, or is kept for the next trip.</div>{% endif %}
-<table class="figures"><tr><td><div class="figure">Advance paid (A)<b>{{ paid|rupees }}</b></div></td><td class="gap"></td>
-  <td><div class="figure yellow">{% if checked %}Spent and accepted (B){% else %}Spent, not checked yet (B){% endif %}<b>{{ spent|rupees }}</b></div></td><td class="gap"></td>
-  <td><div class="figure blue">{{ balance_word }}<b>{{ balance|rupees }}</b></div></td></tr></table>
+{% if checked %}{% firstof "Spent and accepted (B)" as spent_word %}{% else %}{% firstof "Spent, not checked yet (B)" as spent_word %}{% endif %}<table class="figures"><tr><td>{% include "travel/report/figure.html" with text="Advance paid (A)" amount=paid kind="" %}</td><td class="gap"></td>
+  <td>{% include "travel/report/figure.html" with text=spent_word amount=spent kind="yellow" %}</td><td class="gap"></td>
+  <td class="balance">{% include "travel/report/figure.html" with text=balance_word amount=balance kind="blue" %}</td></tr></table>
 <table class="facts">{% for name, text, other, more in facts %}<tr><td class="name">{{ name }}</td><td>{{ text }}</td><td class="name">{{ other }}</td><td>{{ more }}</td></tr>{% endfor %}</table>
 
-{% if types %}<h2>What was spent</h2>
-<table><colgroup><col><col style="width: 28%"></colgroup><thead><tr><th>Type</th><th class="n">{% if checked %}Accepted{% else %}Amount{% endif %}</th></tr></thead>
-  {% for name, amount in types %}<tr><td>{{ name }}</td><td class="n">{{ amount|rupees }}</td></tr>{% endfor %}<tr class="total stay"><td>Total B</td><td class="n">{{ spent|rupees }}</td></tr></table>
-{% if nothing %}<p class="soft below">Nothing was spent on {{ nothing }}.</p>{% endif %}{% endif %}
-
+{% if beside %}<table class="beside"><tr><td>{% include "travel/report/types.html" %}</td><td class="gap"></td><td>{% include "travel/report/allowance.html" %}</td></tr></table>
+{% else %}{% include "travel/report/types.html" %}
 <div class="new"></div>
-{% if now != "taken_back" and travellers %}<h2 class="first">Daily allowance</h2>
-<table><colgroup><col><col style="width: 12%"><col style="width: 21%"><col style="width: 24%"></colgroup><thead><tr><th>Name</th><th class="n">Days</th><th class="n">Rate for a day</th><th class="n">Amount</th></tr></thead>
-  {% for line in travellers %}<tr><td>{{ line.name }}{% if line.note %}<br><span class="note">{{ line.note }}</span>{% endif %}</td><td class="n">{{ line.days }}</td>
-    <td class="n">{% if line.rate is None %}No rate yet{% else %}{{ line.rate|rupees }}{% endif %}</td><td class="n">{% if line.rate is None %}Not counted{% else %}{{ line.da|rupees }}{% endif %}</td></tr>{% endfor %}
-  <tr class="total stay"><td>Total</td><td></td><td></td><td class="n">{{ da|rupees }}</td></tr></table>
-{% if no_rate %}<p class="below">Accounts has no daily allowance rate for {{ no_rate }} yet. Their days are not in the sums.</p>{% endif %}{% endif %}
+{% include "travel/report/allowance.html" %}{% endif %}
 
 {% if team %}<h2{% if now == "taken_back" or not travellers %} class="first"{% endif %}>Who spent, and who got the money</h2>
-<table class="close"><colgroup><col><col style="width: 14%"><col style="width: 14%"><col style="width: 14%"><col style="width: 14%"><col style="width: 18%"></colgroup>
+<table class="close"><colgroup><col><col style="width: 14%"><col style="width: 16%"><col style="width: 14%"><col style="width: 14%"><col style="width: 18%"></colgroup>
   <thead><tr><th>Name</th><th class="n">Daily allowance</th><th class="n">Paid for expenses</th><th class="n">Should get</th><th class="n">Money in hand</th><th class="n">Left</th></tr></thead>
   {% for line in team %}<tr><td>{{ line.name }}</td><td class="n">{{ line.da|rupees }}</td><td class="n">{{ line.paid|rupees }}</td><td class="n">{{ line.due|rupees }}</td><td class="n">{{ line.hand|rupees }}</td>
     <td class="left">{% if line.gives %}gives back {% elif line.gets %}gets {% endif %}<span class="amount">{{ line.left|rupees }}</span></td></tr>{% endfor %}
@@ -67,25 +59,22 @@
 <p class="soft below">Accounts and the authorised signatory sign after the check.</p>{% endif %}</div>
 
 {% if expenses %}<h2 class="first new">Every expense</h2>
-<table class="close"><colgroup><col style="width: 6.5%"><col style="width: 9%"><col><col style="width: 13%"><col style="width: 14%"><col style="width: 13%"><col style="width: 11%"><col style="width: 14.5%"></colgroup>
+<table class="close"><colgroup><col class="x-no"><col class="x-day"><col><col class="x-type"><col class="x-by"><col class="x-whom"><col class="x-bill"><col class="x-sum"></colgroup>
   <thead><tr><th>No.</th><th>Date</th><th>For what</th><th>Type</th><th>Paid by</th><th>For whom</th><th>Bill</th><th class="n">Spent</th></tr></thead>
-  {% for row in expenses %}<tr class="{% if not row.has_bill %}nobill {% endif %}{% if row.refused %}refused{% endif %}"><td><b>{{ row.label }}</b></td><td class="nw">{{ row.day }}</td><td>{{ row.what }}</td><td>{{ row.type }}</td><td>{{ row.payer }}, {{ row.pay }}</td>
+  {% for row in expenses %}<tr class="{% if not row.has_bill %}nobill{% endif %}{% if row.refused %} refused{% endif %}"><td><b>{{ row.label }}</b></td><td class="nw">{{ row.day }}</td><td>{{ row.what }}</td><td>{{ row.type }}</td><td>{{ row.payer }}, {{ row.pay }}</td>
     <td>{{ row.whom }}</td><td>{% if row.has_bill %}Yes{% else %}<span class="tag">No bill</span>{% endif %}</td><td class="n"><span{% if row.refused %} class="struck"{% endif %}>{{ row.amount|rupees }}</span></td></tr>{% endfor %}</table>
-<table class="sums whole"><colgroup><col><col style="width: 38%"></colgroup><tr><td>All expenses</td><td class="n">{{ claimed|rupees }}</td></tr>
+{% if short %}<table class="sums whole"><tr><td>All expenses <b>{{ claimed|rupees }}</b></td>{% if refused %}<td>Not accepted: {{ refused_labels }} <b>less {{ refused|rupees }}</b></td>{% endif %}
+  {% if now == "taken_back" %}<td class="end">Counted, as the approval was taken back <b>{{ spent|rupees }}</b></td>{% else %}<td>Daily allowance <b>{{ da|rupees }}</b></td><td class="end">{% if checked %}Accepted in total{% else %}In total, not checked yet{% endif %} <b>{{ spent|rupees }}</b></td>{% endif %}</tr></table>
+{% else %}<table class="sums whole"><colgroup><col><col style="width: 38%"></colgroup><tr><td>All expenses</td><td class="n">{{ claimed|rupees }}</td></tr>
   {% if refused %}<tr><td>Not accepted: {{ refused_labels }}</td><td class="n">less {{ refused|rupees }}</td></tr>{% endif %}
   {% if now == "taken_back" %}<tr class="total"><td>Counted, as the approval was taken back</td><td class="n">{{ spent|rupees }}</td></tr>
-  {% else %}<tr><td>Daily allowance</td><td class="n">{{ da|rupees }}</td></tr><tr class="total"><td>{% if checked %}Accepted in total{% else %}In total, not checked yet{% endif %}</td><td class="n">{{ spent|rupees }}</td></tr>{% endif %}</table>{% endif %}
+  {% else %}<tr><td>Daily allowance</td><td class="n">{{ da|rupees }}</td></tr><tr class="total"><td>{% if checked %}Accepted in total{% else %}In total, not checked yet{% endif %}</td><td class="n">{{ spent|rupees }}</td></tr>{% endif %}</table>{% endif %}{% endif %}
 
 <h2{% if not expenses %} class="first new"{% endif %}>Who did what, and when</h2>
 <table><colgroup><col><col style="width: 25%"><col style="width: 25%"></colgroup><thead><tr><th>Step</th><th>Done by</th><th>When</th></tr></thead>
   {% for what, who, when in history %}<tr><td>{{ what }}</td><td>{{ who }}</td><td>{{ when }}</td></tr>{% endfor %}</table>
 </div>
 
-{% for page in pages %}<div class="page">{% if forloop.first %}<div class="head"><h2 class="first">Bills</h2><p>A blue dashed box is space to paste the original bill. Its number, date and amount are on it. <span class="tag">No bill</span> is marked in yellow.</p></div>{% endif %}
-{% for one in page %}{% include "travel/report/card.html" %}{% endfor %}</div>
-{% endfor %}
-{% for one in sheets %}<div class="sheet"><div class="box"><div class="glue"><b><span class="num">{{ one.label }}</span>{{ one.amount|rupees }}</b> &nbsp;{{ one.date }} &nbsp;{{ one.what }}{% if not one.has_bill %} <span class="tag">No bill</span>{% endif %}{% if one.refused %} <span class="no-tag">Not accepted</span>{% endif %}{% if mark %} <span class="tag">{{ mark }}</span>{% endif %}<br>Put glue only on this blue strip, and paste the top of the paper here. Then the page can be lifted.</div>
-<div class="middle">Full page for the original of {{ one.label }}.<br>Write {{ one.label }} on the top corner of the paper too.</div></div></div>
-{% endfor %}
+{% if short %}{% include "travel/report/bills_short.html" %}{% else %}{% include "travel/report/bills_full.html" %}{% endif %}
 </body>
 </html>

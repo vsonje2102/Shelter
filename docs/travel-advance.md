@@ -69,27 +69,43 @@ counts after the yes, and accounts cannot finish before the answer. One more per
 
 ## Bills and paper sizes
 
+The form asks for a photo first: of the bill or, without a bill, of the UPI screenshot or the signed cash voucher. After the photo it asks whether the original paper is attached
+after printing; "No" is chosen already. This is not asked for a screenshot or where only a PDF was given. Under "I cannot take a photo now" the photo can come later (the expense
+says "Photo is missing", and the trip is not sent without it), or only the original paper is given. When the language is changed while an expense is written, its photos stay.
+
 - **Photo**: turned upright, made smaller and written anew, so the place and anything else the phone put beside the picture is gone. In the report it is never cut
   or stretched. Plus and minus make it bigger or smaller, with a warning where it gets hard to read.
 - **PDF**: kept as it came, offered only as a download, and a marked line in the printed report.
-- **Paper to paste**: the person writes the expense's number (B3) on it and picks its size from four pictures. The report then has an empty box with the same number.
+- **Original paper**: the person writes the expense's number (B3) on it and picks its size from four pictures. It is attached behind the short report, or pasted in the full
+  report, which has an empty box with the same number.
 
-  | Size | Box in the report |
+  | Size | Box in the full report |
   | --- | --- |
   | Small, like a bus ticket | 9 x 12 cm |
   | Half page | 15 x 21 cm |
   | Full page | a sheet of its own |
   | Bigger than a page | a marked line; the paper is folded and kept behind the report |
 
-- **No bill**: marked in yellow everywhere. A UPI screenshot or a signed cash voucher can be given instead, or nothing; accounts decides.
+There are two printed reports of a trip, both made from `trip_report.data` and by one template:
+
+- **Short report** (`trip/<key>/short.pdf`), for printing: every table, every expense and every photo on few pages. Photos are as small as they can still be read (a page of a
+  bill book about 90 mm wide, a till receipt 46 mm or more); very long receipts stand in parts beside each other. A size that somebody chose with plus or minus counts here
+  too. Instead of boxes there is a list of the original papers, with a box to tick by hand.
+- **Full report** (`trip/<key>/report.pdf`): larger, with the boxes to paste papers in. The page "Bills in the report" shows this one.
+
+Both can be printed in black and white too: nothing is said by a colour alone, lines are dark, and grounds behind text are light. A test looks at the colours of the
+style sheets. After a change, look at a page as a copier shows it: `convert page.png -colorspace Gray -threshold 50% copy.png`.
+
+- **No bill**: marked in yellow everywhere, in the reports also with a border and a thick line at the side. A UPI screenshot or a signed cash voucher can be given instead, or nothing; accounts decides.
 - The team and accounts can change sizes until the trip is finished.
-- Accounts notes when a paper has come. Setting "The original of every bill has to come": for all bills, not only the pasted ones.
+- Accounts notes when a paper has come. Setting "The original of every bill has to come": for all bills, not only those that the team wants to attach.
 - Accounts is warned about the same file, a photo that looks the same, the same day and amount, and a payment number used twice.
 
 ## Mails
 
 Each trip has one mail thread with a subject that never changes ("Advance request TR-2027-0014, Nagpur, 11 to 15 Jan"), also when the days change later. Each mail says one
-thing in English and Marathi, who has to act next, and what happened before, with one button to the trip. **A reply changes nothing**: answering is done in Shelter.
+thing in English and Marathi, who has to act next, and what happened before, with one button to the trip. **A reply reaches nobody**: answers are given in Shelter.
+Every mail leaves from the address that all notification mails of the site leave from (`DEFAULT_FROM_EMAIL`), never from a person's.
 Managers and accounts are named by their role. No bill and no payment number is in a mail.
 
 | What happened | To | CC |
@@ -97,16 +113,24 @@ Managers and accounts are named by their role. No bill and no payment number is 
 | Asked, asked again, more days, one more person, request taken back by the team | Who may answer now | Accounts, everybody on the trip |
 | Approved, not approved, change asked, approval taken back, answers on days and people, paid, checked, settled, finished, corrected, closed without an answer | Everybody on the trip, the holder first | Manager, accounts |
 | Expenses sent, or sent again | Accounts | Manager, everybody on the trip |
-| Reminder to answer | Who may answer now, the next level too | Everybody on the trip |
-| Reminder about the expenses | Holder | Manager |
+| Reminder to answer | Who may answer now, the next level too | Everybody on the trip, accounts |
+| Reminder about the expenses | Holder | The others on the trip, manager, accounts |
 
-The managers of the others on the trip and whoever did it are in CC too, except on reminders. Small things (an expense added, money inside the team) are only in the history.
+So whoever asked, everybody on the trip, the manager and accounts are on every mail. The managers of the others on the trip and whoever did it are in CC too, except on reminders. Small things (an expense added, money inside the team) are only in the history.
 
+- **Which address counts** (`services/addresses.py`): the email saved on the person's Shelter login. Only where that is empty or not valid, the personal email on the staff list. The data team adds it in
+  admin under Users.
+- **Who has no mail id** reads that at the top of every page under Travel until there is one, and can go on with everything. Settings > People shows where each one's mail id stands (never the address) and can list
+  only those without one; the page of accounts says how many they are, and names a waiting request whose manager has none, because that manager learns of it only under Travel.
 - **Private addresses stay private.** An address that ends with the domain under Settings (`shelter-associates.org`) is a work address. Somebody who has only another one gets a
   copy of their own in the same thread, and nobody else sees the address. Somebody without any address is left out and reads everything under Travel.
-- **Accounts** is the one address under Settings or, where that is empty, every login of accounts with a work address.
+- **Accounts** is the one address under Settings or, where that is empty, every login of accounts.
 - **Sending**: right after the act, beside the page. What could not go is tried again by the job after 15 minutes, 30 minutes, 1 hour and then every 2 hours, 8 times in all. A later mail of the
-  same trip waits for the earlier one. Accounts sees what did not go. If one private copy fails after the others have left, it is only noted, so that nobody gets the rest twice.
+  same trip waits for one that nobody has got yet.
+- **One address that is missing or refused stops nobody else.** A refused address is left out and the others get the mail. Only who did not get it is tried again, with a copy of their own, so nobody gets it twice. Where the
+  server refuses the whole mail without naming an address, or after three failures, everybody gets a copy of their own.
+- **Mails that did not go** stand on the page of accounts for 30 days: the trip, what the mail says, whom it did not reach, how often it was tried, and **Try again**. An address that the mail server takes and sends back later is not
+  known to the site: the returned mail lies in the mailbox of the notification address.
 - The log holds the trip's number and how many people got a mail, no addresses.
 - With `DEBUG` on, every mail goes to the `dev_redirect` address only.
 
@@ -157,7 +181,8 @@ in the layout of the old settlement sheet.
    has the address of a photo could open it without signing in.
 6. **Cron**: `*/30 7-21 * * * bash /srv/Shelter/deploy/TRAVEL_REMINDERS.sh`
 7. Switch on the scheduled emails if reminders should go out (see above).
-8. `BASE_APP_URL` must be the public address of the site, because the button in the mails uses it. `EMAIL_TIMEOUT` (for example 30) keeps a mail server that does not answer from holding a mail for long.
+8. `BASE_APP_URL` must be the public address of the site, because the button in the mails uses it. `DEFAULT_FROM_EMAIL` in `local_settings.py` is the address the mails leave from.
+   `EMAIL_TIMEOUT` is 30 seconds unless `local_settings.py` says otherwise, so a mail server that does not answer holds nothing for long. Look at Settings > People for who has no mail id yet.
 9. The report needs the PDF service: `PDF_SERVICE_URL`, `PDF_FETCH_URL` and `PDF_SECRET_KEY`.
 10. Accounts fills in the rates from Excel, the work with its projects and donors, and looks through the settings.
 11. Make logins for those who have none. Try one trip of two people from the request to the end before everybody starts.
@@ -182,8 +207,8 @@ To try it on an empty test database with `DEBUG` on: `python manage.py seed_trav
 | `services/trips.py`, `expenses.py`, `settling.py` | Every change to a trip. They lock the trip first |
 | `services/money.py` | Every sum |
 | `services/history.py`, `words_events.py` | One line for every act, and its sentence |
-| `services/mail.py` | Who gets a mail, and sending |
-| `services/layout.py`, `trip_report.py` | The pages of the report |
+| `services/mail.py`, `addresses.py` | Who gets a mail, whose address counts, and sending |
+| `services/layout.py`, `trip_report.py` | The pages of the two reports |
 | `words*.py` | All texts, English and Marathi |
 
 Tests: `python manage.py test travel --settings=shelter.test_settings`. `tests/test_example.py` is the made-up trip of the plan with its sums; `tests/test_words.py` finds a text without Marathi, a refusal without words and an

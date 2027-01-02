@@ -3,6 +3,6 @@
 {% block width %}narrow{% endblock %}
 {% block content %}
 <section class="card"><h1>{{ w.bl_report_title }}</h1><p>{{ trip.number }}</p><p class="say warn" role="alert">{% say text %}</p>
-  {% if again %}<a class="btn" href="{% url "travel:report" trip.key %}">{{ w.bl_again }}</a>{% endif %}
+  {% if again %}<a class="btn" href="{% url again trip.key %}">{{ w.bl_again }}</a>{% endif %}
   <a class="btn two" href="{% url "travel:trip" trip.key %}">{{ w.bl_to_trip }}</a></section>
 {% endblock %}

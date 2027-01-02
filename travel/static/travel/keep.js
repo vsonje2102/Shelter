@@ -9,7 +9,7 @@
   var words = (document.getElementById("tm-keep") || {}).dataset;
   if (!words || window.TravelKeep) return;
   var me = Number(words.person), box = document.getElementById("tr-kept"), out = document.getElementById("tr-sign-out");
-  var STORE = "waiting", QUIET = 45000, busy = false;
+  var STORE = "waiting", DRAFT = "draft", QUIET = 45000, busy = false;
 
   // ---------------------------------------------------------------- the phone's own storage
 
@@ -38,10 +38,10 @@
     return store("readonly", function (rows) { return rows.get(id); }).then(function (one) { return one && one.person === me ? one : null; });
   }
 
-  /* What this person wrote, the oldest first. */
+  /* What this person wrote, the oldest first. Not the photos of a form that is still being filled (expense.js, DRAFT). */
   function mine() {
     return store("readonly", function (rows) { return rows.getAll(); }).then(function (rows) {
-      return rows.filter(function (one) { return one.person === me; }).sort(function (one, other) { return one.at - other.at; });
+      return rows.filter(function (one) { return one.person === me && one.id !== DRAFT; }).sort(function (one, other) { return one.at - other.at; });
     }).catch(function () { return []; });
   }
 
@@ -222,7 +222,7 @@
     mine().then(function (rows) { if (rows.length) leave(rows); else location.assign(out.href); });
   });
 
-  window.TravelKeep = {save: save, remove: remove, get: get, mine: mine, deliver: deliver, sendAll: sendAll, me: me};
+  window.TravelKeep = {DRAFT: DRAFT, save: save, remove: remove, get: get, mine: mine, deliver: deliver, sendAll: sendAll, me: me};
   window.addEventListener("online", function () { sendAll(); });
   draw().then(function () { if (navigator.onLine !== false) sendAll(); });
 })();

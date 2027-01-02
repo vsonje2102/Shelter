@@ -1,0 +1,10 @@
+{% load travel_tags %}{% if papers or without %}<div class="in"><h2>Originals attached behind this report</h2>
+{% if papers %}<table class="close"><colgroup><col style="width: 7%"><col style="width: 13%"><col><col style="width: 19%"><col style="width: 14%"><col style="width: 11%"></colgroup>
+  <thead><tr><th>No.</th><th>Date</th><th>Paper</th><th>Size of the paper</th><th class="n">Amount</th><th>Attached</th></tr></thead>
+  {% for one in papers %}<tr class="{% if not one.has_bill %}nobill{% endif %}{% if one.refused %} refused{% endif %}"><td><b>{{ one.label }}</b></td><td>{{ one.date }}</td><td>{{ one.what }}{% if not one.has_bill %} <span class="tag">No bill</span>{% endif %}</td><td>{{ one.size }}</td>
+    <td class="n"><span{% if one.refused %} class="struck"{% endif %}>{{ one.amount|rupees }}</span></td><td class="tick"><span class="box"></span></td></tr>{% endfor %}</table>
+<p class="below">Write the number on each paper. Tick the box by hand when the paper is attached.</p>{% endif %}
+{% if without %}<p class="below">{{ without|join:" " }}</p>{% endif %}</div>{% endif %}
+{% for high, strip in pages %}{% if forloop.first %}<div class="whole"><div class="in"><h2>Bills</h2></div>{% endif %}<div class="strip" style="{{ high }}">
+{% for one in strip %}{% include "travel/report/card.html" %}{% endfor %}</div>{% if forloop.first %}</div>{% endif %}
+{% endfor %}

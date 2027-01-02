@@ -1,6 +1,6 @@
-"""Bill photos, how the bills will stand in the printed report, and the report itself.
+"""Bill photos, how the bills will stand in the printed report, and the two reports.
 
-The page with the bills draws every page of the report in small, from the same numbers as the PDF (trip_report.placed). Team and
+The page with the bills draws every page of the report in small: of the full one, from the same numbers as the PDF (trip_report.placed). Team and
 accounts make a photo bigger or smaller there, or pick another size for a pasted paper, until the trip is closed.
 """
 
@@ -23,16 +23,26 @@ def file(request, viewer, key):
     return bills.response(access.file_for(viewer, key), small=bool(request.GET.get("small")))
 
 
-@require_safe
-@access.trip_page
-def report(request, viewer, key):
+def _report(request, viewer, key, short):
     trip = access.trip_for(viewer, key)
     if not trip_report.ready(trip):
         return page(request, viewer, "bills/not_made.html", {"trip": trip, "text": "bl_not_sent"}, status=409)
     try:
-        return pdf.download(trip)
+        return pdf.download(trip, short)
     except pdf.NotMade:
-        return page(request, viewer, "bills/not_made.html", {"trip": trip, "text": "bl_not_made", "again": True}, status=503)
+        return page(request, viewer, "bills/not_made.html", {"trip": trip, "text": "bl_not_made", "again": "travel:report_short" if short else "travel:report"}, status=503)
+
+
+@require_safe
+@access.trip_page
+def report(request, viewer, key):
+    return _report(request, viewer, key, False)
+
+
+@require_safe
+@access.trip_page
+def report_short(request, viewer, key):
+    return _report(request, viewer, key, True)
 
 
 # ---------------------------------------------------------------- the bills as they will stand in the report

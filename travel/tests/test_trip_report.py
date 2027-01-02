@@ -4,7 +4,10 @@ with the PDF service."""
 import re
 from unittest import mock
 
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
+from django.template.loader import render_to_string
+from django.test import SimpleTestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
@@ -34,8 +37,13 @@ class ReportCase(Case):
         return service
 
     def read(self, trip):
+        """The facts and the text of the full report. Whatever it says of them, the short one has to say as well."""
         trip = self.fresh(trip)
-        return trip_report.data(trip), text_of(trip_report.html(trip))
+        text, short = [text_of(trip_report.html(trip, short)) for short in (False, True)]
+        tables = text.partition(" Bills A box with")[0].partition(" Full page for the original")[0]
+        tables, short = [{word.strip(",.") for word in part.split()} for part in (tables, short)]
+        self.assertEqual(tables - short, set(), "nothing is left out of the short report")
+        return trip_report.data(trip), text
 
 
 class ContentTest(ReportCase):
@@ -172,6 +180,88 @@ class ContentTest(ReportCase):
         self.assertEqual((row["payer"], row["whom"]), ("Kavya Sample", "Kavya Sample"))
 
 
+class ShortReportTest(ReportCase):
+    def trip_with_every_kind(self):
+        trip = self.paid()
+        self.spend(trip, amount=1, photos=[photo(1600, 600), photo(300, 2600)], give=c.BOTH, paper=c.SMALL)
+        self.spend(trip, amount=2, give=c.PASTE, paper=c.FULL, has_bill=False, proof=c.VOUCHER)
+        self.spend(trip, amount=3, give=c.PASTE, paper=c.BIGGER)
+        self.spend(trip, amount=4, give=c.NOTHING, has_bill=False)
+        self.spend(trip, amount=5, photos=[SimpleUploadedFile("Hotel bill.pdf", b"%PDF-1.4 x"), photo(900, 1200)])
+        self.spend(trip, amount=6, head=c.HOTEL, give=c.BOTH, paper=c.HALF)
+        return trip
+
+    def test_every_file_is_in_both_reports_and_every_paper_in_the_list(self):
+        trip = self.fresh(self.trip_with_every_kind())
+        full, short = trip_report.html(trip), trip_report.html(trip, True)
+        self.assertEqual(full.count('src="data:image/jpeg'), 5, "the long one stands there in two parts")
+        self.assertEqual(short.count('src="data:image/jpeg'), 6, "and here in three, beside each other")
+        for html in (full, short):
+            self.assertIn("PDF kept in Shelter: Hotel bill.pdf", text_of(html))
+        text = text_of(short)
+        papers = text.partition("Originals attached behind this report")[2].partition("Write the number on each paper")[0]
+        for part in ("B1", "Small", "B2", "Voucher: ", "No bill", "Full page", "B3", "Bigger than a page", "B6", "Half page", "Attached"):
+            self.assertIn(part, papers)
+        for label in ("B4", "B5"):
+            self.assertNotIn(label, papers)
+        self.assertEqual(short.count('<td class="tick">'), 4)
+        self.assertIn("No photo and no paper: B4.", text)
+        for part in ("Paste the", 'class="c paste', 'class="sheet"'):
+            self.assertNotIn(part, short)
+
+    def test_a_trip_without_papers_has_no_list(self):
+        trip = self.sent()
+        text = text_of(trip_report.html(trip, True))
+        self.assertNotIn("Originals attached", text)
+        self.assertIn("Not checked yet", text)
+
+    def test_many_people_and_expenses(self):
+        """More rows than a page holds: the tables beside each other become tables of their own."""
+        from appraisal.models import Person
+
+        trip = self.paid()
+        for number in range(13):
+            person = Person.objects.create(name="Person{} Example".format(number), team=self.people["kavya"].team, boss=self.people["deepak"])
+            trip.travellers.create(person=person, state=c.IN)
+        for number in range(40):
+            self.spend(trip, amount=number + 1, people=["kavya"], photos=[photo(600, 800 + number)])
+        _, text = self.read(trip)
+        self.assertNotIn('<table class="beside">', trip_report.html(self.fresh(trip), True))
+        self.assertIn("B40", text)
+
+
+class BlackAndWhiteTest(SimpleTestCase):
+    """Reports are often printed or copied in black and white: a line has to stay a line there, and text has to stay on its ground."""
+
+    def light(self, color):
+        red, green, blue = [int(color[place:place + 2], 16) if len(color) == 7 else int(color[place // 2 + 1] * 2, 16) for place in (1, 3, 5)]
+        return (.299 * red + .587 * green + .114 * blue) / 255
+
+    def test_lines_are_dark_and_grounds_are_light_or_dark(self):
+        css = re.sub(r"/\*.*?\*/", "", "".join(render_to_string("travel/report/" + name, {"mark": "x"}) for name in ("style.css", "short.css")), flags=re.S)
+        seen = 0
+        for rule in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+            for name, value in re.findall(r"([\w-]+):\s*([^;]+)", rule[1]):
+                for color in re.findall(r"#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b", value):
+                    seen += 1
+                    if color in ("#F5C518", "#8FB8EE"):       # only for decoration: beside each of them is a dark line, or a word
+                        self.assertTrue(name.startswith("border") or "gradient" in value or ".number" in rule[0], (rule[0], name))
+                    elif name.startswith("border"):
+                        self.assertLess(self.light(color), .46, rule)
+                    elif name.startswith("background"):
+                        self.assertFalse(.35 < self.light(color) < .85, rule)
+                    elif name == "color":
+                        self.assertFalse(.35 < self.light(color) < .9, rule)
+        self.assertGreater(seen, 40)
+
+    def test_what_counts_is_said_in_words_and_with_a_border(self):
+        css = render_to_string("travel/report/style.css", {})
+        for name in (r"\.tag", r"\.no-tag", r"\.figure\.blue"):
+            self.assertRegex(css, name + r" \{[^}]*border: [\d.]+mm solid #2f2f2f")
+        self.assertRegex(css, r"\.cut \{[^}]*border: [\d.]+mm dashed #3d3d3d")
+        self.assertRegex(css, r"\.struck \{ text-decoration: line-through")
+
+
 class BillsTest(ReportCase):
     def test_every_bill_stands_in_the_report(self):
         trip = self.paid()
@@ -192,8 +282,6 @@ class BillsTest(ReportCase):
         self.assertEqual({one.card.bill.number for page in pages for one in page} | {one.number for one in sheets}, {1, 2, 3, 4, 5, 6})
 
     def a_pdf(self):
-        from django.core.files.uploadedfile import SimpleUploadedFile
-
         return SimpleUploadedFile("Hotel bill.pdf", b"%PDF-1.4 x")
 
     def test_a_photo_that_is_gone_from_the_server_leaves_a_note(self):
@@ -231,7 +319,7 @@ class BillsTest(ReportCase):
         for _ in range(2):
             self.spend(trip)
             with CaptureQueriesContext(connection) as asked:
-                trip_report.html(self.fresh(trip))
+                trip_report.html(self.fresh(trip), True)
             counts.append(len(asked))
             for number in range(4):
                 self.spend(trip, by="rohit", amount=number + 1)
@@ -262,6 +350,24 @@ class DownloadTest(ReportCase):
         self.client.logout()
         self.assertEqual(self.client.get(self.address).status_code, 302)
 
+    def test_the_short_one_is_for_the_same_people_and_is_offered_first(self):
+        service = self.service()
+        self.address = reverse("travel:report_short", args=[self.trip.key])
+        for key, code in (("kavya", 200), ("rohit", 200), ("deepak", 200), ("gauri", 200), ("asha", 200), ("meena", 404)):
+            answer = self.get(key)
+            self.assertEqual(answer.status_code, code, key)
+            if code == 200:
+                self.assertEqual(answer["Content-Disposition"], 'attachment; filename="Trip report {}, short.pdf"'.format(self.trip.number))
+        self.assertEqual(set(service.kept.values()), {pdf.pdf.EMPTY})
+        for key in ("kavya", "deepak", "gauri"):
+            self.sign_in(key)
+            for name in ("trip", "bills"):
+                page = self.client.get(reverse("travel:" + name, args=[self.trip.key])).content.decode()
+                self.assertLess(0, page.find(self.address), name)
+                self.assertLess(page.find(self.address), page.find(reverse("travel:report", args=[self.trip.key])), name)
+        self.client.logout()
+        self.assertEqual(self.client.get(self.address).status_code, 302)
+
     def test_without_the_pdf_service_a_friendly_page(self):
         import requests
 
@@ -269,6 +375,7 @@ class DownloadTest(ReportCase):
         answer = self.get("kavya")
         self.assertEqual(answer.status_code, 503)
         self.assertContains(answer, "Nothing is lost", status_code=503)
+        self.assertContains(answer, self.address, status_code=503)
         self.assertEqual(PdfToEmpty.objects.count(), 1)
         PdfToEmpty.objects.update(made_at=timezone.now() - ONE)
         self.service()
@@ -278,5 +385,5 @@ class DownloadTest(ReportCase):
     def test_before_the_expenses_are_sent_there_is_none(self):
         trip = self.paid(by="meena", others=())
         self.sign_in("meena")
-        answer = self.client.get(reverse("travel:report", args=[trip.key]))
-        self.assertContains(answer, "after the expenses are sent", status_code=409)
+        for name in ("travel:report", "travel:report_short"):
+            self.assertContains(self.client.get(reverse(name, args=[trip.key])), "after the expenses are sent", status_code=409)

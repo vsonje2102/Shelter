@@ -21,6 +21,7 @@ from travel.services.refused import Refused
 ONE = datetime.timedelta(days=1)
 DIGITS = {ord("०") + number: str(number) for number in range(10)}
 NEW, OWN, BEFORE = "new", "own", "before"
+NOW, LATER, ONLY_PAPER = "now", "later", "paper"     # the photo of a bill
 
 
 def plain(value):
@@ -167,9 +168,10 @@ class AskForm:
 # ---------------------------------------------------------------- an expense
 
 class ExpenseForm:
-    TYPED = ("head", "what", "what_text", "mode", "fixed", "amount", "day", "day_before", "pay", "has_bill", "proof", "give", "paper", "note")
+    TYPED = ("head", "what", "what_text", "mode", "fixed", "amount", "day", "day_before", "pay", "has_bill", "proof", "given", "original", "paper", "note",
+             "pdf_only")
     STEPS = {"head": "head", "what": "what", "tm_mode": "mode", "amount": "amount", "amount_most": "amount", "tm_day": "day", "day_outside": "day",
-             "day_ahead": "day", "people": "people", "tm_pay": "pay", "tm_bill": "bill", "tm_proof": "proof", "give": "give", "paper": "paper",
+             "day_ahead": "day", "people": "people", "tm_pay": "pay", "tm_bill": "bill", "tm_proof": "proof", "give": "photos", "paper": "paper",
              "files_many": "photos", "photo_bad": "photos", "photo_large": "photos"}
 
     def __init__(self, viewer, trip, values, expense=None):
@@ -186,6 +188,7 @@ class ExpenseForm:
         first, last = trips.reach(trip)
         if first <= today <= last:
             values["day"] = str(today)
+        values.update(given=NOW, original="no")
         values.update(people=[str(one.pk) for one in cls.travellers(trip)], keep=[], sent_id=new_sent_id(), version="")
         for name in ("head", "what", "what_text", "mode", "amount", "pay"):
             values[name] = (given or {}).get(name, "")[:120] or values[name]
@@ -194,13 +197,15 @@ class ExpenseForm:
     @classmethod
     def from_expense(cls, viewer, one):
         first, last = trips.reach(one.trip)
-        inside = first <= one.day <= last
+        inside, keep = first <= one.day <= last, [row.key for row in one.files.all() if row.removed_at is None]
+        given = ONLY_PAPER if one.give == c.PASTE else NOW if keep or one.give == c.NOTHING else LATER
         return cls(viewer, one.trip, {
             "head": one.head, "what": one.what or OWN, "what_text": one.what_text, "mode": one.mode, "fixed": "yes" if one.rate is not None else "no",
             "amount": unquantized(one.amount), "day": str(one.day) if inside else BEFORE, "day_before": "" if inside else str(one.day),
             "people": [str(row.person_id) for row in one.for_rows.all()], "pay": one.pay, "has_bill": "yes" if one.has_bill else "no",
-            "proof": "" if one.has_bill else one.proof or c.NOTHING, "give": "" if one.give == c.NOTHING else one.give, "paper": one.paper,
-            "note": one.note, "keep": [row.key for row in one.files.all() if row.removed_at is None], "sent_id": one.sent_id, "version": one.version}, one)
+            "proof": "" if one.has_bill else one.proof or c.NOTHING, "given": given,
+            "original": "yes" if one.give in (c.PASTE, c.BOTH) else "no", "paper": one.paper, "pdf_only": "",
+            "note": one.note, "keep": keep, "sent_id": one.sent_id, "version": one.version}, one)
 
     @classmethod
     def sent(cls, viewer, trip, data, expense=None):
@@ -244,10 +249,15 @@ class ExpenseForm:
         if values["has_bill"] not in ("yes", "no"):
             raise Refused("tm_bill")
         if values["has_bill"] == "yes":
-            return True, "", values["give"]
+            return True, "", self.give()
         if values["proof"] not in dict(c.PROOFS) and values["proof"] != c.NOTHING:
             raise Refused("tm_proof")
         if values["proof"] == c.NOTHING:
             return False, "", c.NOTHING
-        # A screenshot is a photo already, so nobody is asked how it is given.
-        return False, values["proof"], c.PHOTO if values["proof"] == c.SHOT else values["give"]
+        return False, values["proof"], c.PHOTO if values["proof"] == c.SHOT else self.give()     # a screenshot has no original
+
+    def give(self):
+        """A photo, the original paper after printing, or both. A photo that comes later is a photo; the trip is not sent without it."""
+        if self.values["given"] == ONLY_PAPER:
+            return c.PASTE
+        return c.BOTH if self.values["original"] == "yes" and not self.values["pdf_only"] else c.PHOTO

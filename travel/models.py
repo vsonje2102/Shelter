@@ -387,12 +387,17 @@ class Event(AppendOnly):
 
 
 class Mail(Dated):
-    """One event to be mailed. Written together with the event, sent right after, and tried again by the job where that failed."""
+    """One event to be mailed. Written together with the event, sent right after, and tried again by the job where that failed.
+
+    sent_at is set once a mail has left. Whoever did not get it then stands in `left`, and only they are tried again."""
 
     event = models.OneToOneField(Event, on_delete=models.PROTECT, related_name="mail")
     trip = models.ForeignKey(Trip, on_delete=models.PROTECT, related_name="mails")
+    waits = models.BooleanField(default=True, db_index=True, help_text="Somebody still has to get it")
     sent_at = models.DateTimeField(null=True, blank=True)
+    left = JSONField(default=dict, blank=True, help_text="Who did not get it: {person-3, login-5 or accounts: refused or failed}. No addresses")
     tries = models.PositiveSmallIntegerField(default=0)
+    again_from = models.PositiveSmallIntegerField(default=0, help_text="Tries before accounts pressed Try again: the most tries are counted from here")
     error = models.CharField(max_length=200, blank=True)
 
     class Meta:

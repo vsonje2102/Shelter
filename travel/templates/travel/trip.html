@@ -1,4 +1,4 @@
-{% extends "travel/team/page.html" %}{% load travel_tags %}
+{% extends "travel/team/page.html" %}{% load travel_tags donor_card %}
 {% block title %}{% named trip.place %}, {{ trip.number }}{% endblock %}
 {% block content %}
 <section id="tr-kept" class="card" data-trip="{{ trip.key }}" hidden></section>
@@ -17,15 +17,17 @@
 </section>
 {% for one in questions %}{% include "travel/team/question.html" %}{% endfor %}
 {% include "travel/team/todo.html" %}
+{% if office.question %}{% include "travel/team/advance.html" %}{% endif %}
 {% include "travel/parts/office_panel.html" %}
 {% if running and not office_checks %}{% include "travel/team/expenses.html" %}{% endif %}
 </div><div>
 {% if running %}{% include "travel/team/totals.html" %}{% endif %}
-{% include "travel/team/advance.html" %}
+{% if not office.question %}{% include "travel/team/advance.html" %}{% endif %}
 {% if running and team %}{% include "travel/team/team_part.html" %}{% endif %}
-{% if shown %}<section class="card"><p class="s">{{ w.tm_report_hint }}</p>{% url "travel:report" trip.key as report %}{% if report %}<a class="btn two" href="{{ report }}">{{ w.tm_report }}</a>{% endif %}
+{% if shown %}<section class="card">{% include "travel/bills/reports.html" %}
   {% url "travel:trip_excel" trip.key as excel %}{% if excel %}<a class="btn two" href="{{ excel }}">{{ w.tm_excel }}</a>{% endif %}
   {% if sizes %}{% url "travel:bills" trip.key as bills %}{% if bills %}<a class="btn two" href="{{ bills }}">{{ w.tm_sizes }}</a>{% endif %}{% endif %}</section>{% endif %}
 {% if history %}<details class="card"><summary>{{ w.tm_history }} ({{ history|length }})</summary>{% for one in history %}<div class="event"><p>{{ one.text }}</p><p class="s">{% day one.at "full" %}, {{ one.at|time:"H:i" }}{% if one.login %} · {{ one.login }}{% endif %}</p></div>{% endfor %}</details>{% endif %}
 </div></div>
 {% endblock %}
+{% block after %}{{ block.super }}{% if seen %}<div id="tm-seen" hidden data-trip="{{ trip.key }}" data-event="{{ seen.pk }}"></div><script src="{% fresh_static "travel/seen.js" %}"></script>{% endif %}{% endblock %}

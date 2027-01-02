@@ -154,7 +154,7 @@ def warnings(trip, rows, people, language):
 
 def check_row(one, texts=()):
     return {"one": one, "files": [row for row in one.files.all() if row.removed_at is None], "warnings": texts,
-            "people": [row.person.name for row in one.for_rows.all()]}
+            "people": [row.person.name for row in one.for_rows.all()], "original": one.give in (c.PASTE, c.BOTH) and one.paper_at is None}
 
 
 def check_part(viewer, trip, found):

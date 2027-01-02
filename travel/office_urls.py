@@ -10,6 +10,7 @@ urlpatterns = [
     url(r"^manager/$", office_views.manager, name="manager"),
     url(r"^manager/away/$", office_views.away, name="away"),
     url(r"^accounts/$", office_views.accounts, name="accounts"),
+    url(r"^accounts/mail/(?P<pk>[0-9]{1,9})/again/$", office_views.mail_again, name="mail_again"),
     url(r"^trip/" + KEY + r"/office/$", office_views.office_act, name="office_act"),
     url(r"^settings/$", settings_views.rules, name="settings"),
     url(r"^settings/rates/$", settings_views.rates_page, name="rates"),

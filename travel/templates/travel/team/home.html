@@ -1,4 +1,4 @@
-{% extends "travel/team/page.html" %}{% load travel_tags %}
+{% extends "travel/team/page.html" %}{% load travel_tags donor_card %}
 {% block title %}{{ w.tab_trips }}{% endblock %}
 {% block content %}
 <section id="tr-kept" class="card" hidden></section>
@@ -10,7 +10,8 @@
   <div class="line"><h2><a href="{% url "travel:trip" card.trip.key %}">{% named card.trip.place %}</a></h2><span class="tag {{ card.tag }}">{% word "state" card.trip.state %}</span></div>
   <p class="s">{% span card.trip.start card.trip.end %} · {% count "days" card.trip.days %} · {{ card.trip.number }}</p>
   {% if card.people|length > 1 %}<p>{{ card.people|join:", " }}</p>{% endif %}
-  {% if card.back %}<p class="say bad">{{ card.back.text }}</p>{% endif %}
+  {% if card.back and card.back.event != card.news.pk %}<p class="say bad">{{ card.back.text }}</p>{% endif %}
+  {% if card.news %}<p class="{% if card.back.event == card.news.pk %}say bad{% else %}tm-news{% endif %}"{% if not card.news.own %} data-news="{{ card.trip.key }}" data-event="{{ card.news.pk }}"{% endif %}><span class="tag t-w" hidden>{{ w.tm_new }}</span> {{ card.news.day }}: {{ card.news.text }}</p>{% endif %}
   {% if card.waits %}<p{% if card.late %} class="say warn"{% endif %}>{{ card.waits }}</p>{% endif %}
   <div class="row">{% if card.may.add %}<a class="btn" href="{% url "travel:expense_add" card.trip.key %}">{{ w.tm_add }}</a>{% elif card.may.edit and card.trip.state == "change" %}<a class="btn" href="{% url "travel:trip_edit" card.trip.key %}">{{ w.tm_change_ask }}</a>{% endif %}
     <a class="btn two" href="{% url "travel:trip" card.trip.key %}">{{ w.open }}</a></div>
@@ -18,3 +19,4 @@
 {% if older %}<details class="card"><summary>{{ w.tm_old_trips }} ({{ older|length }})</summary>{% for one in older %}<p class="line exp"><a href="{% url "travel:trip" one.key %}">{% named one.place %}, {% span one.start one.end %}</a><span class="s">{{ one.number }}</span></p>{% endfor %}</details>{% endif %}
 <div class="row"><a class="btn two" href="{% url "travel:mine" %}">{{ w.tm_mine }}</a><a class="btn two" href="{% url "travel:guide" %}">{{ w.tm_guide }}</a></div>
 {% endblock %}
+{% block after %}{{ block.super }}<script src="{% fresh_static "travel/seen.js" %}"></script>{% endblock %}

@@ -1,7 +1,9 @@
 """The printed report of one trip: what stands in it, and its HTML. In English, as the settlement sheet was; what people typed
 stays as they typed it. All sums come from money.totals, and layout.py places the bills.
 
-placed(trip) is also what the page "Bills in the report" draws, so the page shows what the paper will show.
+There are two: the full report, with boxes to paste papers in, and the short one for printing, which has the same facts and the
+same photos in less room and a list of the papers that are attached behind it. Both are made from data(trip), by one template.
+placed(trip) is also what the page "Bills in the report" draws, so the page shows what the paper of the full report will show.
 """
 
 import base64
@@ -21,10 +23,18 @@ from travel.services.money import totals
 
 EN = words.ENGLISH
 CHECKED, UNCHECKED, TAKEN_BACK = "checked", "unchecked", "taken_back"
-DOTS = 170                                       # to an inch, for photos in the PDF
+DOTS, DOTS_SHORT = 170, 240                      # to an inch, for photos in the PDF: the smaller ones of the short report need more
 MOST_DOTS = 45 * 1000 * 1000                     # of all photos together: about 9 MB; with very many photos each gets fewer
 LINE_ONE, LINE_TWO, LINE_BIGGER = 11.0, 17.0, 24.0
+SHORT_ONE, SHORT_TWO = 6.5, 10.5                 # marked lines of the short report
 ONE_LINE = 88                                    # signs
+ROW, LETTERS, HEADING, CLOSING = 5.95, 4.0, 10.3, 24.5    # heights in the tables of the short report
+FIRST = 13.0                                     # more room on the first page, which has no head of its own
+SPARE = 6.0                                      # rather a little too much: a row that fits after all moves up by itself
+SIGN = 1.62                                      # width of a letter in the label of a card there
+PART = 17.0                                      # of "Bottom half" or "Part 2 of 4"
+MOST_BESIDE = 12                                 # travellers: with more, the table of their daily allowance stands alone
+BLUE_LINE = .6                                   # of a paste box; the dark dashes for a copier stand inside it
 NARROW = 70.0                                    # a card this small has its label in three short lines
 FEW = 4                                          # so many names or sentences are still easy to read in one place
 FONTS = os.path.join(settings.BASE_DIR, "appraisal", "static", "appraisal", "fonts")
@@ -47,18 +57,31 @@ def standing(trip):
 
 # ---------------------------------------------------------------- the bills
 
+def _label_wide(one):
+    """Width of the part of a label of the short report that is never cut off: number, amount, day, "No bill" and "Not accepted"."""
+    return 8.5 + 1.8 * len(one.label) + 1.8 * len(words.rupees(one.amount)) + 9.5 + (0 if one.has_bill else 13) + (22 if one.state == c.REFUSED else 0)
+
+
+def _file_cards(one, look=layout.FULL):
+    """Cards of the photos and PDFs of one expense."""
+    cards = []
+    for row in [row for row in one.files.all() if row.removed_at is None] if one.give in (c.PHOTO, c.BOTH) else []:
+        if row.is_pdf or not row.width or not row.height:
+            cards.append(layout.line(one, _line_high(one, row.name, look), row, look))
+            continue
+        for place, (top, bottom) in enumerate(layout.parts(row.width, row.height, look)):
+            cards.append(layout.photo(one, row.width, bottom - top, row.size, row, place, look, bills.shape(row)))
+            if look is layout.SHORT:
+                cards[-1].label_wide = _label_wide(one) + (PART if bottom - top < row.height else 0)
+    return cards
+
+
 def bill_cards(expenses):
     """(cards for layout.pages, expenses whose paper gets a sheet of its own), in the order of the expenses."""
     cards, sheets = [], []
     for one in expenses:
         before = len(cards)
-        files = [row for row in one.files.all() if row.removed_at is None] if one.give in (c.PHOTO, c.BOTH) else []
-        for row in files:
-            if row.is_pdf or not row.width or not row.height:
-                cards.append(layout.line(one, _line_high(one, row.name), row))
-                continue
-            for place, (top, bottom) in enumerate(layout.parts(row.width, row.height)):
-                cards.append(layout.photo(one, row.width, bottom - top, row.size, row, place))
+        cards += _file_cards(one)
         if one.give in (c.PASTE, c.BOTH):
             if one.paper == c.FULL:
                 sheets.append(one)
@@ -88,24 +111,33 @@ def _cut(text, most):
     return text if len(text) <= most else text[:most - 1].rstrip() + "…"
 
 
-def _line_high(one, name=""):
-    return LINE_TWO if len(what_of(one)) + len(name) + 45 > ONE_LINE else LINE_ONE
+def _line_high(one, name="", look=layout.FULL):
+    signs = len(what_of(one)) + len(name) + 45
+    return (SHORT_TWO if signs > ONE_LINE * 1.2 else SHORT_ONE) if look is layout.SHORT else LINE_TWO if signs > ONE_LINE else LINE_ONE
 
 
-def _caption(card, trip, narrow):
-    """What stands under the number of a card. In a narrow one the end may be cut off, so the part comes first."""
-    one = card.bill
+def _paper_of(one):
+    return "voucher" if one.proof == c.VOUCHER else "UPI screenshot" if one.proof == c.SHOT else "bill"
+
+
+def _caption(card, trip, wide):
+    """What stands under the number of a card, or beside it in the short report. Where the end may be cut off, the part comes first."""
+    one, short = card.bill, card.look is layout.SHORT
     if card.kind != layout.PHOTO:
-        return "voucher" if one.proof == c.VOUCHER else "UPI screenshot" if one.proof == c.SHOT else "bill"
+        return _paper_of(one)
     found = [words.words(EN)["proof_" + one.proof] if one.proof else what_of(one, trip)]
     photos = [row.pk for row in one.files.all() if row.removed_at is None and not row.is_pdf]
     if len(photos) > 1:
         found.append("photo {} of {}".format(photos.index(card.thing.pk) + 1, len(photos)))
-    parts = layout.parts(card.thing.width, card.thing.height)
+    parts = layout.parts(card.thing.width, card.thing.height, card.look)
     if len(parts) > 1:
         found.append(("top half", "bottom half")[card.part] if len(parts) == 2 else "part {} of {}".format(card.part + 1, len(parts)))
-    text = ", ".join(reversed(found) if narrow or len(parts) > 1 else found)
-    return text[:1].upper() + text[1:]
+    text = ", ".join(reversed(found) if short or wide < NARROW or len(parts) > 1 else found)
+    text = text[:1].upper() + text[1:]
+    if not short:
+        return text
+    room = int((wide - _label_wide(one) - (0 if wide < NARROW else 8)) / SIGN)
+    return _cut(text, room) if room > 5 else ""
 
 
 def placed(trip, expenses=None):
@@ -114,6 +146,24 @@ def placed(trip, expenses=None):
         expenses = trip.expenses.filter(removed_at__isnull=True).prefetch_related("files")
     cards, sheets = bill_cards(expenses)
     return layout.pages(cards), sheets
+
+
+def originals(expenses, trip):
+    """The papers that are attached behind the short report."""
+    size = {c.SMALL: "Small", c.HALF: "Half page", c.FULL: "Full page", c.BIGGER: "Bigger than a page"}
+    found = []
+    for one in expenses:
+        if one.give in (c.PASTE, c.BOTH):
+            paper = _paper_of(one)
+            found.append(dict(_bill(one), what="{}{}: {}".format(paper[0].upper(), paper[1:], _cut(what_of(one, trip), 90)), size=size[one.paper or c.SMALL]))
+    return found
+
+
+def _without(expenses):
+    """Sentences on expenses that have neither a photo nor a paper."""
+    found = [("No photo and no paper", [one.label for one in expenses if one.give == c.NOTHING]),
+             ("The photo is missing", [one.label for one in expenses if one.give in (c.PHOTO, c.BOTH) and not _file_cards(one)])]
+    return ["{}: {}.".format(text, ", ".join(labels)) for text, labels in found if labels]
 
 
 def line_kind(card):
@@ -127,22 +177,22 @@ def _mm(**sides):
     return ";".join("{}:{:.2f}mm".format(name, size) for name, size in sides.items())
 
 
-def _dots(pages):
+def _dots(pages, most=DOTS):
     """Dots to an inch for the photos of this report."""
     area = sum(one.picture[0] * one.picture[1] for page in pages for one in page if one.picture)
-    return min(DOTS, math.sqrt(MOST_DOTS / area) * 25.4) if area else DOTS
+    return min(most, math.sqrt(MOST_DOTS / area) * 25.4) if area else most
 
 
 def _drawn(one, trip, dots):
     """One card for the template: where it stands, and what is in it."""
-    card, bill = one.card, one.card.bill
+    card, bill, label = one.card, one.card.bill, one.card.look.label
     found = {"kind": card.kind, "box": _mm(left=one.x + layout.SIDE, top=one.y, width=one.wide, height=one.high), "bill": _bill(bill),
-             "narrow": one.wide < NARROW, "caption": _caption(card, trip, one.wide < NARROW), "what": _cut(what_of(bill, trip), 90)}
+             "narrow": one.wide < NARROW, "caption": _caption(card, trip, one.wide), "what": _cut(what_of(bill, trip), 90)}
     if card.kind == layout.PHOTO:
         wide, high = one.picture
         line = .3                                # the line around a card; what stands inside is measured from there
-        found["image"] = _mm(left=(one.wide - wide) / 2 - line, top=layout.LABEL + (one.high - layout.LABEL - high) / 2 - line, width=wide, height=high)
-        top, bottom = layout.parts(card.thing.width, card.thing.height)[card.part]
+        found["image"] = _mm(left=(one.wide - wide) / 2 - line, top=label + (one.high - label - high) / 2 - line, width=wide, height=high)
+        top, bottom = layout.parts(card.thing.width, card.thing.height, card.look)[card.part]
         content = bills.printed(card.thing, wide / 25.4 * dots, top, bottom)
         found["source"] = _inside(content, "image/jpeg") if content else ""
     elif card.kind == layout.LINE:
@@ -328,7 +378,7 @@ def _paid_on(money):
     if not rows:
         return "No advance"
     if len(rows) > 1:
-        return "{} parts, see the next pages".format(len(rows))
+        return "{} parts, see below".format(len(rows))
     return rows[0]["day"] + (", " + rows[0]["way"].lower().replace("upi", "UPI") if rows[0]["way"] else ", kept from a trip before")
 
 
@@ -337,7 +387,7 @@ def _facts(trip, money, team):
     work = trip.work
     where = "{} to {} and back".format(trip.origin.name, trip.place.name) if trip.origin else trip.place.name
     return [("Advance to" if money else "Settled by", trip.holder.name,
-             "Travelled with", ", ".join(others) if 0 < len(others) <= FEW else "{} people, see page 2".format(len(others)) if others else "Nobody"),
+             "Travelled with", ", ".join(others) if 0 < len(others) <= FEW else "{} people, see below".format(len(others)) if others else "Nobody"),
             ("Designation", trip.holder.designation or "", "Place", where),
             ("Dates", _dates(trip.start, trip.end), "Days", _length(trip)),
             ("Project", (work.project or work.name) if work else "", "Donor", work.donor if work else ""),
@@ -421,13 +471,65 @@ def _file(folder, name, kind):
         return _inside(handle.read(), kind)
 
 
-def html(trip):
+def _rows(texts, wides):
+    """Heights of the rows of a table of the short report: their texts, and how many signs go into a line of each column."""
+    return [ROW + LETTERS * (max([1] + [math.ceil(len(str(text)) / wide) for text, wide in zip(row, wides)]) - 1) for row in texts]
+
+
+def _taken(report, papers, without):
+    """About how much of its last page the text of the short report fills, in mm. The rows of bills follow the text by themselves;
+    this only helps to choose rows that go well into what is left."""
+    team, look = report["team"], report["look"]
+    types = [ROW] * (len(report["types"]) + 2)
+    allowance = [ROW] + _rows([(line["name"],) for line in report["travellers"]], (22,)) + [ROW]
+    allowance += [3.7 for line in report["travellers"] if line["note"]]
+    beside = [max(sum(types) + (5 if report["nothing"] else 0), sum(allowance))]
+    tables = [(not report["beside"] and report["types"], types), (not report["beside"] and report["travellers"], allowance),
+              (team, [ROW] + _rows([(line["name"],) for line in team], (26,)) + [ROW + (5 if report["handed"] else 0)]),
+              (report["handed"] and not report["handed_few"], [ROW] * (len(report["handed"]) + 1)),
+              (report["changes"], [ROW] + _rows([(row["what"], row["why"], row["answer"] + row["because"] + row["day"]) for row in report["changes"]],
+                                                (46, 34, 34))),
+              (look, [ROW] + _rows([(text,) for _, text, _ in look], (72,))),
+              (report["money"], [ROW] + _rows([(row["what"], row["by"]) for row in report["money"]], (48, 26))),
+              (report["corrections"], [ROW] + [3.7 + row for row in _rows([(row["name"], row["why"]) for row in report["corrections"]], (34, 42))]
+               + [ROW]),
+              (True, [CLOSING if report["closing"] else CLOSING - 4]),
+              (report["expenses"], [ROW] + _rows([(row["what"], row["payer"] + ", " + row["pay"], row["whom"]) for row in report["expenses"]], (42, 14, 12))),
+              (report["expenses"], [ROW + 1.6 - HEADING]),
+              (report["history"], [ROW] + _rows([(what, who) for what, who, _ in report["history"]], (60, 28))),
+              (papers, [ROW] + _rows([(row["what"] + ("" if row["has_bill"] else " No bill"),) for row in papers], (50,)) + [5.0]),
+              (without, [5.0 - (HEADING if papers else 0)])]
+    used, high = 65.0 + (13 if report["mark"] else 0), layout.SHORT.high + FIRST     # head, figures and facts
+    for shown, rows in [(report["beside"], beside)] + tables:
+        if not shown:
+            continue
+        start = HEADING + sum(rows[:2])                              # a heading never stands alone
+        for more, again in [(start, start)] + [(row, ROW + row) for row in rows[2:]]:    # the head of a table comes again
+            used += more
+            if used > high:
+                used, high = again, layout.SHORT.high
+    return min(used + HEADING + SPARE - (high - layout.SHORT.high), layout.SHORT.high)
+
+
+def html(trip, short=False):
+    """short: the same report in less room, for printing."""
     report = data(trip)
-    pages, sheets = placed(trip, report["totals"].expenses)
-    dots = _dots(pages)
-    sizes = {"page_high": layout.HIGH, "head_high": layout.HEAD, "label_high": layout.LABEL, "border": layout.BORDER}
+    expenses, look = report["totals"].expenses, layout.SHORT if short else layout.FULL
+    report["beside"] = short and bool(report["types"]) and 0 < len(report["travellers"]) <= MOST_BESIDE and report["now"] != TAKEN_BACK
+    if short:
+        sheets, papers, without = [], originals(expenses, trip), _without(expenses)
+        cards = [card for one in expenses for card in _file_cards(one, look)]
+        strips = layout.strips(cards, _taken(report, papers, without))
+        pages = [cards for _, cards in strips]
+        heights = [_mm(height=high) for high, _ in strips]
+    else:
+        papers, without = [], []
+        pages, sheets = placed(trip, expenses)
+        heights = [""] * len(pages)
+    dots = _dots(pages, DOTS_SHORT if short else DOTS)
+    sizes = {"page_high": look.high, "head_high": layout.HEAD, "label_high": look.label, "border": BLUE_LINE, "gap": look.gap}
     return render_to_string("travel/report/report.html", dict(
-        report, pages=[[_drawn(one, trip, dots) for one in page] for page in pages],
+        report, short=short, pages=[(high, [_drawn(one, trip, dots) for one in page]) for high, page in zip(heights, pages)], papers=papers, without=without,
         sheets=[dict(_bill(one), what=_cut(what_of(one, trip), 90)) for one in sheets], **{name: "{:.2f}".format(size) for name, size in sizes.items()},
         logo=_file(PICTURES, "logo-white.png", "image/png"),
         fonts=[(family, weight, _file(FONTS, "{}-{}.ttf".format(name, cut), "font/ttf"))

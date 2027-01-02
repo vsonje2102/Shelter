@@ -1,0 +1,6 @@
+{% load travel_tags %}{% for high, page in pages %}<div class="page">{% if forloop.first %}<div class="head"><h2 class="first">Bills</h2><p>A box with a dashed line is space to paste the original bill. Its number, date and amount are on it. A thick dark line at the side means: <span class="tag">No bill</span></p></div>{% endif %}
+{% for one in page %}{% include "travel/report/card.html" %}{% endfor %}</div>
+{% endfor %}
+{% for one in sheets %}<div class="sheet"><div class="box"><div class="glue"><b><span class="num">{{ one.label }}</span>{{ one.amount|rupees }}</b> &nbsp;{{ one.date }} &nbsp;{{ one.what }}{% if not one.has_bill %} <span class="tag">No bill</span>{% endif %}{% if one.refused %} <span class="no-tag">Not accepted</span>{% endif %}{% if mark %} <span class="tag">{{ mark }}</span>{% endif %}<br>Put glue only on this strip, and paste the top of the paper here. Then the page can be lifted.</div>
+<div class="middle">Full page for the original of {{ one.label }}.<br>Write {{ one.label }} on the top corner of the paper too.</div><div class="cut"></div></div></div>
+{% endfor %}

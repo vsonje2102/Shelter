@@ -59,7 +59,7 @@ class RequestTests(JobCase):
         Trip.objects.filter(pk=trip.pk).update(asked_at=timezone.now() - HOUR * 24.1)
         message, = self.run_job()
         self.assertIn("Reminder: this request still waits for an answer.", message.body)
-        self.assertEqual((message.to, message.cc), (work("deepak", "bharat"), work("kavya", "rohit")))
+        self.assertEqual((message.to, message.cc), (work("deepak", "bharat"), work("kavya", "rohit", "chitra", "gauri")))
         self.assertEqual((self.run_job(), self.events("reminder")), ([], 1))
         trips.approve(self.as_("bharat"), self.fresh(trip), trip.version)
 
@@ -123,7 +123,7 @@ class DueTests(JobCase):
             self.assertEqual(len(self.run_job()), 3, "what people did, and no reminder at night")
         last = (trips.due_day(trip) - self.today).days
         message, = self.reminded(0)
-        self.assertEqual((message.to, message.cc), (work("kavya"), work("deepak")))
+        self.assertEqual((message.to, message.cc), (work("kavya"), work("deepak", "rohit", "chitra", "gauri")))
         self.assertIn("Reminder: send the expenses by", message.body)
         self.assertEqual(self.reminded(0, 12), [])
         for day in range(1, last):

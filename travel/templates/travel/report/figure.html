@@ -1,0 +1,1 @@
+{% load travel_tags %}{% if short %}<table class="figure {{ kind }}"><tr><td>{{ text }}</td><td class="n"><b>{{ amount|rupees }}</b></td></tr></table>{% else %}<div class="figure {{ kind }}">{{ text }}<b>{{ amount|rupees }}</b></div>{% endif %}

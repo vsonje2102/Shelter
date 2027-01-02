@@ -137,6 +137,9 @@ JOB_NOTIFY_FALLBACK_EMAILS = []
 # If both are empty, sending is refused so a dev run can never reach real people.
 EMAIL_DEV_REDIRECT_TO = []
 
+# Seconds to wait for the mail server at each step. Without a limit one that never answers holds a page or a job for ever.
+EMAIL_TIMEOUT = 30
+
 # Scheduled emails (daily, weekly, cycle, digest) while the email purpose "routine_emails" has no row in admin.
 ROUTINE_EMAILS_DEFAULT = False
 

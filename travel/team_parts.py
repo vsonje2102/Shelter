@@ -9,8 +9,9 @@ from django.utils import timezone
 
 from travel import access, words
 from travel import constants as c
-from travel.models import Handover, Money, Trip
+from travel.models import Event, Handover, Money, Trip
 from travel.services import expenses, rates, trips
+from travel.services.history import MAILED
 from travel.services.money import totals
 from travel.services.refused import Refused
 from travel.words_events import line as event_line
@@ -85,7 +86,7 @@ def sent_back(trip, language):
     if event is None:
         return None
     return {"text": words.say(language, "tm_by_role", role=words.words(language)["role_" + event.role], why=why(language, event.data) or
-                              words.words(language)["state_" + trip.state]), "numbers": ", ".join(event.data.get("numbers") or ())}
+                              words.words(language)["state_" + trip.state]), "numbers": ", ".join(event.data.get("numbers") or ()), "event": event.pk}
 
 
 def waits_for(trip, language):
@@ -117,8 +118,19 @@ def may(viewer, trip):
             "again": asks and trip.state in c.DEAD}
 
 
+def newest(rows):
+    """{trip id: its newest event}: of those that are mailed, so that nobody without a mail address misses a step."""
+    return {one.trip_id: one for one in Event.objects.filter(trip__in=rows, what__in=MAILED).order_by("trip_id", "-pk").distinct("trip_id")}
+
+
+def news(event, viewer, language):
+    """One event in one line. own: done with this login, so it is not news."""
+    return {"pk": event.pk, "day": words.day_short(timezone.localdate(event.at), language), "text": event_line(event, language),
+            "own": event.login == viewer.login}
+
+
 def card(viewer, trip, language):
-    """One trip on the first page."""
+    """One trip on the first page, and on top of its own page."""
     back = sent_back(trip, language)
     text, late = waits_for(trip, language)
     return {"trip": trip, "tag": TAG.get(trip.state, ""), "back": back, "waits": text, "late": late, "may": may(viewer, trip),
@@ -211,7 +223,7 @@ def expense_rows(viewer, trip, found, language):
         people = [row.person_id for row in one.for_rows.all()]
         names = [found.lines[pk].person for pk in people if pk in found.lines]
         rows.append({"one": one, "what": what_words(one, language), "files": files, "lacks": one.give in (c.PHOTO, c.BOTH) and not files,
-                     "paste": one.give in (c.PASTE, c.BOTH), "payer": said_paid(one.payer, viewer, language),
+                     "paste": one.give in (c.PASTE, c.BOTH) and one.paper_at is None, "payer": said_paid(one.payer, viewer, language),
                      "whom": said_for(names[0], viewer, language) if len(people) == 1 and names else words.say(language, "tm_for_n", n=len(people)),
                      "why": why(language, {"reason": one.reason, "text": one.reason_text}),
                      "mine": writes and one.payer_id == viewer.person.pk and one.state != c.ACCEPTED})

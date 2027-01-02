@@ -20,8 +20,10 @@ def send_email(
     bcc=None,
     attachments=None,
     hide_addresses=False,
+    connection=None,
 ):
-    """hide_addresses: the log says how many people get it, not who (travel: private addresses of staff)."""
+    """hide_addresses: the log says how many people get it, not who (travel: private addresses of staff).
+    connection: an open one of Django's, for a caller that has to know which addresses the server refused."""
     context = context or {}
     cc = cc or []
     bcc = bcc or []
@@ -49,7 +51,7 @@ def send_email(
         len(html_content or ""),
     )
     msg = EmailMultiAlternatives(
-        subject, plain_message, settings.DEFAULT_FROM_EMAIL, to_emails, cc=cc, bcc=bcc
+        subject, plain_message, settings.DEFAULT_FROM_EMAIL, to_emails, cc=cc, bcc=bcc, connection=connection
     )
     message_id = make_msgid()
     msg.extra_headers = {"Message-ID": message_id}

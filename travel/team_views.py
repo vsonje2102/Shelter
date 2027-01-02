@@ -42,8 +42,12 @@ def home(request, viewer):
     rows = sorted(access.trips(viewer).filter(access.on_trip(me)).prefetch_related("travellers__person"), key=team_parts.order_of)
     running = [one for one in rows if one.state in c.LIVE]
     finished = [one for one in rows if one.state not in c.LIVE]
+    shown = running + finished[:SHOWN_FINISHED]
+    last, cards = team_parts.newest(shown), []
+    for one in shown:
+        cards.append(dict(team_parts.card(viewer, one, language), news=team_parts.news(last[one.pk], viewer, language) if one.pk in last else None))
     return pages.page(request, viewer, "team/home.html", {
-        "tab": "trips", "cards": [team_parts.card(viewer, one, language) for one in running + finished[:SHOWN_FINISHED]],
+        "tab": "trips", "cards": cards,
         "older": finished[SHOWN_FINISHED:], "questions": team_parts.questions(viewer, language), "last": suggest.last_asked(me)})
 
 
@@ -167,7 +171,7 @@ def trip(request, viewer, key):
         "history": team_parts.history(viewer, one, language), "money_lines": team_parts.money_lines(found, language), "owed": -found.open,
         "asked_why": team_parts.why(language, {"reason": one.reason, "text": one.reason_text}), "shown": shown,
         "running": one.state not in c.REQUEST + c.DEAD,
-        "sizes": any(row.give != c.NOTHING for row in found.expenses)}
+        "sizes": any(row.give != c.NOTHING for row in found.expenses), "seen": one.events.last()}
     context.update(office_parts.context(viewer, one, found))
     return pages.page(request, viewer, "trip.html", context)
 

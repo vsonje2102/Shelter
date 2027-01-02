@@ -177,7 +177,7 @@ class ListTests(OfficeCase):
         lists = self.client.get(reverse("travel:accounts")).context["lists"]
         self.assertEqual({name: {row["trip"].pk for row in rows} for name, rows in lists.items()}, {
             "pay": {made["approved"].pk}, "check": {made["sent"].pk}, "settle": {made["settle"].pk}, "team": {made["change"].pk, made["fix"].pk},
-            "out": {made["open"].pk}, "asked": {made["asked"].pk}, "stuck": set()})
+            "out": {made["open"].pk}, "asked": {made["asked"].pk}, "stuck": set(), "mails": set()})
         page = self.open("accounts")
         self.assertIn("Late", page)
         self.assertIn("The manager answers first.", page)

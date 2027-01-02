@@ -18,7 +18,8 @@ from travel.models import Setup
 from travel.services import expenses, rates, suggest, trips
 from travel.services.refused import Refused
 
-SCRIPT_WORDS = ("tm_sending", "tm_sending_n", "tm_not_sent", "tm_kept_ok", "tm_kept_out", "tm_fixed", "remove", "tm_pdf", "tm_photos_q")
+SCRIPT_WORDS = ("tm_sending", "tm_sending_n", "tm_not_sent", "tm_kept_ok", "tm_kept_out", "tm_fixed", "remove", "tm_pdf", "tm_photos_q", "tm_photos_lost",
+                "tm_take", "tm_one_more")
 SAME = ("head", "amount", "day", "what", "what_text", "mode", "pay", "has_bill", "note")
 
 
@@ -65,7 +66,7 @@ def _form_page(request, viewer, form, refused=None, start="", status=200):
         "days": [day for day in trips.days_between(first, last) if day <= today], "before_last": min(first - trips.ONE, today),
         "before_first": first - trips.ONE * Setup.get().before_days, "people": form.travellers(trip),
         "has_rates": bool(fixed["local"] or fixed["fare"]),
-        "papers": [code for code, _ in c.PAPERS], "gives": (c.PHOTO, c.PASTE, c.BOTH),
+        "papers": [code for code, _ in c.PAPERS],
         "files": [row for row in form.expense.files.filter(removed_at__isnull=True) if row.key in values["keep"]] if editing else [],
         "before": [] if editing else _suggestions(viewer, trip, language), "back": reverse("travel:trip", args=[trip.key]),
         "script_words": dict(team_parts.js_words(language, *SCRIPT_WORDS), **team_parts.calendar_words(language)), "script_data": script_data}, status)
@@ -118,6 +119,16 @@ def _save(request, viewer, form):
         raise
 
 
+def _say_saved(request, one, language):
+    """What to do next with this expense: a photo that is missing, a paper that gets its number."""
+    lacks = one.give in (c.PHOTO, c.BOTH) and not one.files.filter(removed_at__isnull=True).exists()
+    names = ["tm_saved_later"] if lacks else []
+    if one.give in (c.PASTE, c.BOTH):
+        names.append("tm_write_label" if lacks else "tm_saved_paper")
+    for name in names or ["tm_saved_n"]:
+        messages.success(request, words.say(language, name, label=one.label))
+
+
 def _answer(request, viewer, form):
     """Saves what was sent, and answers a script with JSON and everybody else with a page."""
     language = pages.language_of(request, viewer)
@@ -130,7 +141,7 @@ def _answer(request, viewer, form):
         if refused.code == "twin":
             answer["other"] = twin_words(form.trip, refused, viewer, language)
         return JsonResponse(answer, status=409)
-    messages.success(request, words.say(language, "tm_saved_paper" if one.give in (c.PASTE, c.BOTH) else "tm_saved_n", label=one.label))
+    _say_saved(request, one, language)
     address = reverse("travel:trip", args=[form.trip.key])
     return JsonResponse({"ok": True, "key": one.key, "next": address}) if by_script(request) else redirect(address)
 

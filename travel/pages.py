@@ -5,6 +5,7 @@ from django.http import JsonResponse
 from django.shortcuts import render
 
 from travel import words
+from travel.services.addresses import address_of
 from travel.services.refused import Refused
 
 SESSION_LANGUAGE = "travel_language"
@@ -17,9 +18,10 @@ def language_of(request, viewer):
 
 
 def page(request, viewer, template, context=None, status=200):
-    """Renders travel/<template> with w (all words), language, viewer and tab."""
+    """Renders travel/<template> with w (all words), language, viewer and tab. no_mail: mails cannot reach them (base.html says so)."""
     language = language_of(request, viewer)
-    base = {"viewer": viewer, "language": language, "w": words.words(language), "languages": words.LANGUAGES, "tabs": tabs(viewer) if viewer else []}
+    base = {"viewer": viewer, "language": language, "w": words.words(language), "languages": words.LANGUAGES, "tabs": tabs(viewer) if viewer else [],
+            "no_mail": bool(viewer) and not address_of(viewer.person, viewer.user)}
     return render(request, "travel/" + template, dict(base, **(context or {})), status=status)
 
 

@@ -16,6 +16,16 @@ TEXTS = {
                  "a login on the staff list, or ask the site office to give somebody the travel access “Management”.",
                  "याचे उत्तर कोणीही देऊ शकत नाही. या व्यक्तीच्या मॅनेजरचे लॉगिन नाही आणि उत्तर देण्याचा अधिकार इतर कोणाकडे नाही. स्टाफ यादीत मॅनेजर आणि लॉगिन जोडायला "
                  "अप्रेझल ऑफिसला सांगा, किंवा कोणाला तरी प्रवासासाठी “Management” अधिकार द्यायला साइट ऑफिसला सांगा."),
+    "of_list_mails": ("Mails that did not go", "न गेलेले मेल"),
+    "of_mails_words": ("Everybody sees the same under Travel. Tell them yourself if it cannot wait.", "हे सर्वांना “प्रवास” मध्ये दिसते. घाई असल्यास त्यांना तुम्ही स्वतः सांगा."),
+    "of_mail_says": ("What the mail says", "मेलमध्ये काय आहे"), "of_mail_why": ("What happened", "काय झाले"), "of_mail_tries": ("Tried", "किती वेळा पाठवला"),
+    "of_mail_to_nobody": ("Nobody has got it yet.", "अजून कोणालाही मिळाला नाही."), "of_mail_not_to": ("It did not reach {names}.", "हा मेल यांना मिळाला नाही: {names}."),
+    "of_mail_refused": ("The mail id was refused. Ask the data team to correct it.", "मेल आयडी चालत नाही. तो दुरुस्त करायला डेटा टीमला सांगा."),
+    "of_mail_by_itself": ("The system tries again by itself.", "सिस्टीम आपोआप पुन्हा पाठवेल."), "of_mail_given_up": ("The system does not try any more.", "सिस्टीम आता पुन्हा पाठवणार नाही."),
+    "of_mail_again": ("Try again", "पुन्हा पाठवा"), "of_mail_again_done": ("It is being sent again. Look here again in a few minutes.", "मेल पुन्हा पाठवत आहोत. काही मिनिटांनी इथे पुन्हा पाहा."),
+    "of_mail_again_gone": ("This mail has gone, or is being sent right now.", "हा मेल गेला आहे किंवा आत्ताच पाठवला जात आहे."),
+    "of_no_mail_1": ("1 person has no mail id.", "1 व्यक्तीचा मेल आयडी नाही."), "of_no_mail_n": ("{n} people have no mail id.", "{n} जणांचा मेल आयडी नाही."),
+    "of_no_mail_boss": ("The manager has no mail id", "मॅनेजरचा मेल आयडी नाही"), "of_no_mail_tell": ("Tell them yourself. They see it only here under Travel.", "त्यांना स्वतः सांगा. त्यांना हे फक्त “प्रवास” मध्ये दिसते."),
     "of_approved": ("Approved", "मंजूर रक्कम"), "of_to_pay": ("Still to pay", "अजून द्यायचे"), "of_spent": ("Spent", "झालेला खर्च"), "of_left": ("Not checked", "तपासायचे बाकी"),
     "of_to_take": ("Team gives back", "टीमकडून परत घ्यायचे"), "of_to_give": ("Shelter pays", "शेल्टरने द्यायचे"), "of_even": ("Nothing to give or take", "देणे-घेणे नाही"),
     "of_open_for": ("Advance open for", "अ‍ॅडव्हान्स किती दिवस बाकी"), "of_due": ("Expenses due by", "खर्च पाठवण्याची शेवटची तारीख"), "of_late": ("Late", "उशीर झाला"),
@@ -94,6 +104,7 @@ TEXTS = {
     "of_check": ("Check the expenses", "खर्च तपासा"), "of_bills_sum": ("Expenses", "खर्च"), "of_accept": ("Accept", "स्वीकारा"), "of_undo": ("Undo", "पूर्ववत करा"),
     "of_accept_all": ("Accept all that have a bill ({n})", "बिल असलेले सर्व स्वीकारा ({n})"), "of_no_expenses": ("There are no expenses, only DA.", "खर्च नाहीत, फक्त रोजचा भत्ता आहे."),
     "of_paid_by": ("Paid by {name}", "{name} यांनी दिले"), "of_for": ("for", "यांच्यासाठी:"), "of_fixed_rate": ("Fixed rate: {amount}", "ठरलेला दर: {amount}"),
+    "of_original": ("Original comes after printing", "मूळ कागद प्रिंटनंतर येईल"),
     "of_photo_of": ("Bill of {label}", "{label} चे बिल"), "of_bigger": ("Open bigger", "मोठे उघडा"),
     "of_warn_no_photo": ("The photo is missing.", "फोटो नाही."), "of_warn_same_file": ("The same file is also at {where}.", "हीच फाईल {where} इथेही आहे."),
     "of_warn_same_look": ("A photo that looks the same is at {where}.", "असाच दिसणारा फोटो {where} इथे आहे."), "of_warn_double": ("The same type, day and amount is also at {where}.", "हाच प्रकार, दिवस आणि रक्कम {where} इथेही आहे."),
@@ -132,7 +143,7 @@ TEXTS = {
     "of_rule_before_days": ("Days before the trip on which money may be spent", "प्रवासाच्या किती दिवस आधीचा खर्च चालेल?"), "of_why_before_days": ("For tickets and printing. Trips may also be entered so many days late.", "तिकिटे आणि प्रिंटिंगसाठी. प्रवासाची नोंदही इतक्या दिवसांपर्यंत उशिरा करता येते."),
     "of_rule_saturday_works": ("Is Saturday a working day?", "शनिवार कामाचा दिवस आहे का?"), "of_why_saturday_works": ("For the last day on which the expenses are due.", "खर्च पाठवण्याची शेवटची तारीख ठरवण्यासाठी."),
     "of_rule_second_advance": ("May somebody ask for a new advance while an old one is open?", "जुना हिशोब बाकी असताना नवीन अ‍ॅडव्हान्स मागता येईल का?"), "of_why_second_advance": ("With “Yes” the manager and accounts see a warning.", "“हो” असल्यास मॅनेजर आणि अकाउंट्सना सूचना दिसते."),
-    "of_rule_paper_always": ("Does the original of every bill have to come?", "प्रत्येक मूळ बिल यायलाच हवे का?"), "of_why_paper_always": ("With “No”, only papers that are pasted on the report have to come.", "“नाही” असल्यास फक्त रिपोर्टवर चिकटवलेले कागद यायला हवेत."),
+    "of_rule_paper_always": ("Does the original of every bill have to come?", "प्रत्येक मूळ बिल यायलाच हवे का?"), "of_why_paper_always": ("With “No”, only the papers that the team wants to attach have to come.", "“नाही” असल्यास टीमने जोडणार असे सांगितलेलेच कागद यायला हवेत."),
     "of_rule_home": ("Where do trips usually start?", "प्रवास सहसा कुठून सुरू होतो?"), "of_why_home": ("Write it as it stands under Cities.", "“शहरे” मध्ये आहे तसेच लिहा."),
     "of_rule_accounts_email": ("One mail address for accounts", "अकाउंट्ससाठी एक मेल पत्ता"), "of_why_accounts_email": ("Empty: everybody in accounts gets the mails.", "रिकामे ठेवल्यास अकाउंट्समधील सर्वांना मेल जातात."),
     "of_rule_work_domain": ("Ending of Shelter's own mail addresses", "शेल्टरच्या मेल पत्त्याचा शेवटचा भाग"), "of_why_work_domain": ("Other addresses are private: those people get a copy of their own, and nobody sees the address.", "इतर पत्ते खाजगी आहेत: त्यांना वेगळी प्रत जाते आणि पत्ता कोणाला दिसत नाही."),
@@ -175,6 +186,11 @@ TEXTS = {
     "of_add_work": ("Add work", "काम जोडा"), "of_no_works": ("No work yet. Until then the team writes what a trip is for.", "अजून कामे नाहीत. तोपर्यंत टीम प्रवासाचे कारण लिहिते."),
     "of_works_words": ("The team picks the work by its name. Project and donor are for the reports.", "टीम कामाचे नाव निवडते. प्रकल्प आणि देणगीदार रिपोर्टसाठी आहेत."), "of_project": ("Project", "प्रकल्प"), "of_donor": ("Donor", "देणगीदार"),
     "of_people_words": ("This is only for reading. The staff list and the logins are kept by the appraisal office.", "हे फक्त पाहण्यासाठी आहे. स्टाफ यादी आणि लॉगिन अप्रेझल ऑफिस सांभाळते."), "of_people_link": ("Open the staff list", "स्टाफ यादी उघडा"),
+    "of_mail": ("Mail id", "मेल आयडी"), "of_mail_login": ("from the login", "लॉगिनमधून"), "of_mail_staff": ("from the staff list", "स्टाफ यादीतून"),
+    "of_mail_missing": ("missing", "नाही"), "of_mail_bad": ("not valid", "चुकीचा आहे"), "of_mail_all": ("Everybody", "सर्वजण"), "of_mail_only_none": ("Only without a mail id", "फक्त मेल आयडी नसलेले"),
+    "of_mail_none_missing": ("Everybody has a mail id.", "सर्वांचा मेल आयडी आहे."),
+    "of_mail_words": ("The data team adds or corrects a mail id on the login. Only where the login has none, the one on the staff list is used.",
+                      "मेल आयडी डेटा टीम लॉगिनमध्ये जोडते किंवा दुरुस्त करते. लॉगिनमध्ये नसेल तरच स्टाफ यादीतला वापरला जातो."),
     "of_people_stuck": ("Nobody can answer requests of these people. Ask the appraisal office to set a manager with a login, or the site office to give somebody the travel access “Management”.",
                         "या व्यक्तींच्या विनंतीला कोणीही उत्तर देऊ शकत नाही. लॉगिन असलेले मॅनेजर जोडायला अप्रेझल ऑफिसला सांगा, किंवा कोणाला तरी “Management” अधिकार द्यायला साइट ऑफिसला सांगा."),
     "of_no_login_n": ("Without a login: {n}. They cannot open Travel.", "लॉगिन नसलेले: {n}. ते प्रवास उघडू शकत नाहीत."), "of_no_answerer": ("nobody can answer", "उत्तर देणारे नाही"), "of_rate_in": ("Show the DA for this city", "या शहराचा भत्ता (DA) दाखवा"),
@@ -257,12 +273,14 @@ TEXTS = {
         "People and logins\n"
         "There is one staff list for the appraisal and for travel. The appraisal office keeps it.\n"
         "Everybody signs in with their Shelter username and password.\n"
-        "Settings, People shows who has no login and whose requests nobody can answer.\n"
+        "Settings, People shows who has no login, who has no mail id and whose requests nobody can answer.\n"
+        "Who has no mail id gets no mails and sees every step only under Travel. The data team adds the mail id.\n"
         "An accounts login has to be tied to a name on the staff list. Otherwise it can only read.",
         "माणसे आणि लॉगिन\n"
         "अप्रेझल आणि प्रवास या दोन्हींसाठी एकच स्टाफ यादी आहे. ती अप्रेझल ऑफिस सांभाळते.\n"
         "प्रत्येकजण स्वतःच्या Shelter युजरनेम आणि पासवर्डने साइन इन करतो.\n"
-        "“सेटिंग्ज” मधील “माणसे” या पानावर कोणाचे लॉगिन नाही आणि कोणाच्या विनंतीला उत्तर देणारे नाही ते दिसते.\n"
+        "“सेटिंग्ज” मधील “माणसे” या पानावर कोणाचे लॉगिन नाही, कोणाचा मेल आयडी नाही आणि कोणाच्या विनंतीला उत्तर देणारे नाही ते दिसते.\n"
+        "मेल आयडी नसेल तर मेल जात नाहीत आणि प्रत्येक टप्पा फक्त “प्रवास” मध्ये दिसतो. मेल आयडी डेटा टीम जोडते.\n"
         "अकाउंट्सचे लॉगिन स्टाफ यादीतील नावाशी जोडलेले असावे. नाहीतर फक्त पाहता येते."),
     "of_guide_wrong": (
         "When something goes wrong\n"

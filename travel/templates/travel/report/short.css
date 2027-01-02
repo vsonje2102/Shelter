@@ -1,0 +1,52 @@
+
+/* The short report: the same tables and bills in less room. No text under 8 pt. */
+@page { margin: 13mm 0 10mm;
+  @top-left { height: 8.5mm; margin-bottom: 4.5mm; font-size: 9pt; } @top-center { height: 8.5mm; margin-bottom: 4.5mm; font-size: 9pt; } @top-right { height: 8.5mm; margin-bottom: 4.5mm; } }
+@page :first { margin-top: 0; }
+html { font-size: 8.8pt; line-height: 1.3; }
+.new { page-break-before: auto; break-before: auto; }
+h2, h2.first { margin: 4.2mm 0 1.5mm; padding-left: 1.8mm; font-size: 10.5pt; }
+td, th { padding: .85mm 1.7mm; }
+.close { font-size: 8.8pt; }
+.close td, .close th { padding-left: 1.7mm; padding-right: 1.7mm; }
+.x-no { width: 6%; } .x-day { width: 7.5%; } .x-type { width: 11.5%; } .x-by { width: 12%; } .x-whom { width: 10%; } .x-bill { width: 8.5%; } .x-sum { width: 11.5%; }
+.note { font-size: 8pt; }
+.below { margin-top: 1.2mm; }
+.hero { border-bottom-width: 1.2mm; }
+.hero td { padding: 3.4mm 8mm 3mm; }
+.hero h1 { margin-bottom: .6mm; font-size: 14pt; }
+.hero p { display: inline; margin-right: 4mm; font-size: 9.5pt; }
+.hero img { width: 27mm; }
+.mark { margin-top: 3mm; padding: 1.4mm 3mm; }
+.mark b { font-size: 10.5pt; }
+.figures { margin: 3.5mm 0; }
+.figures .gap { width: 3mm; }
+.figures .balance { width: 36%; }
+.figure { height: auto; padding: 0; line-height: 1.2; table-layout: auto; }
+.figure td { height: 10mm; padding: 0 2.2mm; vertical-align: middle; }
+.figure .n { width: 1%; padding-left: 0; }
+.figure b { margin: 0; font-size: 13pt; line-height: 1.1; }
+.figure.yellow { background: #ECECEC linear-gradient(to bottom, #F5C518 .8mm, #ECECEC .8mm) no-repeat; }
+.figure.blue { padding: 0; border-width: 1mm; }
+.figure.blue td { height: 9.3mm; }
+.beside { border: 0; }
+.beside > tbody > tr > td, .beside > tr > td { padding: 0; border: 0; vertical-align: top; }
+.beside .gap { width: 4mm; }
+.sums { width: 100%; margin: 1.6mm 0 0; table-layout: auto; }
+.sums b { float: right; margin-left: 2mm; }
+.sums .end { background: #ECECEC; color: #2f2f2f; font-weight: bold; }
+.sign { margin-top: 2.5mm; }
+.sign .room { height: 12mm; }
+.sign .who { padding: .7mm 2mm; font-size: 8.8pt; }
+.tag, .no-tag { padding: 0 1mm; border-width: .3mm; }
+.tick { text-align: center; }
+.tick .box { display: inline-block; width: 3.6mm; height: 3.6mm; border: .4mm solid #2f2f2f; background: #fff; vertical-align: middle; }
+
+/* Rows of bills: layout.strips gives the height of each and the place of its cards. */
+.strip { position: relative; margin-bottom: {{ gap }}mm; page-break-inside: avoid; break-inside: avoid; }
+.l, .narrow .l { padding: 1mm 1.6mm 0; font-size: 8.3pt; line-height: 1.3; }
+.nobill .l { padding-left: 2.4mm; }
+.l b { font-size: 9pt; }
+.num { padding: 0 1.1mm; margin-right: .8mm; }
+.caption { display: inline; }
+.line { padding: 1.1mm 1.6mm 0; }

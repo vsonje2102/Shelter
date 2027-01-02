@@ -2,6 +2,7 @@
 
 import re
 
+from django.contrib import messages
 from django.db import transaction
 from django.db.models import Count, Q
 from django.http import Http404, HttpResponseRedirect, JsonResponse
@@ -10,10 +11,10 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
-from travel import access, office_parts, pages
+from travel import access, office_parts, pages, words, words_events
 from travel import constants as c
 from travel.models import Away, Event, Extra, Person, Trip
-from travel.services import expenses, settling, trips, typed
+from travel.services import addresses, expenses, mail, settling, trips, typed
 from travel.services.history import note
 from travel.services.money import totals
 from travel.services.refused import Refused
@@ -129,9 +130,31 @@ def accounts(request, viewer):
     for row in _unanswered(rows, viewer):
         lists["stuck" if row["stuck"] else "asked"].append(row)
     lists["out"].sort(key=lambda row: row["due"])
+    lists["mails"] = mails_not_sent(pages.language_of(request, viewer))
     return pages.page(request, viewer, "office/accounts.html", dict(
         found_by(request, rows), tab="accounts", today=today, lists=lists, pay_sum=sum((row["found"].to_pay for row in lists["pay"]), c.ZERO),
-        parts=[(name, len(lists[name])) for name in ("pay", "check", "settle", "out", "team", "asked")]))
+        parts=[(name, len(lists[name])) for name in ("pay", "check", "settle", "out", "team", "asked") + (("mails",) if lists["mails"] else ())],
+        without_mail=addresses.without_one()))
+
+
+def mails_not_sent(language):
+    """What accounts should know about mails that somebody did not get: the trip, what the mail says, whom it did not reach and why."""
+    rows = list(mail.not_sent())
+    names = mail.names_of({who for row in rows for who in row.left}, words.say(language, "role_accounts")) if rows else {}
+    return [{"row": row, "trip": row.trip, "day": timezone.localdate(row.created_on), "line": words_events.line(row.event, language),
+             "who": [names.get(who, "?") for who in row.left], "refused": "refused" in row.left.values(), "given_up": row.tries - row.again_from >= mail.MOST_TRIES} for row in rows]
+
+
+@access.accounts_page
+@require_POST
+def mail_again(request, viewer, pk):
+    """Try again, pressed by accounts. Whoever has the mail already does not get it a second time."""
+    language = pages.language_of(request, viewer)
+    if viewer.person is None:
+        messages.error(request, words.say(language, "of_note_no_person"))
+    else:
+        messages.success(request, words.say(language, "of_mail_again_done" if mail.try_again(typed.number(pk)) else "of_mail_again_gone"))
+    return redirect(reverse("travel:accounts") + "#mails")
 
 
 def _out(trip, found, today):
@@ -148,8 +171,10 @@ def _unanswered(rows, viewer):
     asked += [(extra.trip, extra, extra.asked_at) for extra in extras]
     for trip, extra, since in sorted(asked, key=lambda one: one[2]):
         names, stuck = office_parts.who_can_answer(trip, since, viewer.tree)
+        people, management = access.answerers(trip, since, viewer.tree)
         closes = None if extra else timezone.localdate(trips.closes_at(trip))
-        yield {"trip": trip, "extra": extra, "since": timezone.localdate(since), "closes": closes, "who": names, "stuck": stuck}
+        yield {"trip": trip, "extra": extra, "since": timezone.localdate(since), "closes": closes, "who": names, "stuck": stuck,
+               "no_mail": not stuck and not mail.reaches(people, management)}
 
 
 # ---------------------------------------------------------------- acts on a trip

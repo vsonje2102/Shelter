@@ -1,10 +1,13 @@
 {% for family, weight, source in fonts %}@font-face { font-family: "{{ family }}"; font-weight: {{ weight }}; src: url("{{ source|safe }}"); }
 {% endfor %}
-/* Grey leads, light blue and yellow stand beside it. #8FB8EE is the one blue: no white text on it.
+/* Grey leads, light blue and yellow stand beside it. #8FB8EE is the blue of lines, #CFE1F9 the same one
+   lighter, behind text: no white text on them.
+   Many print or copy this in black and white. So every line is at least as dark as #6b6f73 and every ground with dark text at least as
+   light as the blue, or a copier turns it to nothing or to black; and nothing is said by a colour alone: words, a border or a thick line too.
    Sizes in mm and plain tables, so that the PDF service and a browser draw the same. */
 @page { size: A4; margin: 16mm 0 11mm; font-family: Latin, Devanagari, sans-serif; color: #545454;
   @top-left { content: "Travel settlement  |  {{ trip.number }}"; box-sizing: border-box; width: 81mm; height: 11mm; margin: 0 -1mm 5mm 0; padding-left: 8mm; background: #545454; color: #fff; font-size: 9.5pt; font-weight: bold; text-align: left; vertical-align: middle; }
-  @top-center { content: "{{ mark }}"; box-sizing: border-box; width: 50mm; height: 11mm; margin: 0 0 5mm; background: {% if mark %}#F5C518{% else %}#545454{% endif %}; color: #2f2f2f; font-size: 10pt; font-weight: bold; text-align: center; vertical-align: middle; }
+  @top-center { content: "{{ mark }}"; box-sizing: border-box; width: 50mm; height: 11mm; margin: 0 0 5mm; background: {% if mark %}#FFE88A{% else %}#545454{% endif %}; color: #2f2f2f; font-size: 10pt; font-weight: bold; text-align: center; vertical-align: middle; }
   @top-right { content: "Shelter Associates"; box-sizing: border-box; width: 81mm; height: 11mm; margin: 0 0 5mm -1mm; padding-right: 8mm; background: #545454; color: #fff; font-size: 9pt; text-align: right; vertical-align: middle; }
   @bottom-left { content: "Made on {{ made }}"; padding: 2mm 0 0 8mm; font-size: 8pt; text-align: left; vertical-align: top; }
   @bottom-right { content: "Page " counter(page) " of " counter(pages); padding: 2mm 8mm 0 0; font-size: 8pt; text-align: right; vertical-align: top; } }
@@ -20,11 +23,11 @@ b, h1, h2 { color: #2f2f2f; }
 .whole { page-break-inside: avoid; break-inside: avoid; }
 h2 { margin: 9mm 0 3.2mm; padding-left: 2.4mm; border-left: 1.2mm solid #F5C518; font-size: 13.5pt; line-height: 1.2; page-break-after: avoid; break-after: avoid; }
 h2.first { margin-top: 0; }
-.soft { color: #5f5f5f; }
+.soft { color: #4f4f4f; }
 .below { margin-top: 3mm; }
 
 table { width: 100%; border-collapse: collapse; table-layout: fixed; border: .55mm solid #545454; }
-td, th { padding: 2.5mm 3mm; border: .25mm solid #8f9498; text-align: left; vertical-align: middle; overflow-wrap: break-word; overflow-wrap: anywhere; }
+td, th { padding: 2.5mm 3mm; border: .25mm solid #6b6f73; text-align: left; vertical-align: middle; overflow-wrap: break-word; overflow-wrap: anywhere; }
 th { background: #545454; color: #fff; font-weight: bold; }
 thead { display: table-header-group; }
 tr { page-break-inside: avoid; break-inside: avoid; }
@@ -34,9 +37,10 @@ td.n, .amount { white-space: nowrap; }
 .close { font-size: 10pt; }
 .close td, .close th { padding-left: 2mm; padding-right: 2mm; }
 .nw { white-space: nowrap; }
+.x-no { width: 6.5%; } .x-day { width: 9%; } .x-type { width: 13%; } .x-by { width: 13%; } .x-whom { width: 11%; } .x-bill { width: 10.5%; } .x-sum { width: 13.5%; }
 .total td { border-top: .45mm solid #545454; background: #ECECEC; color: #2f2f2f; font-weight: bold; }
 .stay { page-break-before: avoid; break-before: avoid; }
-.note { font-size: 9pt; color: #5f5f5f; }
+.note { font-size: 9pt; color: #4f4f4f; }
 
 .hero { border: 0; border-bottom: 2mm solid #F5C518; background: #545454; color: #fff; }
 .hero td { border: 0; padding: 8mm 8mm 7mm; vertical-align: top; }
@@ -45,57 +49,61 @@ td.n, .amount { white-space: nowrap; }
 .hero .number { color: #F5C518; font-weight: bold; }
 .hero .logo { width: 58mm; padding-left: 0; text-align: right; }
 .hero img { width: 42mm; }
-.mark { margin-top: 6mm; padding: 3mm 4mm; border: .6mm solid #545454; background: #F5C518; color: #2f2f2f; }
+.mark { margin-top: 6mm; padding: 3mm 4mm; border: .6mm solid #545454; background: #FFE88A; color: #2f2f2f; }
 .mark b { font-size: 13pt; }
 .figures { margin: 8mm 0; border: 0; }
 .figures td { border: 0; padding: 0; vertical-align: top; }
 .figures .gap { width: 5mm; }
-.figure { height: 27mm; padding: 4.5mm 5mm 0; border: .4mm solid #545454; border-top-width: 1.4mm; background: #ECECEC; line-height: 1.3; }
+.figure { height: 27mm; padding: 4.5mm 5mm 0; border: .4mm solid #545454; background: #ECECEC; line-height: 1.3; }
 .figure b { display: block; margin-top: 1mm; font-size: 21pt; line-height: 1.25; }
-.figure.yellow { border-top-color: #F5C518; }
-.figure.blue { background: #8FB8EE; color: #2f2f2f; }
+.figure.yellow { background: #ECECEC linear-gradient(to bottom, #F5C518 1.2mm, #ECECEC 1.2mm) no-repeat; }
+.figure.blue { padding: 3.7mm 4.2mm 0; border: 1.2mm solid #2f2f2f; background: #CFE1F9; color: #2f2f2f; }
 .facts td { width: 32%; color: #2f2f2f; font-weight: bold; }
 .facts td.name { width: 18%; background: #f5f5f5; color: #4a4a4a; font-weight: normal; }
 
 .nobill td { background: #FDF4D1; }
-.tag { padding: .3mm 1.6mm; background: #F5C518; color: #2f2f2f; font-weight: bold; white-space: nowrap; }
-.no-tag { padding: .2mm 1.4mm; border: .3mm solid #545454; color: #545454; font-weight: bold; white-space: nowrap; }
-.refused td { color: #6b6b6b; }
-.refused .struck { text-decoration: line-through; }
+.nobill td:first-child { background: #FDF4D1 linear-gradient(to right, #2f2f2f 1.3mm, #FDF4D1 1.3mm) no-repeat; }
+.tag { padding: .1mm 1.3mm; border: .35mm solid #2f2f2f; background: #FFE88A; color: #2f2f2f; font-weight: bold; white-space: nowrap; }
+.no-tag { padding: .1mm 1.3mm; border: .35mm solid #2f2f2f; background: #fff; color: #2f2f2f; font-weight: bold; white-space: nowrap; }
+.struck { text-decoration: line-through; }
 .sums { width: 62%; margin: 6mm 0 0 38%; }
 .sign { margin-top: 9mm; border: 0; }
 .sign td { border: 0; padding: 0; }
 .sign .gap { width: 6mm; }
 .sign .room { height: 20mm; border: .45mm solid #545454; border-bottom: 0; }
-.sign .who { padding: 1.4mm 3mm; border: .45mm solid #545454; border-top: .25mm solid #8f9498; background: #ECECEC; font-size: 10pt; }
+.sign .who { padding: 1.4mm 3mm; border: .45mm solid #545454; border-top: .25mm solid #6b6f73; background: #ECECEC; font-size: 10pt; }
 
 /* Pages of bills: everything has its place from layout.py. */
 .page { position: relative; height: {{ page_high }}mm; overflow: hidden; page-break-before: always; break-before: page; page-break-inside: avoid; break-inside: avoid; }
 .head { position: absolute; left: 8mm; top: 0; width: 194mm; height: {{ head_high }}mm; overflow: hidden; }
-.c { position: absolute; overflow: hidden; border: .3mm solid #a9adb2; background: #f6f6f6; }
+.c { position: absolute; overflow: hidden; border: .3mm solid #6b6f73; background: #f6f6f6; }
 .l { height: {{ label_high }}mm; padding: 1.9mm 2.2mm 0; overflow: hidden; background: #ECECEC; font-size: 9.6pt; line-height: 1.35; white-space: nowrap; }
 .narrow .l { padding-top: 1.3mm; line-height: 1.24; }
 .l b { font-size: 11.5pt; }
 .num { padding: 0 1.8mm; margin-right: 1mm; background: #545454; color: #fff; }
-.photo.nobill { border-color: #F5C518; }
-.nobill .l { background: #FDF4D1; }
+.nobill .l { padding-left: 3mm; background: #FDF4D1 linear-gradient(to right, #2f2f2f 1.3mm, #FDF4D1 1.3mm) no-repeat; }
 .caption { display: block; overflow: hidden; text-overflow: ellipsis; }
 .c img { position: absolute; display: block; }
 .gone { padding: 4mm 2.2mm; }
-.paste { border: {{ border }}mm dashed #8FB8EE; background: #fff; }
-.paste .l { background: #8FB8EE; color: #2f2f2f; }
+.paste { border: {{ border }}mm solid #8FB8EE; background: #fff; }
+.paste .l { border-bottom: .3mm solid #3d3d3d; background: #CFE1F9; color: #2f2f2f; }
+.paste.nobill .l { background: #CFE1F9 linear-gradient(to right, #2f2f2f 1.3mm, #CFE1F9 1.3mm) no-repeat; }
+/* The dark dashes inside the blue line: blue alone is not seen on a copy. */
+.cut { position: absolute; left: 0; top: 0; right: 0; bottom: 0; border: .3mm dashed #3d3d3d; }
 .paste .num, .glue .num { background: #fff; color: #2f2f2f; }
 .under { position: absolute; left: 0; right: 0; bottom: 3mm; font-size: 10pt; color: #545454; text-align: center; }
 .line { padding: 2.4mm 2.5mm 0; }
 .line .num { font-weight: bold; }
-.line.nothing, .line.photo { border-color: #F5C518; background: #FDF4D1; }
-.line.pdf { border-color: #545454; background: #ECECEC; }
-.line.bigger { padding-top: 4.5mm; border: {{ border }}mm dashed #8FB8EE; background: #fff; }
-.line.bigger .num { background: #8FB8EE; color: #2f2f2f; }
+.line.nothing, .line.photo { background: #FDF4D1; }
+.line.pdf { background: #ECECEC; }
+.line.nobill { border-left: 1.3mm solid #2f2f2f; }
+.line.bigger { padding-top: 4.5mm; border: .3mm dashed #3d3d3d; background: #fff; }
+.line.bigger.nobill { border-left: 1.3mm solid #2f2f2f; }
+.line.bigger .num { background: #CFE1F9; color: #2f2f2f; }
 
 /* A sheet of its own for a paper as large as a page. */
 .sheet { page: sheet; position: relative; height: 296mm; overflow: hidden; page-break-before: always; break-before: page; }
-.sheet .box { position: absolute; left: 4mm; top: 4mm; width: 202mm; height: 288mm; border: {{ border }}mm dashed #8FB8EE; }
-.glue { height: 20mm; padding: 2.4mm 4mm; overflow: hidden; background: #8FB8EE; color: #2f2f2f; line-height: 1.35; }
+.sheet .box { position: absolute; left: 4mm; top: 4mm; width: 202mm; height: 288mm; border: {{ border }}mm solid #8FB8EE; }
+.glue { height: 20mm; border-bottom: .3mm solid #3d3d3d; padding: 2.4mm 4mm; overflow: hidden; background: #CFE1F9; color: #2f2f2f; line-height: 1.35; }
 .glue b { font-size: 13pt; }
 .sheet .middle { position: absolute; left: 20mm; right: 20mm; top: 120mm; font-size: 12pt; color: #545454; text-align: center; }

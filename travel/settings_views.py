@@ -3,6 +3,7 @@
 from functools import wraps
 
 from django.contrib import messages
+from django.contrib.auth.models import User
 from django.db import transaction
 from django.db.models import Count, Q
 from django.http import Http404
@@ -15,7 +16,7 @@ from appraisal.services import excel
 from travel import access, office_views, pages, words
 from travel import constants as c
 from travel.models import Away, Event, Person, Place, Rate, Setup, Trip, Work
-from travel.services import rates, rates_excel, typed
+from travel.services import addresses, rates, rates_excel, typed
 from travel.services.history import note
 from travel.services.refused import Refused
 
@@ -77,7 +78,7 @@ def save_rules(request, viewer, setup):
         setattr(setup, name, bool(request.POST.get(name)))
     for name, most in TEXTS:
         setattr(setup, name, rates_excel.one_line(request.POST.get(name), most, ""))
-    if setup.accounts_email and ("@" not in setup.accounts_email or " " in setup.accounts_email):
+    if setup.accounts_email and not addresses.usable(setup.accounts_email):
         raise Refused("of_email")
     setup.work_domain = setup.work_domain.lower().lstrip("@")
     setup.save()
@@ -280,7 +281,8 @@ def join(viewer, old, into):
 
 @settings_page
 def people(request, viewer):
-    """Who has a login, a manager and a rate. The staff list itself is kept by the appraisal office."""
+    """Who has a login, a manager, a mail id and a rate. The staff list itself is kept by the appraisal office. Of a mail id only
+    where it stands is shown, because many are private."""
     if request.method == "POST":
         pages.act(request, viewer, lambda: change_away(request, viewer), "saved")
         return redirect("travel:office_people")
@@ -291,14 +293,17 @@ def people(request, viewer):
     away = {}
     for row in Away.objects.filter(last__gte=today).order_by("first"):
         away.setdefault(row.person_id, []).append(row)
-    rows = []
+    users, rows = {user.pk: user for user in User.objects.filter(appraisal_person__is_active=True).only("email")}, []
     for person in sorted((one for one in tree.people.values() if one.is_active), key=lambda one: one.name.lower()):
         seniors = [one for one in tree.active_above(person.pk) if one.pk not in closed]
         rows.append({"person": person, "boss": tree.people.get(person.boss_id), "login": person.pk not in closed, "away": away.get(person.pk, ()),
                      "stuck": not seniors and not any(one.pk != person.pk for one in managing), "by_management": not seniors,
+                     "mail": addresses.found(person, users.get(person.user_id))[1],
                      "rate": rate_of(person) if rate_of else None})
+    only, no_mail = request.GET.get("mail") == "none", [row for row in rows if row["mail"] in (addresses.MISSING, addresses.BAD)]
     return show(request, viewer, "people.html", {
-        "rows": rows, "stuck": [row["person"].name for row in rows if row["stuck"]], "no_login": sum(not row["login"] for row in rows),
+        "rows": no_mail if only else rows, "only_no_mail": only, "without_mail": len(no_mail), "all": len(rows),
+        "stuck": [row["person"].name for row in rows if row["stuck"]], "no_login": sum(not row["login"] for row in rows),
         "places": Place.objects.filter(is_active=True), "place": place,
         "managers": [row["person"] for row in rows if any(one.is_active for one in tree.reports[row["person"].pk])]})
 

@@ -6,7 +6,7 @@ from django.urls import reverse
 
 from appraisal.constants import ENGLISH, MARATHI
 from appraisal.models import Person
-from travel import access
+from travel import access, words
 from travel import constants as c
 from travel.models import Event, Handover, Money, Place, Rate, Setup, Trip, Work
 from travel.services import expenses, settling, trips
@@ -108,6 +108,13 @@ class EveryPage(Pages):
             self.assertFalse(any(page.context["may"].values()), key)
             self.assertNotContains(page, self.at("expense_add", trip.key))
 
+    def test_a_manager_reads_how_it_was_counted_before_the_answer(self):
+        trip = self.request()
+        self.sign_in("deepak")
+        page = self.open("trip", trip.key).content.decode()
+        self.assertEqual(page.count("How it was counted"), 1)
+        self.assertLess(page.index("How it was counted"), page.index('value="approve"'))
+
     def test_only_accounts_and_management_read_logins_in_the_history(self):
         trip = self.full_trip()
         for key, sees in (("kavya", False), ("deepak", False), ("gauri", True), ("asha", True)):
@@ -132,8 +139,6 @@ class Home(Pages):
         self.assertEqual(page.context["cards"][0]["waits"], "Send the expenses by {}.".format(self.day(trips.due_day(trip))))
 
     def day(self, value):
-        from travel import words
-
         return words.day_long(value)
 
     def test_when_a_request_closes_by_itself_is_said(self):
@@ -144,6 +149,24 @@ class Home(Pages):
     def test_what_is_left_to_settle_is_said(self):
         self.checked(amount=5000, others=(), days=2)
         self.assertEqual(self.open("home").context["cards"][0]["waits"], "To give back: ₹2,700")
+
+    def test_each_trip_says_its_newest_step_with_the_day(self):
+        trip = self.paid(others=(), days=3)
+        self.spend(trip, amount=90)
+        page = self.open("home")
+        news = page.context["cards"][0]["news"]
+        event = trip.events.get(what="paid")
+        self.assertEqual((news["pk"], news["day"], news["own"]), (event.pk, words.day_short(self.today), False), "an expense is no step")
+        self.assertIn("{}: Accounts paid ₹16,000".format(news["day"]), self.read(page))
+        self.assertContains(page, 'data-event="{}"'.format(event.pk))
+        self.sent(trip)
+        self.assertNotContains(self.open("home"), "data-event", msg_prefix="what was done with this login is no news")
+        self.assertContains(self.open("trip", trip.key), 'id="tm-seen" hidden data-trip="{}"'.format(trip.key))
+
+    def test_why_it_came_back_is_said_once(self):
+        trip = self.request()
+        trips.ask_change(self.as_("deepak"), trip, trip.version, "dates")
+        self.assertEqual(self.read(self.open("home")).count("Dates are wrong"), 1)
 
     def test_why_it_came_back_is_said_by_role(self):
         trip = self.request()
@@ -473,7 +496,7 @@ class Writing(Pages):
         both = [self.people[key].pk for key in ("kavya", "rohit")]
         return dict({"person": self.people["kavya"].pk, "sent_id": "phone-1", "head": "local", "what": "to_work", "amount": "१८०",
                      "day": str(self.trip.start), "people": both, "pay": "upi",
-                     "has_bill": "yes", "give": "photo", "photos": [photo()]}, **more)
+                     "has_bill": "yes", "given": "now", "original": "no", "photos": [photo()]}, **more)
 
     def one(self):
         return self.trip.expenses.get(removed_at__isnull=True)
@@ -492,15 +515,48 @@ class Writing(Pages):
         self.assertEqual(second.json(), first.json())
         self.assertEqual(self.one().files.count(), 1)
 
-    def test_a_pasted_paper_gets_its_number_to_write_on(self):
-        answer = self.client.post(self.address, self.form(give="paste", paper="full"))
+    def test_a_paper_gets_its_number_to_write_on(self):
+        answer = self.client.post(self.address, self.form(given="paper", paper="full"))
         self.assertIn("Write B1 on the paper", self.said(answer))
         one = self.one()
         self.assertEqual((one.paper, one.files.count()), (c.FULL, 0))
 
     def test_the_size_of_the_paper_is_guessed_where_nobody_picked_one(self):
-        self.client.post(self.address, self.form(give="paste"))
+        self.client.post(self.address, self.form(given="paper"))
         self.assertEqual(self.one().paper, c.PAPER_GUESS[c.LOCAL])
+
+    def test_the_original_after_printing_comes_on_top_of_the_photo(self):
+        answer = self.client.post(self.address, self.form(original="yes", paper="half"))
+        self.assertIn("Write B1 on the paper", self.said(answer))
+        one = self.one()
+        self.assertEqual((one.give, one.paper, one.files.count()), (c.BOTH, c.HALF, 1))
+        page = self.read(self.open("trip", self.trip.key))
+        self.assertIn("Original comes after printing", page)
+        self.assertIn("Sign it and attach the original papers behind it", page)
+        self.sent(self.trip)
+        settling.paper_came(self.as_("gauri"), one, self.today)
+        self.assertNotIn("Original comes after printing", self.read(self.open("trip", self.trip.key)))
+
+    def test_the_photo_may_come_later_and_sending_the_trip_asks_for_it(self):
+        answer = self.client.post(self.address, self.form(given="later", photos=[]))
+        self.assertIn("Saved as B1. The photo is missing.", self.said(answer))
+        one = self.one()
+        self.assertEqual((one.give, one.paper, [row.label for row in expenses.missing(self.trip)]), (c.PHOTO, "", ["B1"]))
+        self.assertContains(self.open("trip", self.trip.key), "Photo is missing")
+        self.assertContains(self.open("send", self.trip.key), "I will only give the original paper")
+        page = self.open("expense", one.key, step="photos").content.decode()
+        self.assertRegex(page, r'name="given" value="later" checked')
+        self.assertRegex(page, r'id="tm-way-out" open')
+        self.client.post(self.at("expense", one.key), self.form(version=one.version, sent_id=one.sent_id))
+        self.assertEqual(expenses.missing(self.trip), [])
+
+    def test_the_plain_form_has_all_fields_below_each_other(self):
+        page = self.open("expense_add", self.trip.key).content.decode()
+        places = [page.index(text) for text in ('name="has_bill"', 'name="proof"', 'name="photos"', 'name="given" value="now" checked',
+                                                'name="given" value="later"', 'name="given" value="paper"',
+                                                'name="original" value="no" checked', 'name="paper"')]
+        self.assertEqual(places, sorted(places))
+        self.assertNotIn('name="give"', page)
 
     def test_the_same_one_twice_is_asked_about(self):
         self.spend(self.trip, by="rohit", amount=180, what="to_work")

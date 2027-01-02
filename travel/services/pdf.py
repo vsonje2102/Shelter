@@ -11,13 +11,13 @@ from travel.services import trip_report
 NotMade = pdf.NotMade
 
 
-def file_name(trip):
-    return "Trip report {}.pdf".format(trip.number)
+def file_name(trip, short=False):
+    return "Trip report {}{}.pdf".format(trip.number, ", short" if short else "")
 
 
-def download(trip):
+def download(trip, short=False):
     """The answer with the PDF, or NotMade. Nothing is kept here either: every download makes the report afresh."""
-    response = HttpResponse(pdf.made(trip_report.html(trip), PdfToEmpty), content_type="application/pdf")
-    response["Content-Disposition"] = 'attachment; filename="{}"'.format(file_name(trip))
+    response = HttpResponse(pdf.made(trip_report.html(trip, short), PdfToEmpty), content_type="application/pdf")
+    response["Content-Disposition"] = 'attachment; filename="{}"'.format(file_name(trip, short))
     response["X-Content-Type-Options"] = "nosniff"
     return response

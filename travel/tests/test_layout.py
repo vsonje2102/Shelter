@@ -12,17 +12,22 @@ SHAPES = ((3000, 4000), (4000, 3000), (720, 1600), (560, 2000), (500, 3400), (16
           (400, 1500), (10, 10), (1, 1), (250, 5000), (120, 5000), (5000, 100), (5000, 20), (20, 5000), (8000, 6000))
 
 
-def photos(bill, wide, high, size=None):
-    return [layout.photo(bill, wide, bottom - top, size, part=part) for part, (top, bottom) in enumerate(layout.parts(wide, high))]
+def photos(bill, wide, high, size=None, look=layout.FULL):
+    top, bottom = layout.parts(wide, high)[0]
+    whole = wide / (bottom - top)
+    return [layout.photo(bill, wide, bottom - top, size, part=part, look=look, whole=whole) for part, (top, bottom) in enumerate(layout.parts(wide, high, look))]
 
 
-def mixed(chance, count, most=3):
-    """Cards of so many bills, as an expense can have them."""
+def mixed(chance, count, most=3, look=layout.FULL):
+    """Cards of so many bills, as an expense can have them. The short report has no boxes for papers."""
     found = []
     for number in range(count):
         bill = ["B{}".format(number + 1)]
         for _ in range(chance.randint(0, most)):
-            found += photos(bill, *chance.choice(SHAPES), size=chance.choice([None] * 4 + list(range(len(c.PHOTO_SIZES)))))
+            found += photos(bill, *chance.choice(SHAPES), size=chance.choice([None] * 4 + list(range(len(c.PHOTO_SIZES)))), look=look)
+        if look is layout.SHORT:
+            found += [layout.line(bill, 6.5, look=look)] * chance.choice((0, 0, 0, 1))
+            continue
         paper = chance.choice([None, None] + [code for code, _ in c.PAPERS])
         if paper in c.PAPER_MM:
             found.append(layout.paste(bill, paper))
@@ -66,6 +71,54 @@ class LayoutTest(SimpleTestCase):
             cards = mixed(chance, chance.randint(1, 33))
             self.check(cards, layout.pages(cards))
 
+    def strips(self, cards, first=0):
+        """The rows of the short report, with every rule that they have to keep."""
+        found, look = layout.strips(cards, first), layout.SHORT
+        self.assertEqual([id(one.card) for _, row in found for one in row], [id(card) for card in cards], "every card, once, in order")
+        for high, row in found:
+            self.assertLessEqual(high, look.high + .01, "every row fits on a page, wherever the text before it ends")
+            for place, one in enumerate(row):
+                self.assertGreaterEqual(min(one.x, one.y), -.01)
+                self.assertLessEqual(one.x + one.wide, layout.WIDE + .01)
+                self.assertLessEqual(one.y + one.high, high + .01)
+                for other in row[:place]:
+                    self.assertTrue(one.x >= other.x + other.wide + look.gap - .01 or one.y >= other.y + other.high + look.gap - .01)
+                    if one.card.part and one.card.bill is other.card.bill and other.card is cards[cards.index(one.card) - 1]:
+                        self.assertEqual(one.y, other.y, "parts of a receipt stand beside each other")
+                if one.picture:
+                    self.assertAlmostEqual(one.picture[0] / one.picture[1] / one.card.shape, 1, places=6)
+                    self.assertGreaterEqual(one.picture[0], one.card.need_wide - .01)
+                    self.assertLessEqual(one.picture[0], one.wide - look.around + .01)
+                    self.assertLessEqual(one.picture[1], one.high - look.label - layout.SPARE + .01)
+        return found
+
+    def test_the_short_report_loses_nothing_either(self):
+        chance = random.Random(28)
+        for _ in range(200):
+            self.strips(mixed(chance, chance.randint(1, 33), look=layout.SHORT), chance.choice((0, 90, 200, 255, layout.SHORT.high)))
+        for wide, high in SHAPES:
+            for size in [None] + list(range(len(c.PHOTO_SIZES))):
+                self.strips(photos([1], wide, high, size, layout.SHORT))
+
+    def test_bills_of_the_short_report_can_be_read(self):
+        """A page of a bill book: four on a page. A till receipt: as wide as it is. A wide ticket: half the page."""
+        for (wide, high), least, most in (((3000, 4000), 85, 95), ((2480, 3508), 85, 95), ((720, 1600), 45, 62), ((560, 2000), 45, 62), ((1600, 620), 90, 95),
+                                          ((4032, 3024), 90, 95), ((1200, 1200), 80, 95)):
+            for card in photos([1], wide, high, look=layout.SHORT):
+                self.assertTrue(least <= card.need_wide <= most, (wide, high, card.need_wide))
+        letters = [layout.photo([n], 3000, 4000, look=layout.SHORT) for n in range(8)]
+        self.strips(letters)
+        self.assertEqual([len(page) for page in layout.pages(letters, 0)], [4, 4])
+        self.assertEqual(len(layout.parts(560, 2000, layout.SHORT)), 2)
+
+    def test_a_size_chosen_by_hand_counts_in_the_short_report_too(self):
+        for wide, high in ((3000, 4000), (4000, 3000), (1000, 2200)):
+            by_itself, = photos([1], wide, high, look=layout.SHORT)
+            small, big = [photos([1], wide, high, size, layout.SHORT)[0] for size in (1, 4)]
+            self.assertLess(small.need_wide, by_itself.need_wide * .9)
+            self.assertGreater(big.need_wide, by_itself.need_wide * 1.15)
+            self.assertAlmostEqual(big.need_wide, photos([1], wide, high, 4)[0].need_wide, places=6)
+
     def test_every_single_photo_in_every_size_and_every_paper_alone(self):
         for wide, high in SHAPES:
             for size in [None] + list(range(len(c.PHOTO_SIZES))):
@@ -82,11 +135,13 @@ class LayoutTest(SimpleTestCase):
         chance = random.Random(5)
         kinds = {"mixed": mixed(chance, 60, 3), "all small": [layout.photo([n], 800, 1000, 0) for n in range(160)], "tiny": [layout.photo([n], 200, 240) for n in range(160)],
                  "lines": [layout.line([n], 11) for n in range(160)], "tall": [layout.photo([n], 720, 1600) for n in range(160)]}
+        kinds["short"] = mixed(chance, 60, 3, layout.SHORT)
         for name, cards in kinds.items():
             start = time.time()
-            found = layout.pages(cards)
+            found = layout.strips(cards) if name == "short" else layout.pages(cards)
             self.assertLess(time.time() - start, 2, name)
-            self.check(cards, found)
+            if name != "short":
+                self.check(cards, found)
 
     def test_a_chosen_size_is_the_printed_size(self):
         for size, part in enumerate(c.PHOTO_SIZES):

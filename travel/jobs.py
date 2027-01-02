@@ -7,6 +7,7 @@ again, so two runs at the same time do nothing twice. A reminder goes once. Remi
 import logging
 
 from django.db import transaction
+from django.db.models import F
 from django.utils import timezone
 
 from appraisal.services import pdf
@@ -87,7 +88,9 @@ def run(recorder, params=None):
     with recorder.step("mails") as step:
         if not step.disabled:
             went, failed = mail.send_waiting()
-            reporting.note(sent=went, failed=failed, given_up=Mail.objects.filter(sent_at__isnull=True, tries__gte=mail.MOST_TRIES).count())
+            waiting = Mail.objects.filter(waits=True)
+            reporting.note(sent=went, failed=failed, some_without=waiting.filter(sent_at__isnull=False).count(),
+                           given_up=waiting.filter(tries__gte=F("again_from") + mail.MOST_TRIES).count())
     with recorder.step("empty_reports") as step:
         if not step.disabled:
             pdf.empty_old_ones(PdfToEmpty)

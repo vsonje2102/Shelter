@@ -2,7 +2,8 @@
 
 TEXTS = {
     "bl_title": ("Bills in the report", "रिपोर्टमधील बिले"),
-    "bl_intro": ("This is how the report will be printed.", "रिपोर्ट असा छापला जाईल."),
+    "bl_intro": ("This is how the full report will be printed.", "पूर्ण रिपोर्ट असा छापला जाईल."),
+    "bl_intro_short": ("The short report has the same bills, only smaller.", "छोट्या रिपोर्टमध्ये हीच बिले असतात, फक्त लहान आकारात."),
     "bl_how": ("A photo is too small or too big? Press + or −. The paper does not fit its box? Pick another size.",
                "फोटो खूप लहान किंवा खूप मोठा आहे? + किंवा − दाबा. कागद चौकटीत बसत नाही? दुसरा आकार निवडा."),
     "bl_closed": ("You can only look. The sizes cannot be changed here now.", "तुम्ही फक्त पाहू शकता. आता इथे आकार बदलता येणार नाही."),
@@ -21,7 +22,11 @@ TEXTS = {
     "bl_tiny": ("The letters get very small now. Make the photo bigger.", "आता अक्षरे खूप लहान दिसतील. फोटो मोठा करा."),
     "bl_saving": ("Saving…", "सेव्ह होत आहे…"),
     "bl_not_saved": ("This was not saved. Look at your internet and press again.", "हे सेव्ह झाले नाही. इंटरनेट पाहा आणि पुन्हा दाबा."),
-    "bl_report": ("Download the report (PDF)", "रिपोर्ट (PDF) डाउनलोड करा"),
+    "bl_short": ("Short report (PDF), for printing", "छोटा रिपोर्ट (PDF), छापण्यासाठी"),
+    "bl_short_why": ("Everything on few pages. Sign it and attach the original papers behind it.",
+                     "सर्व माहिती कमी पानांत. सही करा आणि मूळ कागद त्याच्या मागे जोडा."),
+    "bl_full": ("Full report (PDF)", "पूर्ण रिपोर्ट (PDF)"),
+    "bl_full_why": ("Big bills, and boxes to paste the papers in. Many pages.", "मोठी बिले, आणि कागद चिकटवायला चौकटी. जास्त पाने."),
     "bl_report_wait": ("This can take a minute.", "याला एक मिनिट लागू शकते."),
     "bl_report_title": ("Trip report", "प्रवासाचा रिपोर्ट"),
     "bl_not_sent": ("The report is there after the expenses are sent to accounts.", "खर्च अकाउंट्सला पाठवल्यानंतर रिपोर्ट मिळेल."),

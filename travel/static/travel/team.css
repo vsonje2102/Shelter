@@ -8,10 +8,14 @@
 .tm-name { position: relative; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 12px; border-bottom: 1px solid var(--line); cursor: pointer; } .tm-name:last-child { border-bottom: 0; }
 .tm-name input { flex: 0 0 24px; width: 24px; height: 24px; margin: 0; accent-color: var(--grey); } .tm-name small { display: block; color: var(--soft); font-size: 15px; }
 .tm-answer { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding: 8px 0; } .tm-answer:first-child { border-top: 0; } .tm-answer > :first-child { flex: 1; } .tm-answer b { display: block; }
-.tm-photos { display: flex; flex-wrap: wrap; gap: 12px; } .tm-photos > * { flex: 0 1 132px; text-align: center; } .tm-photos img { display: block; max-width: 100%; max-height: 150px; margin: auto; border: 1px solid var(--line); background: #fff; }
+.tm-photos { display: flex; flex-wrap: wrap; gap: 12px; } .tm-photos > * { flex: 0 1 120px; text-align: center; } .tm-photos img { display: block; max-width: 100%; max-height: 150px; margin: auto; border: 1px solid var(--line); background: #fff; }
 .tm-file { position: relative; display: flex; align-items: center; justify-content: center; } .tm-file input { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; } .tm-file:focus-within { outline: 3px solid var(--ink); outline-offset: 2px; }
+.tm-add .tm-file { flex-direction: column; gap: 6px; min-height: 124px; } .tm-add svg { display: block; width: 46px; height: 46px; } .tm-add.more .tm-file { min-height: 60px; font-size: 17px; } .tm-add.more svg { display: none; }
+.tm-way-out summary { font-size: 16px; font-weight: 600; min-height: 44px; text-decoration: underline; text-decoration-color: var(--blue); text-decoration-thickness: 3px; text-underline-offset: 4px; } .tm-way-out .pick { font-size: 16px; }
 .tm-paper { display: block; margin: 0 auto 8px; background: #fff; border: 2px solid var(--grey); } .tm-small { width: 18px; height: 24px; } .tm-half { width: 30px; height: 42px; } .tm-full { width: 46px; height: 64px; } .tm-bigger { width: 76px; height: 64px; }
+.exp .line > b:last-child { flex: none; }
+.tm-news { border-left: 4px solid var(--blue); padding-left: 10px; }
 /* One question at a time: only with the script. */
-.script-only { display: none; } .by-step .script-only { display: block; } .by-step .tm-foot.script-only { display: flex; } .by-step .plain-only { display: none !important; }
-.by-step .tm-file { display: flex; } form[data-steps]:not(.by-step) .tm-file input { position: static; height: auto; opacity: 1; } form[data-steps]:not(.by-step) .tm-file { display: block; }
+.script-only { display: none; } .by-step .script-only { display: block; } .by-step .tm-foot.script-only, .by-step .tm-photos.script-only { display: flex; } .by-step .plain-only { display: none !important; }
+.by-step .tm-file { display: flex; } form[data-steps]:not(.by-step) .tm-file input { display: block; position: static; height: auto; margin-top: 8px; font-size: 15px; font-weight: 400; opacity: 1; } form[data-steps]:not(.by-step) .tm-file { display: block; } form[data-steps]:not(.by-step) .tm-file svg { margin: auto; }
 @media (max-width: 359px) { .tm-foot { margin: 0 -12px; padding-inline: 12px; } }

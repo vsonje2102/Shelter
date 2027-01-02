@@ -21,7 +21,7 @@
   var HELD = "travel-form:" + location.pathname;
   // What the two forms hook into: rules of their own (checks, open, answers), what happens when a question is shown or something changed.
   var api = window.TravelSteps = {
-    form: form, words: words, checks: {}, open: {}, answers: {}, shown: [], changed: [], send: null,
+    form: form, words: words, checks: {}, open: {}, answers: {}, shown: [], changed: [], send: null, waits: false,
     go: go, hurry: hurry, fail: fail, refresh: refresh, value: value, values: values, pairs: pairs, restore: restore,
     day: dayWords, plain: plain, fill: fill, list: list
   };
@@ -303,5 +303,5 @@
   list(form.querySelectorAll("[data-required]")).forEach(function (one) { one.required = true; });
   list(form.querySelectorAll("[data-weekday]")).forEach(function (one) { one.textContent = shortDay(one.dataset.weekday); });
   // ask.js and expense.js start the form once their own rules are in place; this is for the case that they do not load.
-  window.addEventListener("load", function () { if (!here) api.start(); });
+  window.addEventListener("load", function () { if (!here && !api.waits) api.start(); });
 })();

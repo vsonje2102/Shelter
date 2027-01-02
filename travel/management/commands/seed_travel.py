@@ -60,7 +60,7 @@ class Command(BaseCommand):
         with mail.later(), transaction.atomic():
             office = Example(options["password"])
             office.trips()
-            Mail.objects.update(sent_at=timezone.now(), error="Example: nobody was mailed")
+            Mail.objects.update(waits=False, sent_at=timezone.now(), error="Example: nobody was mailed")
         self.stdout.write("{} people and {} trips are added. Logins: {}.".format(len(logins), Trip.objects.count(), ", ".join(logins)))
 
 

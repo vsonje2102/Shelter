@@ -1,4 +1,4 @@
-"""Addresses of bill photos, of the page on which their size is set, and of the printed report. Included by travel/urls.py."""
+"""Addresses of bill photos, of the page on which their size is set, and of the two printed reports. Included by travel/urls.py."""
 
 from django.conf.urls import url
 
@@ -12,4 +12,5 @@ urlpatterns = [
     url(r"^expense/" + KEY + r"/paper/$", bill_views.paper_size, name="paper_size"),
     url(r"^trip/" + KEY + r"/bills/$", bill_views.bills_page, name="bills"),
     url(r"^trip/" + KEY + r"/report\.pdf$", bill_views.report, name="report"),
+    url(r"^trip/" + KEY + r"/short\.pdf$", bill_views.report_short, name="report_short"),
 ]

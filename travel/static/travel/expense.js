@@ -7,7 +7,7 @@
   if (!steps || !keep || steps.form.id !== "tm-expense") return;
   var form = steps.form, field = form.elements, list = steps.list, plain = steps.plain, words = steps.words;
   var data = JSON.parse(document.getElementById("tm-data").textContent);
-  var photos = [], making = 0, sending = false, keptId = "", changing = !!field.version.value, initial;
+  var photos = [], making = 0, work = Promise.resolve(), sending = false, keptId = "", changing = !!field.version.value, asked = changing, initial;
   var sayer = document.getElementById("tm-sending"), twin = document.getElementById("tm-twin"), save = form.querySelector("[data-last]");
 
   function byId(id) { return document.getElementById(id); }
@@ -45,6 +45,7 @@
   });
   form.addEventListener("change", function (event) {
     if (event.target.name === "head") { pick("what", ""); pick("fixed", ""); pick("paper", ""); steps.refresh(); }
+    if (event.target.name === "has_bill" || event.target.name === "proof") settle();
   }, true);
   steps.checks.amount = function () {
     if (steps.value("fixed") === "yes") return "";
@@ -57,6 +58,10 @@
   };
   steps.open.paper = function () { return !steps.value("paper"); };
   steps.shown.push(function (name) { if (name === "paper" && !steps.value("paper")) pick("paper", data.papers[steps.value("head")]); });
+
+  // "No" stands there already, but each new expense asks once whether the original comes too.
+  steps.open.original = function () { return !asked; };
+  steps.shown.push(function (name) { if (name === "original") asked = true; });
 
   // One tap on "You paid these before" fills what it was and the amount.
   form.addEventListener("click", function (event) {
@@ -137,16 +142,33 @@
   function add(files) {
     making += files.length;
     drawPhotos();
-    return files.reduce(function (before, file) {
+    work = files.reduce(function (before, file) {
       return before.then(function () { return ready(file); }).then(function (blob) {
         making -= 1;
         photos.push({name: blob === file ? file.name || "bill.jpg" : "bill.jpg", blob: blob, pdf: isPdf(file)});
         drawPhotos();
       });
-    }, Promise.resolve());
+    }, work);
   }
 
   function old() { return steps.values("keep").length; }
+
+  function count() { return photos.length + old() + making; }
+
+  /* Fits the answers about the photo to the photos that are there: with a photo no way out is needed, a screenshot has no
+     original, and behind a PDF there is no paper to ask for. */
+  function settle() {
+    var kept = list(form.querySelectorAll("[data-old]")).filter(function (card) { return card.querySelector("input").checked; });
+    var pictures = making + photos.filter(function (one) { return !one.pdf; }).length +
+      kept.filter(function (card) { return !card.hasAttribute("data-pdf"); }).length;
+    if (count() || steps.value("given") === "paper" && steps.value("has_bill") === "no" && steps.value("proof") === "shot") pick("given", "now");
+    field.pdf_only.value = count() && !pictures ? "yes" : "";
+    byId("tm-way-out").hidden = count() > 0;
+    if (steps.value("given") !== "now") byId("tm-way-out").open = true;
+    byId("tm-add").classList.toggle("more", count() > 0);
+    byId("tm-add").firstElementChild.classList.toggle("two", count() > 0);
+    byId("tm-add").querySelector("span").textContent = count() ? words.one_more : words.take;
+  }
 
   function drawPhotos() {
     var box = byId("tm-new");
@@ -165,15 +187,15 @@
     });
     byId("tm-busy").hidden = !making;
     save.disabled = making > 0 || sending;
-    later();
+    settle();
+    steps.refresh();
   }
 
   function asksPhoto() {
-    var bill = steps.value("has_bill"), proof = steps.value("proof"), give = steps.value("give");
-    return bill === "no" && proof === "shot" || (bill === "yes" || proof === "voucher") && (give === "photo" || give === "both");
+    return (steps.value("has_bill") === "yes" || ["shot", "voucher"].indexOf(steps.value("proof")) >= 0) && steps.value("given") !== "paper";
   }
 
-  function later() { byId("tm-later").hidden = !asksPhoto() || photos.length + old() + making > 0; }
+  function later() { byId("tm-later").hidden = !asksPhoto() || count() > 0; }
 
   list(form.querySelectorAll("input[type=file]")).forEach(function (one) {
     one.removeAttribute("name");                  // the photos in the list are sent, not what the button last had
@@ -188,12 +210,53 @@
       var card = button.closest("[data-old]");
       card.querySelector("input").checked = false;
       card.hidden = true;
-      later();
+      drawPhotos();
     });
   });
   steps.changed.push(later);
-  steps.open.photos = function () { return !(photos.length + old()); };
-  steps.answers.photos = function () { return photos.length + old() ? String(photos.length + old()) : ""; };
+  steps.checks.photos = function () {
+    return count() || steps.value("given") !== "now" ? "" : form.querySelector("[data-step=photos]").dataset.miss;
+  };
+  steps.answers.photos = function () {
+    if (count()) return String(count());
+    return steps.value("given") === "now" ? "" : form.querySelector("[name=given]:checked").parentNode.querySelector("span").textContent;
+  };
+
+  // The other language loads the page again. steps.js keeps the answers; the photos wait on the phone for that moment.
+  var HELD = "travel-photos";
+
+  function hold() {
+    return work.then(function () {
+      return keep.save({id: keep.DRAFT, address: location.pathname, at: Date.now(), files: toStore()});
+    }).then(function () { sessionStorage.setItem(HELD, "1"); });
+  }
+
+  list(document.querySelectorAll(".top form")).forEach(function (one) {
+    one.addEventListener("submit", function (event) {
+      if (!photos.length && !making) return;
+      event.preventDefault();
+      var button = event.submitter || one.querySelector("button[name]"), picked = document.createElement("input");
+      picked.type = "hidden";
+      picked.name = button.name;
+      picked.value = button.value;
+      hold().catch(function () { return window.confirm(words.photos_lost) ? null : Promise.reject(); }).then(function () {
+        one.appendChild(picked);
+        one.submit();
+      }, function () {});
+    });
+  });
+
+  /* The photos that hold() kept, or none. */
+  function held() {
+    var flag = null;
+    try { flag = sessionStorage.getItem(HELD); sessionStorage.removeItem(HELD); } catch (error) { /* then none were kept */ }
+    if (!flag) return Promise.resolve([]);
+    steps.waits = true;
+    return keep.get(keep.DRAFT).then(function (one) {
+      keep.remove(keep.DRAFT).catch(function () {});
+      return one && one.address === location.pathname ? one.files : [];
+    }).catch(function () { return []; });
+  }
 
   // ---------------------------------------------------------------- sending
 
@@ -209,7 +272,7 @@
     return {
       id: changing ? "change " + location.pathname : field.sent_id.value, person: keep.me, trip: data.trip, address: location.pathname, at: Date.now(),
       title: data.title, label: label(), why: "", fields: fields,
-      files: (asksPhoto() ? photos : []).map(function (one) { return {name: one.name, blob: one.blob}; })
+      files: asksPhoto() ? toStore() : []
     };
   }
 
@@ -267,6 +330,7 @@
     document.querySelector(".bar").hidden = false;
     photos = [];
     keptId = "";
+    asked = false;
     steps.restore(initial);
     field.sent_id.value = newId();
     drawPhotos();
@@ -275,21 +339,33 @@
 
   // ---------------------------------------------------------------- start
 
-  function start() { initial = steps.pairs(); steps.start(); drawPhotos(); }
+  function toStore() { return photos.map(function (one) { return {name: one.name, blob: one.blob}; }); }
+
+  function fromStore(file) { return {name: file.name, blob: file.blob, pdf: isPdf({type: file.blob.type, name: file.name})}; }
+
+  function begin() {
+    steps.start();
+    list(form.querySelectorAll("[data-old]")).forEach(function (card) { card.hidden = !card.querySelector("input").checked; });
+    drawPhotos();
+  }
+
+  function start() {
+    initial = steps.pairs();
+    held().then(function (files) { photos = files.map(fromStore); begin(); });
+  }
 
   function fromPhone(one) {
     if (!one) { start(); return; }
     keptId = one.id;
     initial = steps.pairs();
-    photos = one.files.map(function (file) { return {name: file.name, blob: file.blob, pdf: isPdf({type: file.blob.type, name: file.name})}; });
+    photos = one.files.map(fromStore);
+    asked = true;
     form.dataset.start = "look";
     steps.restore(one.fields);
-    list(form.querySelectorAll("[data-old]")).forEach(function (card) { card.hidden = !card.querySelector("input").checked; });
-    steps.start();
-    drawPhotos();
+    begin();
   }
 
   if (!changing) field.sent_id.value = newId();
   var wantedId = new URLSearchParams(location.search).get("kept");
-  if (wantedId) keep.get(wantedId).then(fromPhone, start); else start();
+  if (wantedId) { steps.waits = true; keep.get(wantedId).then(fromPhone, start); } else start();
 })();

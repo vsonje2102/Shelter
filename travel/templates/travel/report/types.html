@@ -1,0 +1,4 @@
+{% load travel_tags %}{% if types %}<h2>What was spent</h2>
+<table><colgroup><col><col style="width: 28%"></colgroup><thead><tr><th>Type</th><th class="n">{% if checked %}Accepted{% else %}Amount{% endif %}</th></tr></thead>
+  {% for name, amount in types %}<tr><td>{{ name }}</td><td class="n">{{ amount|rupees }}</td></tr>{% endfor %}<tr class="total stay"><td>Total B</td><td class="n">{{ spent|rupees }}</td></tr></table>
+{% if nothing %}<p class="soft below">Nothing was spent on {{ nothing }}.</p>{% endif %}{% endif %}

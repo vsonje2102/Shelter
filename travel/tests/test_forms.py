@@ -103,7 +103,7 @@ class ExpenseFormTests(Case):
     def draft(self, trip, **more):
         both = [self.people[key].pk for key in ("kavya", "rohit")]
         values = dict({"head": "other", "what": "tea", "amount": "१२०", "day": trip.start, "people": both, "pay": "cash", "has_bill": "yes",
-                       "give": "photo"}, **more)
+                       "given": "now", "original": "no"}, **more)
         return forms.ExpenseForm.sent(self.as_("kavya"), trip, sent(**values)).draft()
 
     def test_an_expense_as_it_is_sent(self):
@@ -125,10 +125,27 @@ class ExpenseFormTests(Case):
 
     def test_no_bill_and_what_is_shown_instead(self):
         trip = self.paid()
-        for proof, give, wanted in (("shot", "paste", ("shot", c.PHOTO)), ("voucher", "both", ("voucher", c.BOTH)),
-                                    ("none", "photo", ("", c.NOTHING))):
-            draft = self.draft(trip, has_bill="no", proof=proof, give=give)
+        for proof, more, wanted in (("shot", {"given": "paper"}, ("shot", c.PHOTO)), ("shot", {"original": "yes"}, ("shot", c.PHOTO)),
+                                    ("voucher", {"original": "yes"}, ("voucher", c.BOTH)), ("voucher", {"given": "paper"}, ("voucher", c.PASTE)),
+                                    ("none", {}, ("", c.NOTHING))):
+            draft = self.draft(trip, has_bill="no", proof=proof, **more)
             self.assertEqual((draft.has_bill, draft.proof, draft.give), (False,) + wanted)
+
+    def test_a_photo_is_the_normal_way_and_the_original_comes_only_where_somebody_says_so(self):
+        trip = self.paid()
+        for more, wanted in (({}, c.PHOTO), ({"given": "", "original": ""}, c.PHOTO), ({"original": "yes"}, c.BOTH), ({"given": "later"}, c.PHOTO),
+                             ({"given": "later", "original": "yes"}, c.BOTH), ({"given": "paper"}, c.PASTE),
+                             ({"given": "paper", "original": "no", "paper": "full"}, c.PASTE),
+                             ({"original": "yes", "pdf_only": "yes"}, c.PHOTO), ({"given": "²", "original": "²"}, c.PHOTO)):
+            self.assertEqual(self.draft(trip, **more).give, wanted, more)
+
+    def test_how_a_bill_was_given_comes_back_into_the_form(self):
+        trip, viewer = self.paid(), self.as_("kavya")
+        for more, wanted in (({"give": c.PHOTO}, ("now", "no")), ({"give": c.PHOTO, "photos": ()}, ("later", "no")), ({"give": c.BOTH}, ("now", "yes")),
+                             ({"give": c.PASTE}, ("paper", "yes")), ({"give": c.NOTHING, "has_bill": False}, ("now", "no"))):
+            form = forms.ExpenseForm.from_expense(viewer, self.spend(trip, **more))
+            self.assertEqual((form.values["given"], form.values["original"]), wanted, more)
+            self.assertEqual(form.draft().give, more["give"])
 
     def test_money_spent_before_the_trip(self):
         trip = self.paid()

@@ -21,6 +21,7 @@
 </div></header>
 {% if tabs %}<nav class="tabs" aria-label="{{ w.app }}"><div>{% for code, address, name in tabs %}<a href="{% url address %}"{% if code == tab %} aria-current="page"{% endif %}>{% say name %}</a>{% endfor %}</div></nav>{% endif %}
 <main id="main" class="{% block width %}{% endblock %}">
+{% if no_mail %}<div class="say warn" id="no-mail"><p>{{ w.mail_none }}</p><p>{{ w.mail_none_go_on }}</p></div>{% endif %}
 {% for message in messages %}<p class="say {% if message.tags == "error" %}bad{% endif %}" role="status">{{ message }}</p>{% endfor %}
 {% block content %}{% endblock %}
 </main>
