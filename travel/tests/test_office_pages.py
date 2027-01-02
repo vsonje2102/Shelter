@@ -614,6 +614,8 @@ class AccountsActTests(OfficeCase):
         self.assertNotIn('id="papers"', self.panel("gauri", trip))
         Setup.objects.create(paper_always=True)
         self.assertIn('id="papers"', self.panel("gauri", trip))
+        trip.expenses.get().files.update(is_pdf=True)
+        self.assertNotIn('id="papers"', self.panel("gauri", trip), "an e-ticket has no paper")
 
 
 class PanelTests(OfficeCase):

@@ -4,7 +4,7 @@
 {% if not office.check.rows %}<p>{{ w.of_no_expenses }}</p>{% endif %}
 {% for row in office.check.rows %}{% with one=row.one %}<article class="exp of-exp{% if not one.has_bill %} nobill{% endif %}" id="b{{ one.number }}"><div class="of-what">
   <p class="line"><b><span class="num">{{ one.label }}</span> {% if one.what %}{% word "what" one.what %}{% else %}{{ one.what_text }}{% endif %}</b><b class="money">{{ one.amount|rupees }}</b></p>
-  <p>{% word "head" one.head %}{% if one.mode %}, {% word "mode" one.mode %}{% endif %} · {% day one.day "long" %} · {% word "pay" one.pay %}</p>
+  <p>{% if one.mode %}{% word "mode" one.mode %}{% else %}{% word "head" one.head %}{% endif %} · {% day one.day "long" %} · {% word "pay" one.pay %}</p>
   <p class="s">{% say "of_paid_by" name=one.payer.name %}{% if row.people|length > 1 or row.people.0 != one.payer.name %} · {{ w.of_for }} {{ row.people|join:", " }}{% endif %}</p>
   {% if one.rate is not None %}<p class="s">{% say "of_fixed_rate" amount=one.rate|rupees %}</p>{% endif %}{% if one.note %}<p>{{ one.note }}</p>{% endif %}
   {% if not one.has_bill or row.original %}<p>{% if not one.has_bill %}<span class="tag t-w">{{ w.no_bill }}</span>{% if one.proof %} {% word "proof" one.proof %}{% endif %}{% endif %}{% if row.original %} <span class="tag">{{ w.of_original }}</span>{% endif %}</p>{% endif %}

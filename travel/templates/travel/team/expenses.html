@@ -3,7 +3,7 @@
   <p class="s">{% if row.line.rate is None %}{{ row.days }}, {{ w.tm_no_rate }}{% else %}{{ row.days }} × {{ row.line.rate|rupees }}{% endif %}</p>{% if row.waiting %}<p class="s">{% say "tm_waiting_days" days=row.waiting %}</p>{% endif %}</div>{% endfor %}
 {% for row in expenses %}<div class="exp{% if not row.one.has_bill %} nobill{% endif %}" id="{{ row.one.label }}">
   <p class="line"><b><span class="num">{{ row.one.label }}</span> {{ row.what }}</b><b>{% if row.one.state == "rejected" %}<s>{{ row.one.amount|rupees }}</s>{% else %}{{ row.one.amount|rupees }}{% endif %}</b></p>
-  <p class="s">{% word "head" row.one.head %}{% if row.one.mode %}, {% word "mode" row.one.mode %}{% endif %} · {% day row.one.day %} · {% word "pay" row.one.pay %}</p>
+  <p class="s">{% if row.one.mode %}{% word "mode" row.one.mode %}{% else %}{% word "head" row.one.head %}{% endif %} · {% day row.one.day %} · {% word "pay" row.one.pay %}</p>
   {% if da_rows|length > 1 %}<p class="s">{{ row.payer }}, {{ row.whom }}</p>{% endif %}
   {% if row.one.note %}<p class="s">{{ row.one.note }}</p>{% endif %}
   <p>{% if not row.one.has_bill %}<span class="tag t-w">{{ w.no_bill }}</span> {% if row.one.proof %}<span class="tag">{% word "proof" row.one.proof %}</span> {% endif %}{% endif %}{% if row.lacks %}<span class="tag t-w">{{ w.tm_no_photo }}</span> {% endif %}{% if row.paste %}<span class="tag">{{ w.tm_to_paste }}</span> {% endif %}{% if row.one.state == "accepted" %}<span class="tag">{{ w.check_accepted }}</span>{% endif %}</p>

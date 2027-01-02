@@ -218,8 +218,10 @@ def settle_part(trip, found):
 
 
 def papers_part(found):
+    """Expenses whose original has to come. An e-ticket that came as a PDF has no paper."""
     always = Setup.get().paper_always
-    return [one for one in found.expenses if one.state != c.REFUSED and (one.give in (c.PASTE, c.BOTH) or always and one.has_bill)]
+    return [one for one in found.expenses if one.state != c.REFUSED and (one.give in (c.PASTE, c.BOTH) or always and one.has_bill and any(
+        row.removed_at is None and not row.is_pdf for row in one.files.all()))]
 
 
 # ---------------------------------------------------------------- the page

@@ -9,7 +9,7 @@ from django.utils.functional import cached_property
 from appraisal.models import Person
 from travel import constants as c
 from travel import words
-from travel.models import Correction, Expense, Money, Place, Setup, Traveller, Trip, Work
+from travel.models import BillFile, Correction, Expense, Money, Place, Setup, Traveller, Trip, Work
 from travel.services.money import with_left
 from travel.services.report_pieces import (
     ACCEPTED, AS_ON, CORRECTION, DA, EXPENSE, EXPENSE_DAY, GONE, LAST_DAY, REJECTED, WAITING, WITHOUT, Sums, between, correction_piece,
@@ -449,7 +449,8 @@ class Reports:
         trips = Trip.objects.filter(between("end", *self.f.dates("papers")), state__in=self._states(), taken_back_at__isnull=True)
         promised = Q(give__in=(c.PASTE, c.BOTH))
         if Setup.get().paper_always:
-            promised |= Q(has_bill=True)
+            # An e-ticket that came as a PDF has no paper.
+            promised |= Q(has_bill=True, pk__in=BillFile.objects.filter(removed_at__isnull=True, is_pdf=False).values("expense_id"))
         waits = Expense.objects.filter(promised, self.f.of_trip("trip__"), trip__in=trips, removed_at__isnull=True, paper_at__isnull=True)
         waits = waits.exclude(state=c.REFUSED)
         if self.f.person:
