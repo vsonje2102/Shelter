@@ -362,6 +362,7 @@ INSTALLED_APPS = (
     "photos",
     "design_studio.apps.DesignStudioConfig",
     "appraisal.apps.AppraisalConfig",
+    "travel.apps.TravelConfig",
     "reports.apps.ReportsConfig",
     "rest_framework",
     "rest_framework.authtoken",

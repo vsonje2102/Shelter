@@ -13,9 +13,9 @@ logger = logging.getLogger("request_logger")
 SENSITIVE_KEYS = ("password", "otp", "token", "secret", "csrfmiddlewaretoken")
 
 
-# Pages whose values are private whatever the field is called (appraisal answers, marks, personal emails):
+# Pages whose values are private whatever the field is called (appraisal answers, marks, personal emails, travel money):
 # the log keeps only the field names.
-PRIVATE_PATHS = ("/appraisal/",)
+PRIVATE_PATHS = ("/appraisal/", "/travel/")
 
 
 def redact(querydict, path=""):

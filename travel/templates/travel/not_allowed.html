@@ -1,0 +1,6 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Travel | Shelter Associates</title><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="{% static "travel/travel.css" %}"></head><body><main class="narrow"><section class="card">
+<h1>This page is not for your login</h1><p>Your Shelter login is not tied to a name on the staff list. Ask the office to do that.</p>
+<p lang="mr">तुमचे Shelter लॉगिन स्टाफ यादीतील नावाशी जोडलेले नाही. ऑफिसला ते जोडायला सांगा.</p>
+<a class="btn two" href="{% url "login_success" %}">Back to the site</a> <a class="btn no" href="{% url "logout" %}">Sign out</a></section></main></body></html>

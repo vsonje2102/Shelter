@@ -1,0 +1,30 @@
+{% load static donor_card travel_tags %}<!DOCTYPE html>
+<html lang="{{ language }}">
+<head>
+<meta charset="utf-8">
+<title>{% block title %}{{ w.app }}{% endblock %} | Shelter Associates</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#545454">
+<link rel="icon" type="image/png" href="{% if SITE_ENVIRONMENT == "local" %}{% static "images/sa-icon-local.png" %}{% elif SITE_ENVIRONMENT == "uat" %}{% static "images/sa-icon-uat.png" %}{% else %}{% static "images/sa-icon.png" %}{% endif %}">
+<link rel="stylesheet" href="{% fresh_static "travel/travel.css" %}">
+<script src="{% static "js/csrf.js" %}" data-token="{{ csrf_token }}"></script>
+{% block head %}{% endblock %}
+</head>
+<body>
+<header class="top"><div>
+  <a class="top-name" href="{% url "travel:home" %}">{% block top %}{{ w.app }}{% endblock %}</a>
+  {% if viewer and not viewer.only_here %}<a class="plain" href="{% url "login_success" %}">{{ w.site }}</a>{% endif %}
+  {% if viewer %}<form method="post" action="{% url "travel:language" %}">{% csrf_token %}<input type="hidden" name="back" value="{{ request.get_full_path }}">
+    {% for code, name in languages %}{% if code != language %}<button class="plain" name="language" value="{{ code }}" lang="{{ code }}">{{ name }}</button>{% endif %}{% endfor %}</form>
+  <a class="plain" id="tr-sign-out" href="{% url "logout" %}">{{ w.sign_out }}</a>{% endif %}
+</div></header>
+{% if tabs %}<nav class="tabs" aria-label="{{ w.app }}"><div>{% for code, address, name in tabs %}<a href="{% url address %}"{% if code == tab %} aria-current="page"{% endif %}>{% for key, text in w.items %}{% if key == name %}{{ text }}{% endif %}{% endfor %}</a>{% endfor %}</div></nav>{% endif %}
+<main id="main" class="{% block width %}{% endblock %}">
+{% for message in messages %}<p class="say {% if message.tags == "error" %}bad{% endif %}" role="status">{{ message }}</p>{% endfor %}
+{% block content %}{% endblock %}
+</main>
+<div class="logo"><img src="{% static "images/shelter.png" %}" alt="Shelter Associates" width="104" height="39"></div>
+{% block after %}{% endblock %}
+</body>
+</html>

@@ -55,6 +55,11 @@ class Who:
 
         return uses_appraisal(self.user)
 
+    def travel(self):
+        from travel.access import uses_travel
+
+        return uses_travel(self.user)
+
     def avni_console(self):
         from avni_console.permissions import can_use_console
 
@@ -111,6 +116,7 @@ ITEMS = (
     item("monitoring", "tools", "Monitoring", "monitoring:index", "target", Who.monitoring, badge="new",
          title="Monitoring: households to monitor by billing cycle"),
     item("appraisal", "tools", "Staff appraisal", "appraisal:home", "clipboard", Who.appraisal, badge="new"),
+    item("travel", "tools", "Travel", "travel:home", "credit-card", Who.travel, badge="new", title="Travel: advances, expenses and settlement"),
     item("avni_console", "tools", "AVNI sync console", "avni_console:index", "refresh",
          lambda who: staff_mastersheet(who) and who.avni_console(), badge="new"),
     item("qgis_link", "tools", "QGIS plugin", "qgis:control", "download", Who.qgis, badge="new",

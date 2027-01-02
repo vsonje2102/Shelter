@@ -1,0 +1,139 @@
+"""The end of a trip: accounts finishes checking, the balance is settled, the trip closes. After that only new entries."""
+
+from django.db import transaction
+from django.utils import timezone
+
+from travel import access
+from travel import constants as c
+from travel.models import Correction, Expense, Money
+from travel.services.history import note
+from travel.services.money import paise, totals
+from travel.services.refused import Refused
+from travel.services.trips import allow, lock, moved
+
+
+def _accounts(viewer, trip):
+    if not access.acts_for_accounts(viewer, trip):
+        raise Refused("not_yours")
+
+
+def in_the_way(trip, found=None):
+    """Why accounts cannot finish yet: [(code, values)]."""
+    found, why = found or totals(trip), []
+    new = [one.label for one in found.expenses if one.state == c.NEW]
+    if new:
+        why.append(("unchecked", {"numbers": ", ".join(new)}))
+    if trip.extras.filter(state=c.WAITING).exists():
+        why.append(("extra_waits", {}))
+    if found.without_rate:
+        why.append(("without_rate", {"name": ", ".join(one.name for one in found.without_rate)}))
+    if trip.next_holder_id:
+        why.append(("pass_waits", {}))
+    return why
+
+
+def _close_when_even(trip, viewer):
+    if trip.state == c.SETTLE and totals(trip).open == 0 and not trip.money.filter(kind=c.KEPT, confirmed_at__isnull=True, struck_at__isnull=True).exists():
+        moved(trip, c.CLOSED, closed_at=timezone.now())
+        note(trip, c.ACCOUNTS, "closed", viewer)
+    return trip
+
+
+@transaction.atomic
+def finish(viewer, trip, version):
+    """Every expense is looked at: the sums stand, and the balance has to be settled."""
+    trip = lock(trip, version, (c.SENT,))
+    _accounts(viewer, trip)
+    found = totals(trip)
+    why = in_the_way(trip, found)
+    if why:
+        raise Refused(why[0][0], **why[0][1])
+    moved(trip, c.SETTLE, checked_at=timezone.now())
+    refused = [one.label for one in found.expenses if one.state == c.REFUSED]
+    note(trip, c.ACCOUNTS, "checked", viewer, amount=str(found.spent), balance=str(found.balance), accepted=len(found.expenses) - len(refused), refused=refused)
+    return _close_when_even(trip, viewer)
+
+
+@transaction.atomic
+def settle(viewer, trip, version, kind, amount, day, way="", number="", person=None, text=""):
+    """One line that settles a part or all of the balance: given back, kept for the next trip, or paid to one of the team.
+    Somebody else who keeps the money has to say yes first."""
+    trip = lock(trip, version, (c.SETTLE,))
+    _accounts(viewer, trip)
+    found, amount, person = totals(trip), paise(amount), person or trip.holder
+    left = found.open - found.pending
+    if day > timezone.localdate():
+        raise Refused("day_ahead")
+    if person.pk not in found.lines:
+        raise Refused("people")
+    if kind in (c.BACK, c.KEPT):
+        if not 0 < amount <= left:
+            raise Refused("amount_most", amount=max(left, c.ZERO))
+        if kind == c.BACK and person.pk != trip.holder_id:
+            raise Refused("people")
+    elif kind == c.TO_STAFF:
+        if not 0 < amount <= -left:
+            raise Refused("amount_most", amount=max(-left, c.ZERO))
+    else:
+        raise Refused("way")
+    if kind == c.KEPT:
+        way = ""
+    elif way not in dict(c.MONEY_WAYS):
+        raise Refused("way")
+    own = person.pk == trip.holder_id
+    Money.objects.create(trip=trip, kind=kind, person=person, amount=amount, day=day, way=way, number=" ".join((number or "").split())[:60],
+                         note=" ".join((text or "").split())[:300], confirmed_at=timezone.now() if kind != c.KEPT or own else None, noted_by=viewer.login)
+    moved(trip)
+    note(trip, c.ACCOUNTS, "settled", viewer, kind=kind, amount=str(amount), day=str(day), way=way, number=number, name="" if own else person.name)
+    return _close_when_even(trip, viewer)
+
+
+@transaction.atomic
+def answer_kept(viewer, trip, pk, yes):
+    """The person named by accounts says that they have the money for their next trip."""
+    trip = lock(trip, None, (c.SETTLE,))
+    row = trip.money.select_for_update().filter(pk=pk, kind=c.KEPT, confirmed_at__isnull=True, struck_at__isnull=True).first()
+    if row is None:
+        raise Refused("changed")
+    if viewer.person is None or viewer.person.pk != row.person_id:
+        raise Refused("not_yours")
+    if yes:
+        row.confirmed_at = timezone.now()
+    else:
+        row.struck_at, row.struck_by, row.struck_why = timezone.now(), viewer.login, "The person did not get the money"
+    row.save()
+    moved(trip)
+    note(trip, c.TEAM, "kept_yes" if yes else "kept_no", viewer, name=row.person.name, amount=str(row.amount))
+    return _close_when_even(trip, viewer)
+
+
+@transaction.atomic
+def correct(viewer, trip, person, head, amount, day, reason, way="", number=""):
+    """A new entry on a finished trip. Nothing of the trip itself changes."""
+    trip = lock(trip, None, (c.CLOSED,))
+    _accounts(viewer, trip)
+    amount, reason = paise(amount), " ".join((reason or "").split())[:300]
+    if not reason:
+        raise Refused("words")
+    if not amount or abs(amount) > c.MOST:
+        raise Refused("amount")
+    if head not in c.HEAD_NAMES or way and way not in dict(c.MONEY_WAYS):
+        raise Refused("way")
+    if person.pk not in access.people_of(trip):
+        raise Refused("people")
+    if day > timezone.localdate():
+        raise Refused("day_ahead")
+    row = Correction.objects.create(trip=trip, person=person, head=head, amount=amount, day=day, way=way, number=(number or "")[:60], reason=reason,
+                                    noted_by=viewer.login)
+    note(trip, c.ACCOUNTS, "corrected", viewer, amount=str(amount), head=head, text=reason, name=person.name)
+    return row
+
+
+@transaction.atomic
+def paper_came(viewer, expense, day):
+    """The original paper has come to accounts, or not after all (day: None). Also after the trip is closed."""
+    trip = lock(expense.trip)
+    allow(access.acts_for_accounts(viewer, trip))
+    Expense.objects.filter(pk=expense.pk).update(paper_at=day)
+    note(trip, c.ACCOUNTS, "paper" if day else "paper_not", viewer, n=expense.number)
+    return expense

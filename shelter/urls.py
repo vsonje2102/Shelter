@@ -45,7 +45,7 @@ router.register(r"city", CityViewset)
 # Mirrors the nginx /media deny rules for runserver; in production nginx serves /media.
 PRIVATE_MEDIA = (
     r"^media/(?:(?:FFReport|gis_exports|rim_exports|sponsor_projects?|photo_exports|shelter/attachments"
-    r"|avni_bulk_updates|job_reports|slum_merges|plate_[^/]*|design_[^/]*)/.*|[^/]+\.zip)$"
+    r"|avni_bulk_updates|job_reports|slum_merges|plate_[^/]*|design_[^/]*|travel_[^/]*)/.*|[^/]+\.zip)$"
 )
 
 
@@ -134,6 +134,8 @@ urlpatterns = (
         url(r"^qgis/", include("qgis_link.urls")),
         # Private: the yearly staff appraisal, opened with a Shelter login only
         url(r"^appraisal/", include("appraisal.urls")),
+        # Private: travel advances and their settlement, opened with a Shelter login only
+        url(r"^travel/", include("travel.urls")),
         # Old Plates address (links in emails already sent): same page under /design-studio/.
         url(r"^plates/(?P<rest>.*)$", RedirectView.as_view(url="/design-studio/%(rest)s", permanent=True, query_string=True)),
         # Internal-only, superusers: slum data versions, AVNI locations, per-slum sync

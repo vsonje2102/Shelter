@@ -138,7 +138,7 @@ class OnlyAppraisalTests(Case):
 
     def test_the_menu_has_only_the_appraisal(self):
         menu = menu_for(self.login)
-        self.assertEqual([one["key"] for _, items in menu["sections"] for one in items] + menu["archived"], ["appraisal"])
+        self.assertEqual([one["key"] for _, items in menu["sections"] for one in items] + menu["archived"], ["appraisal", "travel"])
         self.assertGreater(sum(len(items) for _, items in menu_for(self.user("plain"))["sections"]), 0)
 
     def test_an_administrator_widens_it_by_taking_it_out_of_the_group(self):
