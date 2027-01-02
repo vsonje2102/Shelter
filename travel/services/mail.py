@@ -21,7 +21,7 @@ from django.conf import settings
 from django.contrib.auth.models import User
 from django.core import mail as django_mail
 from django.core.mail.backends.smtp import EmailBackend as SmtpBackend
-from django.db import connection, transaction
+from django.db import OperationalError, connection, transaction
 from django.db.models import F
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -48,6 +48,7 @@ BY_ITSELF = ("reminder", "due_reminder", "lapsed")      # held back by the switc
 ON_TRIP = (c.IN, c.WAITING)
 ACCOUNTS_ADDRESS = "accounts"
 MOST_TRIES, BEFORE = 8, 5
+LOCK_TAKEN = "55P03"     # PostgreSQL: lock_not_available
 ALONE_FROM = 4      # from this try on everybody gets a copy of their own where the mail for all does not go
 SHOWN_DAYS, MOST_SHOWN = 30, 20
 FIRST_PAUSE, LONGEST_PAUSE = timedelta(minutes=15), timedelta(hours=2)
@@ -120,10 +121,22 @@ def send_waiting():
             went, failed = went + (done is True), failed + (done is False)
 
 
+def _hold(pk):
+    """The waiting mail, locked. None: it went meanwhile, or somebody else is at it. NOWAIT, because SKIP LOCKED needs PostgreSQL 9.5 and the
+    server has 9.3. The inner block keeps the transaction around it usable."""
+    try:
+        with transaction.atomic():
+            return Mail.objects.select_for_update(nowait=True).filter(pk=pk, waits=True).first()
+    except OperationalError as error:
+        if getattr(error.__cause__, "pgcode", "") != LOCK_TAKEN:
+            raise
+        return None
+
+
 def _send(pk):
     """True: sent. False: not this time. None: somebody else is at it. The row stays locked until it is known."""
     with transaction.atomic():
-        row = Mail.objects.select_for_update(skip_locked=True).filter(pk=pk, waits=True).first()
+        row = _hold(pk)
         if row is None:
             return None
         try:
@@ -142,7 +155,7 @@ def _send(pk):
 @transaction.atomic
 def try_again(pk):
     """Accounts pressed the button: it goes at once, and has all its tries again. False: it went meanwhile, or it is being sent right now."""
-    row = Mail.objects.select_for_update(skip_locked=True).filter(pk=pk, waits=True).first()
+    row = _hold(pk)
     if row:
         Mail.objects.filter(pk=pk).update(again_from=row.tries)
         transaction.on_commit(soon)

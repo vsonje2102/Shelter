@@ -159,7 +159,7 @@ class ServerTests(TestCase):
         for name in ("prod.conf", "uat.conf"):
             text = self.read("deploy", "nginx", name)
             self.assertRegex(text, r"location \^~ /media/travel_ \{\s+deny all;\s+return 403;")
-            self.assertLess(text.index("/media/travel_"), text.index("location /media {"))
+            self.assertLess(text.index("/media/travel_"), text.index("location /media/ {"))
         self.assertIn(self.client.get("/media/travel_bills/2027-01/x.jpg").status_code, (403, 404))
 
     def test_the_cron_script_runs_the_job(self):

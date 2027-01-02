@@ -18,6 +18,7 @@ from django.utils import timezone
 from PIL import Image
 
 from appraisal.models import Person, Team
+from appraisal.tests.support import watch_sql
 from travel import constants as c
 from travel.access import Viewer
 from travel.models import Access, Place, Rate, Trip, Work
@@ -64,6 +65,7 @@ class Case(TestCase):
         Rate.objects.create(kind=c.LOCAL, place=cls.nagpur, amount=350, starts=old)
 
     def setUp(self):
+        watch_sql(self)
         self.people = {key: Person.objects.get(name=name) for key, name, _, _ in PEOPLE}
         self.today = timezone.localdate()
 

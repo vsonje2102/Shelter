@@ -5,10 +5,12 @@ Asha (director) > Bharat (manager) > Deepak (team leader) > Esha, Farhan; Asha >
 
 import datetime
 import json
+import re
 
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.cache import caches
+from django.db import connection
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -18,12 +20,25 @@ from appraisal.models import Access, Form, Person, Review, Round
 from appraisal.services import answers, logins, mail, rounds
 
 WORD = "khr4-mw7p-t6xa"
+TOO_NEW = re.compile(r"\bFILTER \(|SKIP LOCKED|ORDINALITY|JSONB|WITHIN GROUP|MAKE_INTERVAL|GROUPING SETS|ARRAY_POSITION|TABLESAMPLE", re.I)
+
+
+def watch_sql(test):
+    """Fails the test at SQL that the server does not know: it has PostgreSQL 9.3 (utils/db_compat.py), the developers a newer one."""
+    def look(execute, sql, params, many, context):
+        if TOO_NEW.search(str(sql)):
+            raise AssertionError("PostgreSQL 9.3 does not know this: {}".format(sql))
+        return execute(sql, params, many, context)
+    watching = connection.execute_wrapper(look)
+    watching.__enter__()
+    test.addCleanup(watching.__exit__, None, None, None)
 
 
 @override_settings(CACHES={name: {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": "appraisal-" + name}
                            for name in settings.CACHES})
 class Case(TestCase):
     def setUp(self):
+        watch_sql(self)
         caches["auth_throttle"].clear()
         example()
         self.round = Round.objects.get()

@@ -4,7 +4,7 @@ import re
 
 from django.contrib import messages
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Case, Count, Q, When
 from django.http import Http404, HttpResponseRedirect, JsonResponse
 from django.shortcuts import redirect
 from django.urls import reverse
@@ -112,7 +112,8 @@ def accounts(request, viewer):
     today, back, gone = timezone.localdate(), {}, access.cannot_sign_in()
     for trip_id, at in Event.objects.filter(what="fix_asked", trip__state=c.FIX).order_by("id").values_list("trip_id", "at"):
         back[trip_id] = at
-    live = list(rows.filter(state__in=c.LIVE).annotate(waiting=Count("extras", filter=Q(extras__state=c.WAITING), distinct=True)))
+    # Count(filter=...) needs PostgreSQL 9.4; the server has 9.3.
+    live = list(rows.filter(state__in=c.LIVE).annotate(waiting=Count(Case(When(extras__state=c.WAITING, then="extras__id")), distinct=True)))
     sums = totals_of(trip for trip in live if trip.state not in c.REQUEST)
     for trip in live:
         row = {"trip": trip, "own": mine in {trip.maker_id, trip.holder_id} | {one.person_id for one in trip.travellers.all() if one.state != c.NOT_APPROVED}}
