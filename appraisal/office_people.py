@@ -6,14 +6,13 @@ from django.core.exceptions import ValidationError
 from django.db.models import Count, ProtectedError, Q
 from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_GET, require_POST
 
 from appraisal import access
 from appraisal import constants as c
 from appraisal.forms import NameForm, PersonForm
 from appraisal.models import Audience, Feedback, Level, Person, Review, Round
-from appraisal.services import excel, links, mail, papers, passwords, paths
+from appraisal.services import excel, logins, mail, papers, paths
 from appraisal.services import people_excel as people_file
 from appraisal.services.audit import note
 from appraisal.services.people import Tree
@@ -63,12 +62,12 @@ def people(request, viewer):
     for depth, person in tree.rows():
         mine = groups[person.pk]
         checkers, _, hints = found.seniors(person, mine, usual)
-        missing = [words for words, lacks in (("email", not person.personal_email), ("mobile", not person.mobile)) if lacks]
+        missing = [words for words, lacks in (("login", not person.user_id), ("email", not person.personal_email), ("mobile", not person.mobile)) if lacks]
         missing += [words for words, lacks in (("level", not person.level_id), ("team", not person.team_id)) if lacks]
         rows.append({"person": person, "depth": min(depth, 6), "boss": tree.people.get(person.boss_id), "checkers": checkers,
                      "missing": (missing + hints if steps else missing) if person.is_active else [], "groups": [name for _, name in mine]})
     return office(request, viewer, "people.html", {
-        "rows": rows, "working": sum(row["person"].is_active for row in rows), "by_steps": steps,
+        "rows": rows, "no_login": sum(row["person"].is_active and not row["person"].user_id for row in rows), "working": sum(row["person"].is_active for row in rows), "by_steps": steps,
         "unmatched": papers.unmatched(30)}, "people")
 
 
@@ -112,21 +111,20 @@ def person(request, viewer, pk=None):
     if pk:
         context["checkers"], context["source"], context["hints"] = paths.Paths(tree).seniors(tree.people[pk], pairs_of(found), usual_levels())
         context["quiet"] = not own and access.evaluated_together(me).exclude(started_at=None).exists()
-        context["password"] = None if context["quiet"] else passwords.kept(found)
-        context["visits"] = visits(found, me, with_address=not near)
+        context.update(login_of(found), visits=visits(found, me), address=logins.address())
         context["history"] = history(found, me)
     return office(request, viewer, "person.html", context, "people")
 
 
 def after_saving(person, pk, email_before):
-    """What the office should know after a change: dead links, waiting forms, a double name."""
+    """What the office should know after a change: a password that ended, waiting forms, a double name."""
     if not person.is_active:
         waiting = Review.objects.filter(person=person, state__in=(c.OPEN, c.WAITING), form__round__started_at__isnull=False,
                                         form__round__closed_at__isnull=True).exclude(form__state=c.OUT).count()
         if waiting:
             yield "{} forms still wait for {}. Change who checks them on the evaluation's page.".format(waiting, person.name)
-    elif pk and email_before != person.personal_email:
-        yield "A link or password sent before no longer works."
+    elif pk and email_before and email_before != person.personal_email and logins.may_reset(person.user):
+        yield "The password mailed to the old address no longer works. Mail a new one."
     if not pk and Person.objects.filter(name__iexact=person.name).exclude(pk=person.pk).exists():
         yield "There is now more than one {} on the list.".format(person.name)
 
@@ -139,78 +137,120 @@ def history(person, me):
     return [] if mine.filter(closed_at__isnull=True).exists() else person.events.exclude(round__in=mine).select_related("round")[:20]
 
 
-def visits(person, me, with_address=True):
-    """The person's link of every round that is open or whose results can be read. Of somebody asked only about the viewer, none."""
+def login_of(person):
+    """What the page of a person says about their login, or offers where there is none."""
+    if not person.user_id:
+        names = logins.Usernames()
+        return {"suggested": names.suggest(person), "alike": names.like(person)}
+    return {"limited": logins.is_limited(person.user), "may_reset": logins.may_reset(person.user), "has_password": person.user.has_usable_password()}
+
+
+def visits(person, me):
+    """Every evaluation this person can be mailed about. Of somebody asked only about the viewer, none."""
     asked = Feedback.objects.filter(person=person, form__round__closed_at__isnull=True).exclude(form__state=c.OUT).exclude(form__person=me)
     rounds = Round.objects.filter(Q(pk__in=Review.objects.filter(person=person).exclude(form__state=c.OUT).values("form__round")) | Q(pk__in=asked.values("form__round")))
     if person != me:
         rounds = rounds.exclude(pk__in=access.evaluated_together(me).values("pk"))
-    found = []
-    for round in rounds:
-        link = links.for_person(round, person)
-        if links.is_usable(link):
-            found.append({"round": round, "link": link, "address": links.address(link) if with_address else ""})
-    return found
+    return [{"round": round, "row": mail.row_of(round, person)} for round in rounds if mail.is_current(round)]
 
 
-@sensitive_post_parameters()
 @access.office_page
 @require_POST
 def person_act(request, viewer, pk):
-    """Link and password of one person: mail them, set a password by hand, or replace the link."""
-    found = get_object_or_404(Person, pk=pk)
+    """The login of one person: make or tie it, mail the login page, or give a new password."""
+    found = get_object_or_404(Person.objects.select_related("user"), pk=pk)
     act, back = request.POST.get("act"), redirect("appraisal:person", pk=pk)
-    back["Location"] += "#link"
+    back["Location"] += "#login"
     round = Round.objects.filter(pk=request.POST["round"]).first() if request.POST.get("round", "").isdecimal() else None
     me = access.own_entry(viewer)
-    if (act != "mail" or request.POST.get("password")) and found.pk in access.could_write_on(viewer):
-        messages.error(request, TOO_NEAR.format(found.name))
-    elif round and found != me and access.kept_from(viewer, round):
-        messages.error(request, NOT_YOURS)
-    elif request.POST.get("password") and me and me.pk == found.pk:
-        messages.error(request, "Somebody else of the office has to type a password for you.")
-    elif act in ("mail", "mail_password"):
-        if round is None:
-            raise Http404
-        text = request.POST.get("password", "").strip()
-        try:
-            new = (text or passwords.make()) if act == "mail_password" else ""
-            kind = mail.RESULT if round.results_at else mail.LINK
-            problem = mail.send_to(kind, round, found, viewer.name, new)
-        except ValidationError as weak:
-            problem = "the password is too easy: {}".format(" ".join(weak.messages))
-        if problem:
-            messages.error(request, "The mail did not go: {}".format(problem))
+    try:
+        if act not in ("make", "mail") and found.pk in access.could_write_on(viewer):
+            raise ValidationError(TOO_NEAR.format(found.name))
+        if round and found != me and access.kept_from(viewer, round):
+            raise ValidationError(NOT_YOURS)
+        if act == "make":
+            user = logins.make(viewer.name, found, request.POST.get("username"))
+            messages.success(request, "{} has the login {} now. It opens only the appraisal. The password goes with the first mail.".format(found.name, user.get_username()))
+        elif act == "tie":
+            if me and me.pk == found.pk:
+                raise ValidationError("Somebody else of the office has to do that on your own entry.")
+            user = logins.tie(viewer.name, found, request.POST.get("username"))
+            messages.success(request, "{} signs in with {} from now on, with the password they already have.".format(found.name, user.get_username()))
+        elif act in ("mail", "mail_password") and (round or act == "mail_password"):
+            send_one(viewer, round, found, act == "mail_password")
+            messages.success(request, "Mailed to {}.".format(found.name))
+        elif act == "show_password":
+            return show_password(request, viewer, found)
         else:
-            messages.success(request, "Mailed to {}{}.".format(found.name, ", with a new password" if new else ", with the link only"))
-    elif act == "password":
-        try:
-            passwords.save(found, request.POST.get("password", "").strip(), viewer.name)
-            note(viewer.name, "password set by hand", person=found)
-            messages.success(request, "The password is set. Tell it to {} yourself.".format(found.name))
-        except ValidationError as weak:
-            messages.error(request, " ".join(weak.messages))
-    elif act == "replace" and round:
-        links.replace(links.for_person(round, found))
-        note(viewer.name, "link replaced", round=round, person=found)
-        messages.success(request, "The old link is off. Send the new one.")
+            raise Http404
+    except ValidationError as problem:
+        messages.error(request, " ".join(problem.messages))
     return back
+
+
+def send_one(viewer, round, person, new):
+    """Shelter's login page to one person, with a new password if asked for or if their login has none yet."""
+    if new and not logins.may_reset(person.user):
+        raise ValidationError("This login is also for other parts of Shelter, so its password is not changed here.")
+    password = logins.new_word(person.user) if mail.needs_password(person, mail.NEW if new else mail.MISSING) else ""
+    kind = mail.ACCOUNT if round is None else mail.RESULT if round.results_at else mail.LINK
+    problem = mail.send_to(kind, round, person, viewer.name, password)
+    if problem:
+        raise ValidationError("The mail did not go: {}.".format(problem))
+
+
+def show_password(request, viewer, person):
+    """For somebody without an email: a new password on this one page, and nowhere else or later."""
+    if person.personal_email:
+        raise ValidationError("{} has a personal email, so the password goes there.".format(person.name))
+    me = access.own_entry(viewer)
+    if me and me.pk == person.pk or not logins.can_sign_in(person):
+        raise ValidationError("That is not possible for {}.".format(person.name))
+    password = logins.new_word(person.user)
+    logins.set_password(viewer.name, person, password, logins.SHOWN)
+    return office(request, viewer, "password_once.html", {"person": person, "password": password, "address": logins.address()}, "people")
+
+
+@access.office_page
+def new_logins(request, viewer):
+    """Everybody without a login in one table: make one, or tie the one they already use. Nothing is mailed from here."""
+    waiting, near = list(logins.without_login()), access.could_write_on(viewer)
+    if request.method == "POST":
+        done = 0
+        for person in waiting:
+            choice = request.POST.get("do-{}".format(person.pk), "")
+            try:
+                if choice == "make":
+                    logins.make(viewer.name, person, request.POST.get("name-{}".format(person.pk)))
+                elif choice.startswith("tie:"):
+                    if person.pk in near or person == access.own_entry(viewer):
+                        raise ValidationError(TOO_NEAR.format(person.name))
+                    logins.tie(viewer.name, person, choice[4:])
+                else:
+                    continue
+                done += 1
+            except ValidationError as problem:
+                messages.error(request, "{}: {}".format(person.name, " ".join(problem.messages)))
+        messages.success(request, "{} {} a login now. New ones get their password with the mail of the evaluation.".format(done, "person has" if done == 1 else "people have"))
+        return redirect("appraisal:logins")
+    names = logins.Usernames()
+    rows = [{"person": person, "suggested": names.suggest(person), "alike": [] if person.pk in near else names.like(person)} for person in waiting]
+    return office(request, viewer, "logins.html", {"rows": rows, "unsure": sum(bool(row["alike"]) for row in rows)}, "people")
 
 
 @access.office_page
 @require_GET
 def whatsapp(request, viewer, pk, round_pk):
-    """Opens WhatsApp with the message and the link written; nothing is sent from here."""
-    found, round = get_object_or_404(Person, pk=pk, is_active=True), get_object_or_404(Round, pk=round_pk)
+    """Opens WhatsApp with the message and the login page written; nothing is sent from here."""
+    found, round = get_object_or_404(Person.objects.select_related("user"), pk=pk, is_active=True), get_object_or_404(Round, pk=round_pk)
     if found.pk in access.could_write_on(viewer) or found != access.own_entry(viewer) and access.kept_from(viewer, round):
         messages.error(request, TOO_NEAR.format(found.name))
         return redirect("appraisal:person", pk=pk)
-    link = links.for_person(round, found)
-    if not found.mobile or not links.is_usable(link):
-        messages.error(request, "There is no mobile number, or the link is switched off.")
+    if not found.mobile or not logins.can_sign_in(found) or not mail.is_current(round):
+        messages.error(request, "There is no mobile number, no login, or the evaluation is over.")
         return redirect("appraisal:person", pk=pk)
     note(viewer.name, "WhatsApp message opened", round=round, person=found)
-    return HttpResponseRedirect(mail.whatsapp(link))
+    return HttpResponseRedirect(mail.whatsapp(round, found))
 
 
 # ---------------------------------------------------------------- Excel

@@ -1,0 +1,6 @@
+{% extends "appraisal/plain.html" %}
+{% block content %}
+<section class="ap-card ap-message"><h1>{% for code, words in all_words %}<span lang="{{ code }}">{{ words.old_link }}</span>{% endfor %}</h1>
+{% for code, words in all_words %}<p lang="{{ code }}">{{ words.old_link_text }} {{ words.old_link_help }}</p>{% endfor %}
+<p><a class="ap-button ap-wide" href="{{ address }}"><span>{% for code, words in all_words %}{% if not forloop.first %} / {% endif %}{{ words.mail_account_button }}{% endfor %}</span></a></p></section>
+{% endblock %}

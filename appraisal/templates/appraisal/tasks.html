@@ -2,9 +2,8 @@
 {% block content %}
 <div class="ap-hello">
   <h1>{{ viewer.person.name }}</h1>
-  {% if viewer.link %}<form method="post" action="{% url "appraisal:leave" %}">{% csrf_token %}
-      <p>{{ w.not_you }}</p><button class="ap-button ap-quiet">{{ w.finish }}</button></form>
-  {% elif viewer.sees_results or viewer.office %}<p class="ap-links">{% if viewer.sees_results %}
+  {% if viewer.only_here %}<div class="ap-out"><p>{{ w.not_you }}</p><a class="ap-button ap-quiet" href="{% url "logout" %}">{{ w.finish }}</a></div>{% endif %}
+  {% if sees_results or viewer.office %}<p class="ap-links">{% if sees_results %}
       <a href="{% url "appraisal:results" %}">{{ w.results_page }}</a>{% endif %}{% if viewer.office %}<a href="{% url "appraisal:rounds" %}">{{ w.setup_page }}</a>
     {% endif %}</p>{% endif %}
 </div>

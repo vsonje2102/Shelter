@@ -9,5 +9,5 @@
   {% include "appraisal/office/way.html" with way=row.way %}</section>
 {% empty %}<section class="ao-card ao-empty"><h2>How it goes</h2><ol><li>Put everybody under <a href="{% url "appraisal:people" %}">People</a>, with who they report to.
     </li><li>Put the questions under <a href="{% url "appraisal:parts" %}">Questions</a>, or upload them with Excel.</li>
-    <li>Make an evaluation, look at the list, and start it.</li><li>Send the links.</li></ol><p><a href="{% url "appraisal:guide" %}">How to use, step by step</a></p></section>{% endfor %}
+    <li>Make an evaluation, look at the list, and start it.</li><li>Mail everybody Shelter's login page.</li></ol><p><a href="{% url "appraisal:guide" %}">How to use, step by step</a></p></section>{% endfor %}
 {% endblock %}

@@ -46,7 +46,7 @@ class WritingPagesTests(FeedbackCase):
             row = Feedback.objects.get(key=key)
         return row
 
-    def test_link_and_password_are_enough_for_all_of_it(self):
+    def test_a_login_for_the_appraisal_is_enough_for_all_of_it(self):
         self.enter("farhan")
         home = self.get("home")
         self.assertContains(home, reverse("appraisal:feedback", args=[self.key]))
@@ -87,7 +87,7 @@ class WritingPagesTests(FeedbackCase):
         for key in (self.row("esha", "deepak").key, self.review("deepak").key, self.review("deepak", "bharat").key, self.form("deepak").key):
             for view in ("feedback", "form", "my_result"):
                 self.assertEqual(self.get(view, key).status_code, 404, view)
-        self.assertEqual(self.get("result", self.form("deepak").key).status_code, 302)
+        self.assertEqual(self.get("result", self.form("deepak").key).status_code, 403)
         self.assertEqual(self.get("form", self.key).status_code, 404, "feedback is no form")
         self.assertFalse(Feedback.objects.get(key=self.key).answers.exists())
 
@@ -336,6 +336,7 @@ class QuietTests(FeedbackCase):
     def test_a_reminder_counts_the_colleagues_and_names_nobody(self):
         self.start()
         self.assertEqual(mail.task_counts(self.round, self.people["farhan"]), (True, 0, 6))
+        self.give_login("farhan")
         self.assertEqual(mail.send_to(mail.REMINDER, self.round, self.person("farhan"), "office"), "")
         body = outbox.outbox[-1].body
         self.assertIn("Colleagues waiting for your feedback: 6", body)

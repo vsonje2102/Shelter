@@ -9,12 +9,13 @@
   <form method="post" action="{% url "appraisal:round_act" round.pk %}" data-sure="Remove this evaluation?" data-text="It has not started, so nothing is lost." data-yes="Remove">
     {% csrf_token %}<input type="hidden" name="act" value="delete"><button class="ph-btn">Remove</button></form></div></div>
 <section class="ao-card">{% include "appraisal/office/way.html" %}</section>
-{% if points or topics or for_nobody or mine or no_entry or few or no_mail or bad or gone %}<section class="ao-card"><h2>Look at this before you start</h2><ul class="ao-list">
+{% if points or topics or for_nobody or mine or no_entry or few or no_mail or no_login or bad or gone %}<section class="ao-card"><h2>Look at this before you start</h2><ul class="ao-list">
   {% if mine %}<li><span class="ao-warn">You are one of the people in this evaluation.</span> You can prepare it, but somebody else of the office has to start and run it.</li>{% endif %}
   {% for point in points %}<li><a href="{% url "appraisal:question" point.question.pk %}"><b>{{ point.question.code }} {{ point.question.title_en }}</b></a>: {% if point.stops %}<span class="ao-warn">Stops the start: this question {{ point.text }}.</span>{% else %}{{ point.text }}{% endif %}</li>{% endfor %}
   {% if bad %}<li><span class="ao-warn">{{ bad }} people have something to put right.</span> See the last column below. Correct it or leave them out.</li>{% endif %}
   {% if few %}<li><span class="ao-warn">{{ few }} {{ few|pluralize:"person has,people have" }} {% if round.together %}fewer than {{ round.least }} evaluators.</span> Their report would hold only their own answers.{% else %}few colleagues.</span> See the last column below.{% endif %}</li>{% endif %}
-  {% if no_mail %}<li><span class="ao-warn">These evaluators have no personal email,</span> so no link can be mailed to them: {% for one in no_mail %}<a href="{% url "appraisal:person" one.pk %}">{{ one.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.</li>{% endif %}
+  {% if no_mail %}<li><span class="ao-warn">These evaluators have no personal email,</span> so nothing can be mailed to them: {% for one in no_mail %}<a href="{% url "appraisal:person" one.pk %}">{{ one.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.</li>{% endif %}
+  {% if no_login %}<li><span class="ao-warn">No Shelter login yet, so they cannot open their forms:</span> {% for one in no_login %}{{ one.name }}{% if not forloop.last %}, {% endif %}{% endfor %}. <a href="{% url "appraisal:logins" %}">Make logins</a></li>{% endif %}
   {% if gone %}<li><span class="ao-warn">Does not work here now, so gets no form:</span> {% for one in gone %}{{ one.name }}{% if not forloop.last %}, {% endif %}{% endfor %}.</li>{% endif %}
   {% if topics %}<li>These topics have no Marathi words and show in English: {{ topics|join:", " }}. Add them on the page of the question.</li>{% endif %}
   {% if for_nobody %}<li>Nobody gets these questions yet: {% for part in for_nobody %}<a href="{% url "appraisal:part" part.pk %}">{{ part.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.</li>{% endif %}

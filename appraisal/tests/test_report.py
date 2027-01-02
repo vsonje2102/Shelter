@@ -278,9 +278,9 @@ class AccessTest(ReportCase):
         self.client.logout()
         self.assertEqual(self.report().status_code, 302)
         self.enter("deepak")
-        self.assertEqual(self.report().status_code, 302, "a mailed link opens no results")
+        self.assertEqual(self.report().status_code, 403, "a login made for the appraisal opens no more than any other")
 
-    def test_ones_own_exactly_when_the_result_shows_also_by_mailed_link(self):
+    def test_ones_own_exactly_when_the_result_shows(self):
         self.service()
         self.sign_in("esha-login", person="esha")
         self.assertEqual(self.report("my_report").status_code, 404)

@@ -1,4 +1,4 @@
-"""Who may see what: people above, below and beside somebody, the office, management, a mailed link, and nobody."""
+"""Who may see what: people above, below and beside somebody, the office, management, and nobody."""
 
 import json
 
@@ -6,9 +6,9 @@ from django.contrib.auth.models import User
 from django.urls import NoReverseMatch, get_resolver, reverse
 
 from appraisal import constants as c
-from appraisal.models import Event, Password, Person, Review
-from appraisal.services import links, passwords, rounds
-from appraisal.tests.support import WORD, Case
+from appraisal.models import Event, Person, Review
+from appraisal.services import rounds
+from appraisal.tests.support import Case
 
 OFFICE_PAGES = ("guide", "rounds", "round_add", "people", "person_add", "people_excel", "people_template", "lists", "parts", "part_add", "questions_excel",
                 "questions_template")
@@ -95,8 +95,10 @@ class MatrixTests(Case):
             self.assertContains(self.client.post(act, body, follow=True), "your own form")
         self.assertEqual([review.person.name for review in self.form("esha").reviews.all()], ["Esha Example", "Deepak Example", "Bharat Example"])
         for name, allowed in (("bharat", False), ("esha", False), ("gauri", False), ("chitra", True)):
-            self.client.post(reverse("appraisal:person_act", args=[self.people[name].pk]), {"act": "password", "password": "typed-by-hand-4"})
-            self.assertEqual(bool(passwords.kept(self.person(name))), allowed, name)
+            self.give_login(name) if name != "esha" else None
+            before = self.person(name).user.password
+            self.client.post(reverse("appraisal:person_act", args=[self.people[name].pk]), {"act": "mail_password"})
+            self.assertEqual(self.person(name).user.password != before, allowed, name)
 
     def test_the_login_on_the_own_entry_is_changed_by_a_colleague(self):
         user = self.sign_in("office", c.FULL, person="esha")
@@ -153,17 +155,19 @@ class MatrixTests(Case):
                 self.assertEqual(self.seen(view, *args), 403, view)
             for view, args in acts:
                 self.assertEqual(self.client.post(reverse("appraisal:" + view, args=args), {"act": "close"}).status_code, 403, view)
-        for who in (lambda: self.enter("esha"), lambda: self.client.logout()):
-            who()
-            for view, args in pages:
-                self.assertEqual(self.get(view, *args).status_code, 302, view)
+        self.enter("esha")
+        for view, args in pages:
+            self.assertEqual(self.get(view, *args).status_code, 403, view)
+        self.client.logout()
+        for view, args in pages:
+            self.assertEqual(self.get(view, *args).status_code, 302, view)
         self.round.refresh_from_db()
         self.assertTrue(self.round.is_open)
 
     def test_every_address_asks_who_it_is(self):
         """Any page added later without a guard fails here."""
         self.client.logout()
-        open_to_all = {"open", "password", "leave"}
+        open_to_all = {"old_link", "old_password"}
         checked = 0
         for name in {key for key in get_resolver("appraisal.urls").reverse_dict if isinstance(key, str)}:
             for args in ((), (1,), ("abcdefgh1",), (1, 1)):
@@ -191,93 +195,10 @@ class MatrixTests(Case):
         self.assertContains(self.get("person", self.people["esha"].pk), "esha@example.org")
 
 
-class LinkTests(Case):
+class OldFormTests(Case):
     def setUp(self):
         super().setUp()
         self.start()
-
-    def test_the_link_alone_opens_nothing(self):
-        found = self.post_json("open", token=links.secret_of(self.link("esha"))).json()
-        self.assertEqual(found["go"], reverse("appraisal:password"))
-        self.assertEqual(self.get("home").url, reverse("appraisal:password"))
-        self.assertEqual(self.get("form", self.review("esha").key).url, reverse("appraisal:password"))
-        self.assertEqual(self.post_json("save", self.review("esha").key, code="1", value="1").status_code, 401)
-        self.assertEqual(self.review("esha").answers.count(), 0)
-
-    def test_link_and_password_open_the_persons_own_home(self):
-        response = self.enter("esha")
-        self.assertEqual(response.url, reverse("appraisal:home"))
-        self.assertContains(self.get("home"), "Esha Example")
-        self.assertNotIn("_auth_user_id", self.client.session)
-        self.assertEqual(self.get("results").status_code, 302)
-
-    def test_a_wrong_password_and_five_of_them(self):
-        for number in range(5):
-            page = self.enter("esha", word="wrong-word")
-            self.assertEqual(page.status_code, 200)
-        self.assertContains(page, "१५ मिनिटे")
-        self.assertEqual(self.enter("esha").status_code, 200, "the right one is refused too while stopped")
-        self.assertEqual(self.enter("farhan").status_code, 302, "others are not stopped")
-        passwords.save(self.person("esha"), "another-word-7", "office")
-        self.assertEqual(self.enter("esha", word="another-word-7").status_code, 302, "a new password from the office starts afresh")
-
-    def test_somebody_elses_password_does_not_open_a_link(self):
-        passwords.save(self.person("farhan"), "farhans-word-9", "office")
-        self.assertEqual(self.enter("esha", word="farhans-word-9").status_code, 200)
-
-    def test_the_password_has_nothing_to_do_with_the_login_of_the_site(self):
-        user = self.user("deepak-login", c.FULL, person="deepak", superuser=True)
-        before = user.password
-        self.assertEqual(self.enter("deepak", word="pw-of-the-site").status_code, 200, "the site's password does not open the link")
-        self.assertEqual(self.enter("deepak").status_code, 302)
-        user.refresh_from_db()
-        self.assertEqual(user.password, before)
-        self.assertFalse(user.check_password(WORD))
-        self.assertFalse(self.client.login(username="deepak-login", password=WORD))
-        self.enter("deepak")
-        for view in ("results", "rounds", "people"):
-            self.assertEqual(self.get(view).status_code, 302, "a link gives no rights of the site's login")
-
-    def test_a_new_password_ends_open_visits(self):
-        self.enter("esha")
-        self.assertEqual(self.get("home").status_code, 200)
-        passwords.save(self.person("esha"), "a-new-word-3", "office")
-        self.assertEqual(self.get("home").url, reverse("appraisal:password"))
-
-    def test_a_replaced_link_a_changed_email_and_a_person_who_left(self):
-        old = links.secret_of(self.link("esha"))
-        self.enter("esha")
-        links.replace(self.link("esha"))
-        self.assertEqual(self.get("home").status_code, 401)
-        self.assertEqual(self.post_json("open", token=old).status_code, 404)
-        from appraisal.services import people
-        person = self.person("esha")
-        person.personal_email = "new@example.org"
-        people.save("office", person, [], [])
-        self.assertFalse(Password.objects.filter(person=person).exists(), "the reader of the old mailbox is out")
-        Person.objects.filter(pk=person.pk).update(is_active=False)
-        self.assertEqual(self.post_json("open", token=links.secret_of(self.link("esha"))).status_code, 404)
-
-    def test_links_that_are_not_right(self):
-        good = links.secret_of(self.link("esha"))
-        number, _, secret = good.partition(".")
-        other = links.secret_of(self.link("farhan")).partition(".")[2]
-        for text in ("", "x", number, number + ".", number + "." + other, "999999." + secret, good[:-1], None, 5, ["a"], "१." + secret, "²." + secret):
-            self.assertEqual(self.post_json("open", token=text).status_code, 404, text)
-        self.assertEqual(self.client.post(reverse("appraisal:open"), "nonsense", content_type="application/json").status_code, 404)
-
-    def test_a_link_of_somebody_else_while_signed_in(self):
-        self.sign_in("deepak-login", person="deepak")
-        self.assertEqual(self.post_json("open", token=links.secret_of(self.link("esha"))).status_code, 409)
-        self.assertEqual(self.post_json("open", token=links.secret_of(self.link("deepak"))).json()["go"], reverse("appraisal:home"))
-
-    def test_the_link_of_a_round_that_is_over(self):
-        self.finish("esha")
-        rounds.close("office", self.round.pk)
-        self.assertEqual(self.post_json("open", token=links.secret_of(self.link("esha"))).status_code, 404)
-        rounds.show_results("office", self.round.pk)
-        self.assertEqual(self.enter("esha").status_code, 302)
-        self.assertContains(self.get("my_result", self.form("esha").key), "100%")
 
     def test_questions_only_for_seniors_never_show_to_the_person(self):
         self.finish("esha")
@@ -296,9 +217,7 @@ class LinkTests(Case):
         new = Round.objects.create(name="Next", year=self.round.year + 1, answers_due=self.round.answers_due, checks_due=self.round.checks_due,
                                    papers_from=self.round.papers_from, papers_until=self.round.papers_until)
         rounds.start("office", new.pk, set())
-        passwords.save(self.person("esha"), WORD, "office")
-        self.post_json("open", token=links.secret_of(links.for_person(new, self.person("esha"))))
-        self.client.post(reverse("appraisal:password"), {"password": WORD})
+        self.enter("esha")
         page = self.get("home")
         self.assertContains(page, "Example round")
         self.assertContains(page, "Next")
@@ -310,25 +229,3 @@ class LinkTests(Case):
         self.assertEqual(old.reply, "")
         self.assertEqual(self.get("my_result", self.form("farhan").key).status_code, 404)
         self.assertEqual(self.post_json("save", self.review("esha").key, code="1", value="1").status_code, 404, "an old form cannot be written")
-
-    def test_nothing_secret_reaches_the_log_or_the_history(self):
-        secret = links.secret_of(self.link("esha"))
-        with self.assertLogs("request_logger", level="DEBUG") as log:
-            self.enter("esha")
-            self.enter("esha", word="a-wrong-secret")
-            self.enter("esha")
-            self.post_json("save", self.review("esha").key, code="1", value="1", note="private words")
-            self.client.post(reverse("appraisal:password") + "?password=in-address", {"password": "typed-by-hand"})
-        words = "\n".join(log.output)
-        for text in (secret, WORD, "a-wrong-secret", "private words", "in-address", "typed-by-hand", "esha@example.org"):
-            self.assertNotIn(text, words)
-        self.sign_in("office", c.FULL)
-        self.client.post(reverse("appraisal:person_act", args=[self.people["esha"].pk]), {"act": "password", "password": "set-by-hand-8"})
-        self.assertTrue(passwords.is_right(self.person("esha"), "set-by-hand-8"))
-        self.assertNotIn("set-by-hand-8", json.dumps(list(Event.objects.values_list("what", "detail"))))
-        self.assertNotIn("set-by-hand-8", Password.objects.get(person=self.people["esha"]).hash)
-
-    def test_leaving(self):
-        self.enter("esha")
-        self.client.post(reverse("appraisal:leave"))
-        self.assertEqual(self.get("home").status_code, 401)

@@ -12,8 +12,8 @@ from django.utils import timezone
 
 from appraisal import access
 from appraisal import constants as c
-from appraisal.models import Feedback, Level, Link, Password, Person, Question, Round, Rule
-from appraisal.services import feedback, links, mail, passwords, paths, people_excel, rounds
+from appraisal.models import Feedback, Level, Link, Person, Question, Round, Rule
+from appraisal.services import feedback, mail, paths, people_excel, rounds
 from appraisal.services.answers import Refused
 from appraisal.tests.test_feedback import Circle
 
@@ -227,25 +227,21 @@ class BreakInTests(Office):
     def refused(self, name):
         """Every way to become this person, one after the other, as real requests."""
         person = self.person(name)
-        passwords.save(person, "the-word-of-before-5", "other")
-        kept, link = Password.objects.get(person=person).hash, links.for_person(self.round, person)
-        serial = link.serial
+        self.give_login(name, "the-word-of-before-5")
+        person = self.person(name)
+        kept = person.user.password
         self.user("second-" + name)
         self.post("person", person.pk, **self.fields(name, personal_email="mine@example.org", mobile="919999999999", username="second-" + name))
         now = self.person(name)
         self.assertEqual((now.personal_email, now.mobile, now.user), (person.personal_email, person.mobile, person.user), name)
-        for body in ({"act": "mail_password"}, {"act": "mail_password", "password": "typed-by-me-44"}, {"act": "password", "password": "typed-by-me-44"},
-                     {"act": "replace"}, {"act": "mail", "password": "typed-by-me-44"}):
+        for body in ({"act": "mail_password"}, {"act": "show_password"}, {"act": "tie", "username": "second-" + name}):
             self.assertIn("could be asked about you", self.texts(self.post("person_act", person.pk, round=self.round.pk, **body)), (name, body))
-        self.assertEqual(Password.objects.get(person=person).hash, kept)
-        link.refresh_from_db()
-        self.assertEqual(link.serial, serial)
+        self.assertEqual(self.person(name).user.password, kept)
         self.assertEqual(outbox.outbox, [])
         page = self.get("person", person.pk)
-        self.assertNotContains(page, links.secret_of(link))
         self.assertNotContains(page, reverse("appraisal:whatsapp", args=[person.pk, self.round.pk]))
         self.assertContains(page, "could be asked about you")
-        self.assertNotContains(page, "Mail link and new password")
+        self.assertNotContains(page, "Mail a new password")
         response = self.get("whatsapp", person.pk, self.round.pk)
         self.assertEqual(response.url, reverse("appraisal:person", args=[person.pk]))
 
@@ -256,8 +252,10 @@ class BreakInTests(Office):
         boss = self.people["deepak"].pk
         self.post("person", boss, **self.fields("deepak", personal_email="mine@example.org"))
         self.post("person_act", boss, act="mail_password", round=self.round.pk)
+        self.post("person_act", boss, act="make", username="deepak.made")
+        self.post("person_act", boss, act="mail_password", round=self.round.pk)
         self.assertEqual(outbox.outbox, [])
-        self.assertIsNone(passwords.kept(self.person("deepak")))
+        self.assertFalse(self.person("deepak").user.has_usable_password(), "a login made by somebody near opens nothing until it is mailed")
         self.assertEqual(self.person("deepak").personal_email, "deepak@example.org")
 
     def test_everybody_who_checks_or_could_be_asked(self):
@@ -276,7 +274,7 @@ class BreakInTests(Office):
         self.assertEqual(len(set(words.values())), 1)
         other = next(name for name in words if name not in asked)
         Feedback.objects.filter(form=self.form("esha")).delete()
-        self.assertIn(self.people[other].pk, access.could_write_on(access.Viewer(self.person("esha"))))
+        self.assertIn(self.people[other].pk, access.could_write_on(access.Viewer(self.person("esha"), None)))
 
     def test_before_a_round_the_path_of_today_and_superusers(self):
         paths.save("person", self.people["esha"], paths.read(["person:{}".format(self.people["chitra"].pk)]))
@@ -301,7 +299,7 @@ class BreakInTests(Office):
         self.post("person", self.people["gauri"].pk, **self.fields("gauri", personal_email="mine@example.org"))
         self.assertEqual(self.person("gauri").personal_email, "gauri@example.org")
 
-    def test_other_fields_can_be_saved_and_the_link_alone_can_be_mailed(self):
+    def test_other_fields_can_be_saved(self):
         self.start()
         self.sign()
         self.post("person", self.people["deepak"].pk, **self.fields("deepak", designation="Lead of the field team"))
@@ -328,7 +326,8 @@ class BreakInTests(Office):
     def test_a_reminder_does_not_show_who_still_has_something_to_do(self):
         self.start()
         then = timezone.now() - timezone.timedelta(days=2)
-        link = self.link("farhan")
+        self.give_login("farhan")
+        link = self.mail_row("farhan")
         Link.objects.filter(pk=link.pk).update(mailed_at=then)
         with override_settings(DEBUG=False, EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend"):
             self.assertEqual(mail.send_to(mail.REMINDER, self.round, self.person("farhan"), "office"), "")
@@ -349,9 +348,9 @@ class BreakInTests(Office):
         self.sign_in("office", c.FULL)
         self.post("person", self.people["deepak"].pk, **self.fields("deepak", personal_email="new@example.org"))
         self.assertEqual(self.person("deepak").personal_email, "new@example.org")
-        self.post("person_act", self.people["deepak"].pk, act="password", password="typed-by-hand-4")
-        self.assertIsNotNone(passwords.kept(self.person("deepak")))
-        self.assertContains(self.get("person", self.people["deepak"].pk), links.secret_of(self.link("deepak")))
+        self.give_login("deepak")
+        self.post("person_act", self.people["deepak"].pk, act="mail_password")
+        self.assertTrue(self.person("deepak").user.has_usable_password())
         self.sign()
         self.post("person", self.people["chitra"].pk, **self.fields("chitra", mobile="9800000011"))
         self.assertEqual(self.person("chitra").mobile, "919800000011")
@@ -359,6 +358,8 @@ class BreakInTests(Office):
     def test_no_whatsapp_button_on_the_rounds_page(self):
         self.start()
         self.sign()
+        for name in ("deepak", "chitra"):
+            self.give_login(name)
         page = self.get("round", self.round.pk)
         self.assertNotContains(page, reverse("appraisal:whatsapp", args=[self.people["deepak"].pk, self.round.pk]))
         self.assertContains(page, reverse("appraisal:whatsapp", args=[self.people["chitra"].pk, self.round.pk]))

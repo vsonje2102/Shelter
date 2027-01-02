@@ -29,42 +29,33 @@
 </form>
 
 {% if person.pk %}
-<section class="ao-card" id="link"><h2>Link and password</h2>
-  <p>{% if quiet %}You are or were one of the people in an evaluation, so this page does not say whether {{ person.name }} has a password.{% elif password %}{{ person.name }} has a password, set on {{ password.set_at|date:"j M Y" }}{% if password.mailed_at %} and mailed{% else %} by hand, not mailed{% endif %}.{% else %}No password is set. The first mail sends one with the link.{% endif %} It opens only the appraisal, never the login of this site.
-  </p>
-  {% if near %}<p class="ao-warn">{{ person.name }} could be asked about you. Somebody else of the office has to change the email, mobile, login, level and boss, and give a new link or password.</p>{% endif %}
+<section class="ao-card" id="login"><h2>Login and mail</h2>
+  {% if not person.user_id %}<p><span class="ao-warn">{{ person.name }} has no Shelter login yet</span> and cannot open the appraisal.</p>
+  <form method="post" action="{% url "appraisal:person_act" person.pk %}" class="ao-inline" autocomplete="off">{% csrf_token %}<input type="hidden" name="act" value="make">
+    <div><label class="ao-label" for="new-login">Username of a new login</label><input class="ph-input" id="new-login" name="username" value="{{ suggested }}" maxlength="150" autocapitalize="none" spellcheck="false" required>
+      <p class="ao-help">It opens only the appraisal, nothing else of Shelter.</p></div><button class="ph-btn ph-btn--primary">Make the login</button></form>
+  {% if near %}<p class="ao-warn">{{ person.name }} could be asked about you, so somebody else of the office has to tie a login that is there.</p>
+  {% elif alike %}<p>{{ person.name }} may already have a login. If one of these is theirs alone, use it instead:</p>
+  <div class="ao-acts">{% for user in alike %}<form method="post" action="{% url "appraisal:person_act" person.pk %}" data-sure="Use the login {{ user.username }}?" data-text="Whoever signs in with it reads and writes the forms of {{ person.name }}. Use it only if nobody else knows it." data-yes="Use it">
+      {% csrf_token %}<input type="hidden" name="act" value="tie"><input type="hidden" name="username" value="{{ user.username }}"><button class="ph-btn">Use {{ user.username }}{% if user.get_full_name %} ({{ user.get_full_name }}){% endif %}</button></form>{% endfor %}</div>
+  {% else %}<p class="ao-soft">Does {{ person.name }} already sign in to Shelter? Write that username under Shelter login above and save.</p>{% endif %}
+  {% else %}
+  <p>{{ person.name }} signs in to Shelter as <b>{{ person.user.username }}</b>. {% if not person.user.is_active %}<span class="ao-warn">This login is switched off in Shelter's admin.</span>{% elif limited %}This login opens only the appraisal.{% if not quiet and may_reset %} {% if has_password %}It has a password.{% else %}It has no password yet. The first mail brings one.{% endif %}{% endif %}{% else %}They use it for other work in Shelter too, so its password is never changed here. Lost? A Shelter administrator sets a new one.{% endif %}</p>
+  {% if near %}<p class="ao-warn">{{ person.name }} could be asked about you. Somebody else of the office has to change the email, mobile, login, level and boss, and give a new password.</p>{% endif %}
+  <div class="ao-copy"><input class="ph-input" readonly value="{{ address }}" aria-label="Shelter's login page"><button type="button" class="ph-btn" data-copy>Copy</button></div>
   {% for visit in visits %}
   <div class="ao-sub"><h3>{{ visit.round }}</h3>
-    <p class="ao-soft">{% if visit.link.mailed_at %}Mailed on {{ visit.link.mailed_at|date:"j M Y, H:i" }}.{% else %}Not mailed yet.{% endif %}{% if visit.link.opened_at %} Opened on {{ visit.link.opened_at|date:"j M Y, H:i" }}.{% endif %}{% if visit.link.mail_error %} <span class="ao-warn">{{ visit.link.mail_error }}</span>
+    <p class="ao-soft">{% if visit.row.mailed_at %}Mailed on {{ visit.row.mailed_at|date:"j M Y, H:i" }}.{% else %}Not mailed yet.{% endif %}{% if visit.row.opened_at %} Opened on {{ visit.row.opened_at|date:"j M Y, H:i" }}.{% endif %}{% if visit.row.mail_error %} <span class="ao-warn">{{ visit.row.mail_error }}</span>
       {% endif %}</p>
-    {% if not near %}<div class="ao-copy"><input class="ph-input" readonly value="{{ visit.address }}" aria-label="The link of {{ person.name }}"><button type="button" class="ph-btn" data-copy>Copy link</button>
-    </div>{% endif %}
     <div class="ao-acts">
-      {% if person.mobile and not near %}<a class="ph-btn" href="{% url "appraisal:whatsapp" person.pk visit.round.pk %}" target="_blank" rel="noopener">Send on WhatsApp</a>
-      {% endif %}
       {% if person.personal_email %}<form method="post" action="{% url "appraisal:person_act" person.pk %}">{% csrf_token %}
-          <input type="hidden" name="round" value="{{ visit.round.pk }}"><button class="ph-btn" name="act" value="mail"{% if not password and not quiet %} disabled{% endif %}>Mail the link only</button>
-        </form>{% endif %}
-      {% if person.personal_email and not near %}<form method="post" action="{% url "appraisal:person_act" person.pk %}" data-sure="Mail a new password?" data-text="A password is made and mailed to {{ person.name }} with the link.{% if password %} The old one stops working.{% endif %}" data-yes="Mail it">
-        {% csrf_token %}<input type="hidden" name="round" value="{{ visit.round.pk }}"><input type="hidden" name="act" value="mail_password"><button class="ph-btn{% if not password and not quiet %} ph-btn--primary{% endif %}">Mail link and new password</button>
-      </form>{% endif %}
-      {% if not near %}<form method="post" action="{% url "appraisal:person_act" person.pk %}" data-sure="Replace the link?" data-text="The link sent before stops working at once. Send the new one after this." data-yes="Replace">
-        {% csrf_token %}<input type="hidden" name="round" value="{{ visit.round.pk }}"><input type="hidden" name="act" value="replace"><button class="ph-btn">Replace the link</button>
-      </form>{% endif %}
-    </div>
-    {% if person.personal_email and not near and not own %}<details><summary>Type the password yourself</summary>
-        <form method="post" action="{% url "appraisal:person_act" person.pk %}" class="ao-inline" autocomplete="off">
-          {% csrf_token %}<input type="hidden" name="round" value="{{ visit.round.pk }}">
-          <div><label class="ao-label" for="password-{{ visit.round.pk }}">New password</label>
-            <input class="ph-input" id="password-{{ visit.round.pk }}" name="password" minlength="8" maxlength="128" autocomplete="off" autocapitalize="none" spellcheck="false" required>
-          </div><button class="ph-btn" name="act" value="mail_password">Set and mail it</button></form></details>{% endif %}
-  </div>
-  {% empty %}<p class="ao-soft">There is no open evaluation with this person, so there is no link now.</p>{% endfor %}
-  {% if not person.personal_email and not near and not own %}<form method="post" action="{% url "appraisal:person_act" person.pk %}" class="ao-inline" autocomplete="off">
-      {% csrf_token %}<div><label class="ao-label" for="password-hand">New password</label>
-        <input class="ph-input" id="password-hand" name="password" minlength="8" maxlength="128" autocomplete="off" autocapitalize="none" spellcheck="false" required>
-        <p class="ao-help">There is no personal email, so nothing is mailed. Tell the password yourself.</p></div>
-      <button class="ph-btn" name="act" value="password">Set the password</button></form>{% endif %}
+          <input type="hidden" name="round" value="{{ visit.round.pk }}"><button class="ph-btn" name="act" value="mail">Mail the login page</button></form>{% endif %}
+      {% if person.mobile and not near %}<a class="ph-btn" href="{% url "appraisal:whatsapp" person.pk visit.round.pk %}" target="_blank" rel="noopener">Send on WhatsApp</a>{% endif %}
+    </div></div>
+  {% empty %}<p class="ao-soft">There is no open evaluation with this person.</p>{% endfor %}
+  {% if may_reset and not near %}<div class="ao-sub"><form method="post" action="{% url "appraisal:person_act" person.pk %}" data-sure="Make a new password?" data-text="{% if person.personal_email %}It is mailed to {{ person.name }}.{% else %}{{ person.name }} has no personal email, so you see it once and tell it yourself.{% endif %} The password of before stops working. Answers stay." data-yes="Make it">
+      {% csrf_token %}<input type="hidden" name="act" value="{% if person.personal_email %}mail_password{% else %}show_password{% endif %}"><button class="ph-btn">{% if person.personal_email %}Mail a new password{% else %}Show a new password once{% endif %}</button></form></div>{% endif %}
+  {% endif %}
 </section>
 {% if history %}<details class="ao-note"><summary>What was changed</summary>
     <ul>{% for event in history %}<li>{{ event.at|date:"j M Y, H:i" }}: {{ event.what }} by {{ event.who }}</li>{% endfor %}</ul></details>

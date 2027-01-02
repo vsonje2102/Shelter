@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from appraisal import constants as c
 from appraisal.models import Feedback, Form, Person, Question, Review, Round
-from appraisal.services import evaluators, feedback, marks, papers, passwords, questions
+from appraisal.services import evaluators, feedback, logins, marks, papers, questions
 from appraisal.services.answers import Refused
 from appraisal.services.audit import note
 from appraisal.services.paths import Paths
@@ -109,18 +109,18 @@ def start(who, round_id, left_out, settled=False):
     for row in rows:
         add_form(round, row)
     if round.together:
-        forget_known_passwords(round)
+        end_known_passwords(round)
     round.started_at = timezone.now()
     round.save()
     note(who, "evaluation started", round=round, people=len(rows), left_out=len(left_out))
     return len(rows)
 
 
-def forget_known_passwords(round):
-    """Whoever is evaluated may have set the password of an evaluator before. The first mail of the round brings a new one."""
+def end_known_passwords(round):
+    """Whoever is evaluated may have been shown the password of an evaluator before. The first mail of the round brings a new one."""
     evaluated = Person.objects.filter(forms__round=round).select_related("user")
     names = {name for person in evaluated for name in (person.name, person.user.get_username() if person.user else "") if name}
-    passwords.forget_those_of(names, Feedback.objects.filter(form__round=round).values("person_id"))
+    logins.end_those_shown_to(names, Feedback.objects.filter(form__round=round).values("person_id"), round)
 
 
 def not_in(round):
@@ -148,7 +148,7 @@ def add_late(who, round, person):
         feedback.named([row], round)
     form = add_form(round, row)
     if round.together:
-        forget_known_passwords(round)
+        end_known_passwords(round)
     if round.takes_feedback and not round.together:
         feedback.join(form)
     note(who, "person added to the evaluation", round=round, form=form, person=person)

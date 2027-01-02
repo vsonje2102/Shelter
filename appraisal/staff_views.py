@@ -1,7 +1,8 @@
-"""Pages a member of staff uses: my tasks, the form with one question per screen, 360 feedback, my result, and the mailed link."""
+"""Pages a member of staff uses: my tasks, the form with one question per screen, 360 feedback and my result."""
 
 import json
 
+from django.db.models import F, Q
 from django.http import Http404, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -12,11 +13,12 @@ from django.views.decorators.http import require_GET, require_POST
 from appraisal import access
 from appraisal import constants as c
 from appraisal.models import Feedback, FeedbackAnswer, Form, Link, Person, Review, Round
-from appraisal.services import answers, feedback, links, marks, papers, passwords
+from appraisal.services import answers, feedback, logins, mail, marks, papers
 from appraisal.services.audit import note
 from appraisal.words import MONTHS, WORDS, day_words, guide_of, words_for
 
 LANGUAGE = "appraisal_language"
+SEEN = "appraisal_seen"  # whose visit of this sign-in is counted
 BODY_LIMIT = 60000
 
 
@@ -145,12 +147,27 @@ def choices_of(viewer):
     return found
 
 
+def count_visit(request, viewer):
+    """Once per sign-in: the office sees who has come in, and the person's history says so."""
+    if request.session.get(SEEN) == viewer.person.pk:
+        return
+    request.session[SEEN] = viewer.person.pk
+    now, mine = timezone.now(), Link.objects.filter(person=viewer.person)
+    running = {row.form.round for rows in (access.my_reviews(viewer), access.my_feedback(viewer)) for row in rows}
+    for round in running:
+        mail.row_of(round, viewer.person)
+    mine.filter(round__in=running).update(opened_at=now)
+    mine.filter(result_mailed_at__isnull=False).filter(Q(opened_at=None) | Q(opened_at__lt=F("result_mailed_at"))).update(opened_at=now)
+    note(viewer.person.name, "opened the appraisal", person=viewer.person)
+
+
 @access.home_page
 @require_GET
 def home(request, viewer):
     """What this person has to do, own form first. Somebody of the office without a staff entry goes to the results."""
     if viewer.person is None:
         return redirect("appraisal:results")
+    count_visit(request, viewer)
     language = language_of(request, viewer)
     words, today = WORDS[language], timezone.localdate()
     reviews = list(access.my_reviews(viewer).exclude(state=c.SKIPPED).prefetch_related("answers").order_by("-form__round_id", "form__name"))
@@ -178,7 +195,8 @@ def home(request, viewer):
     colleague_lines, evaluation_lines = (feedback_lines([entry["row"].form.round for entry in entries if not entry["sent"]], language) for entries in (colleagues, evaluations))
     return page(request, "appraisal/tasks.html", {
         "own": own, "guide": guide_of(language, bool(own)), "others": others, "old": access.old_forms(viewer), "notice": notice(own, language), "colleagues": colleagues, "colleague_lines": colleague_lines,
-        "evaluations": evaluations, "evaluation_lines": evaluation_lines, "evaluation_words": words_for(language, True), "may_choose": bool(choices_of(viewer))},
+        "evaluations": evaluations, "evaluation_lines": evaluation_lines, "evaluation_words": words_for(language, True), "may_choose": bool(choices_of(viewer)),
+        "sees_results": viewer.management or access.results(viewer).exists()},
         viewer, forms=[questions_met(review) for review in reviews] + [entry["row"].form.feedback_questions for entry in written])
 
 
@@ -556,56 +574,10 @@ def my_result(request, viewer, key):
         "others": others_part(form, own, language) if shown and together else None}, viewer, together=together, forms=[[question for question in form.questions if question["asked"] != c.CHECKERS_ONLY]])
 
 
-# ---------------------------------------------------------------- the personal link and its password
+# ---------------------------------------------------------------- mails sent before everybody had a login
 
-def open_link(request):
-    """GET: the page that reads the part after "#". POST (by its script): checks it and says where to go."""
-    if request.method != "POST":
-        return access.private(page(request, "appraisal/open.html", {"all_words": [(code, WORDS[code]) for code in CODES]}))
-    try:
-        link = links.find(body_of(request).get("token"))
-    except answers.Refused:
-        link = None
-    if link is None:
-        return access.private(JsonResponse({"error": "bad_link"}, status=404))
-    viewer = access.viewer_of(request)
+def old_link(request):
+    """A link or password page of an earlier mail: says how to come in now. The secret behind "#" is never read."""
     if request.user.is_authenticated:
-        own = bool(viewer.person and viewer.person.pk == link.person_id)
-        return access.private(JsonResponse({"go": reverse("appraisal:home")} if own else {"error": "other_user"}, status=200 if own else 409))
-    request.session[LANGUAGE] = link.person.language
-    if viewer and viewer.person.pk == link.person_id:
-        return access.private(JsonResponse({"go": reverse("appraisal:home")}))
-    request.session.pop(access.SESSION, None)
-    request.session[access.PENDING] = {"link": link.pk, "serial": link.serial}
-    return access.private(JsonResponse({"go": reverse("appraisal:password")}))
-
-
-@sensitive_post_parameters()
-def password(request):
-    """Asks for the password the office mailed. Nothing of the person but the name shows before it is right."""
-    link = access.waiting_link(request)
-    if link is None:
         return access.private(redirect("appraisal:home"))
-    message = ""
-    if request.method == "POST":
-        if passwords.is_stopped(link.person):
-            message = "password_stopped"
-        elif passwords.is_right(link.person, request.POST.get("password")):
-            access.enter(request, link)
-            note(link.person.name, "opened with link and password", round=link.round, person=link.person)
-            Link.objects.filter(pk=link.pk).update(opened_at=timezone.now())
-            return access.private(redirect("appraisal:home"))
-        else:
-            message = "password_stopped" if passwords.is_stopped(link.person) else "password_wrong"
-    language = language_of(request)
-    return access.private(page(request, "appraisal/password.html", {
-        "name": link.person.name, "message": WORDS[language].get(message, ""), "has_login": bool(link.person.user_id)}))
-
-
-@require_POST
-def leave(request):
-    """Ends a visit on this phone. The link has to be opened again."""
-    for name in (access.SESSION, access.PENDING):
-        request.session.pop(name, None)
-    request.session.cycle_key()
-    return access.private(page(request, "appraisal/left.html"))
+    return access.private(page(request, "appraisal/old_link.html", {"all_words": [(code, WORDS[code]) for code in CODES], "address": logins.address()}))

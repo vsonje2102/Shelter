@@ -132,7 +132,7 @@ urlpatterns = (
         url(r"^design-studio/", include("design_studio.urls")),
         # QGIS plugin routes and their control page. Must stay above the two old patterns below, which have no ^
         url(r"^qgis/", include("qgis_link.urls")),
-        # Private: the yearly staff appraisal; also opened by the personal links mailed to staff
+        # Private: the yearly staff appraisal, opened with a Shelter login only
         url(r"^appraisal/", include("appraisal.urls")),
         # Old Plates address (links in emails already sent): same page under /design-studio/.
         url(r"^plates/(?P<rest>.*)$", RedirectView.as_view(url="/design-studio/%(rest)s", permanent=True, query_string=True)),
