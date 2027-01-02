@@ -53,7 +53,7 @@ class Access(models.Model):
 class Setup(Dated):
     """One row: the rules that accounts may change without a developer (Travel > Settings)."""
 
-    remind_hours = models.PositiveSmallIntegerField(default=24, help_text="A request without an answer is mailed again after so many hours; then the next level may answer too")
+    next_level_hours = models.PositiveSmallIntegerField(default=24, help_text="After so many hours without an answer the next level may answer too")
     close_days = models.PositiveSmallIntegerField(default=5, help_text="A request without an answer closes after so many days")
     due_days = models.PositiveSmallIntegerField(default=3, help_text="Working days after the trip in which the expenses are sent")
     saturday_works = models.BooleanField(default=False, help_text="Saturday counts as a working day")
@@ -170,8 +170,6 @@ class Trip(Dated):
     checked_at = models.DateTimeField(null=True, blank=True)
     closed_at = models.DateTimeField(null=True, blank=True)
     taken_back_at = models.DateTimeField(null=True, blank=True, help_text="Approval taken back: nothing of this trip counts any more")
-    reminded_at = models.DateTimeField(null=True, blank=True)
-    due_reminded_on = models.DateField(null=True, blank=True)
     last_expense = models.PositiveSmallIntegerField(default=0, help_text="The newest B number; never given twice, because it stands on the paper")
     thread_id = models.CharField(max_length=200, blank=True, editable=False, help_text="Message id of the first mail")
 
@@ -230,7 +228,6 @@ class Extra(Dated):
     reason_text = models.CharField(max_length=300, blank=True)
     state = models.CharField(max_length=8, choices=c.EXTRA_STATES, default=c.WAITING)
     asked_at = models.DateTimeField(default=timezone.now)
-    reminded_at = models.DateTimeField(null=True, blank=True)
     answered_at = models.DateTimeField(null=True, blank=True)
     answer_reason = models.CharField(max_length=20, blank=True)
     answer_text = models.CharField(max_length=300, blank=True)

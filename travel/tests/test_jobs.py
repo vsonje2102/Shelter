@@ -1,4 +1,4 @@
-"""The job travel_reminders: reminds once and at the right time, closes what nobody answered, and does nothing twice."""
+"""The job travel_reminders: sends again only what failed, reminds nobody, closes what nobody answered, and does nothing twice."""
 
 import datetime
 import threading
@@ -51,46 +51,31 @@ class JobCase(MailCase):
 
 
 class RequestTests(JobCase):
-    def test_a_request_is_reminded_once_after_a_day_and_the_next_level_may_answer(self):
+    def test_nobody_is_reminded_and_after_a_day_the_next_level_may_answer(self):
         trip = self.request()
+        running = self.paid(by="meena", others=(), start=self.today - ONE, days=2)     # its last day is today
+        running, _ = trips.change_days(self.as_("meena"), running, running.version, running.start, running.end + ONE, "no_ticket")
         self.run_job()
-        Trip.objects.filter(pk=trip.pk).update(asked_at=timezone.now() - HOUR * 23.9)
-        self.assertEqual(self.run_job(), [])
-        Trip.objects.filter(pk=trip.pk).update(asked_at=timezone.now() - HOUR * 24.1)
-        message, = self.run_job()
-        self.assertIn("Reminder: this request still waits for an answer.", message.body)
-        self.assertEqual((message.to, message.cc), (work("deepak", "bharat"), work("kavya", "rohit", "chitra", "gauri")))
-        self.assertEqual((self.run_job(), self.events("reminder")), ([], 1))
+        Trip.objects.update(asked_at=timezone.now() - HOUR * 25)
+        running.extras.update(asked_at=timezone.now() - HOUR * 25)
+        before = Event.objects.count()
+        for day in range(9):
+            with Clock(day):
+                sent = self.run_job()
+            self.assertEqual([message.subject for message in sent if "closed" not in message.body], [], day)
+        self.assertEqual(set(Event.objects.filter(role=c.SYSTEM).values_list("what", flat=True)), {"lapsed"})
+        self.assertEqual(Event.objects.count(), before + 1)
+
+    def test_the_hours_for_the_next_level_are_a_setting(self):
+        Setup.objects.create(next_level_hours=2)
+        trip = self.request()
+        Trip.objects.filter(pk=trip.pk).update(asked_at=timezone.now() - HOUR * 3)
         trips.approve(self.as_("bharat"), self.fresh(trip), trip.version)
-
-    def test_the_hours_are_a_setting_and_a_new_request_is_reminded_again(self):
-        Setup.objects.create(remind_hours=2)
-        trip = self.request()
-        Trip.objects.filter(pk=trip.pk).update(asked_at=timezone.now() - HOUR * 3)
-        self.run_job()
-        data = trips.Ask(self.nagpur, trip.start, trip.end, [], 9000, origin=self.pune, work=self.work, reason="need_less")
-        trip = trips.ask_again(self.as_("kavya"), self.fresh(trip), trip.version, data)
-        self.assertIsNone(self.fresh(trip).reminded_at)
-        Trip.objects.filter(pk=trip.pk).update(asked_at=timezone.now() - HOUR * 3)
-        self.run_job()
-        self.assertEqual(self.events("reminder"), 2)
-
-    def test_more_days_and_one_more_person_are_reminded_too(self):
-        trip = self.paid()
-        trip, extra = trips.change_days(self.as_("kavya"), trip, trip.version, trip.start, trip.end + ONE, "no_ticket")
-        trip = trips.add_person(self.as_("kavya"), trip, trip.version, self.people["meena"])
-        self.run_job()
-        trip.extras.update(asked_at=timezone.now() - HOUR * 25)
-        bodies = [message.body for message in self.run_job()]
-        self.assertEqual(len(bodies), 2)
-        self.assertIn("the question about more days still waits", bodies[0])
-        self.assertIn("the question about one more person still waits", bodies[1])
-        self.assertEqual(self.run_job(), [])
 
     def test_a_request_closes_after_five_days_and_frees_its_days(self):
         trip = self.request()
         self.run_job()
-        Trip.objects.filter(pk=trip.pk).update(asked_at=timezone.now() - ONE * 5 + HOUR, reminded_at=timezone.now())
+        Trip.objects.filter(pk=trip.pk).update(asked_at=timezone.now() - ONE * 5 + HOUR)
         self.run_job()
         self.assertEqual(self.fresh(trip).state, c.ASKED)
         Trip.objects.filter(pk=trip.pk).update(asked_at=timezone.now() - ONE * 5 - HOUR)
@@ -112,46 +97,19 @@ class RequestTests(JobCase):
         self.assertEqual((self.fresh(change).state, self.fresh(approved).state), (c.LAPSED, c.APPROVED))
 
 
-class DueTests(JobCase):
-    def reminded(self, days, hour=10):
-        with Clock(days, hour):
-            return [message for message in self.run_job() if "Reminder" in message.body]
-
-    def test_on_the_day_of_return_and_on_the_last_day_and_never_between_or_after(self):
-        trip = self.paid(start=self.today - ONE, days=2)     # ends today
-        with Clock(0, 8):
-            self.assertEqual(len(self.run_job()), 3, "what people did, and no reminder at night")
-        last = (trips.due_day(trip) - self.today).days
-        message, = self.reminded(0)
-        self.assertEqual((message.to, message.cc), (work("kavya"), work("deepak", "rohit", "chitra", "gauri")))
-        self.assertIn("Reminder: send the expenses by", message.body)
-        self.assertEqual(self.reminded(0, 12), [])
-        for day in range(1, last):
-            self.assertEqual(self.reminded(day), [])
-        message, = self.reminded(last)
-        self.assertIn("today is the last day", message.body)
-        self.assertEqual(self.reminded(last, 15) + self.reminded(last + 1) + self.reminded(last + 9), [])
-
-    def test_not_after_the_expenses_were_sent_nor_while_more_days_are_asked_for(self):
-        sent = self.sent(start=self.today - ONE, days=2)
-        longer = self.paid(by="meena", others=(), start=self.today - ONE, days=2)
-        trips.change_days(self.as_("meena"), longer, longer.version, longer.start, longer.end + ONE, "no_ticket")
-        self.assertEqual(self.reminded(0), [])
-        self.assertEqual(sent.state, c.SENT)
-
-
 class RunTests(JobCase):
-    def test_the_switch_for_scheduled_mails_stops_reminders_and_not_what_people_did(self):
+    def test_the_job_sends_again_what_failed_also_with_the_switch_off_and_nothing_else(self):
         EmailPurpose.objects.create(key=PURPOSE, display_name="All", is_active=False)
         trip = self.request()
-        Trip.objects.filter(pk=trip.pk).update(asked_at=timezone.now() - HOUR * 25)
+        with mock.patch("travel.services.mail.deliver", side_effect=OSError("down")), self.assertLogs("travel.services.mail", "ERROR"):
+            self.run_job()
+        self.assertEqual(list(Mail.objects.values_list("waits", "tries")), [(True, 1)])
+        self.assertEqual(self.run_job(), [], "not before 15 minutes")
+        Mail.objects.update(updated_on=timezone.now() - HOUR / 2)
         message, = self.run_job()
         self.assertIn("Team asks for", message.body)
-        self.assertEqual(self.events("reminder"), 0)
-        EmailPurpose.objects.update(is_active=True)
-        self.assertEqual(len(self.run_job()), 1)
+        self.assertEqual(self.run_job(), [], "it went")
         Trip.objects.filter(pk=trip.pk).update(asked_at=timezone.now() - ONE * 6)
-        EmailPurpose.objects.update(is_active=False)
         self.assertEqual(self.run_job(), [])
         self.assertEqual(self.fresh(trip).state, c.LAPSED, "a request closes also while no mail goes")
 
@@ -196,9 +154,9 @@ class TwiceTests(TransactionTestCase):
 
     request, as_, fresh = Case.request, Case.as_, Case.fresh
 
-    def test_two_runs_at_the_same_moment_remind_and_close_once(self):
-        one, other = self.request(), self.request(by="meena", others=(), start=self.today + ONE * 3)
-        Trip.objects.filter(pk=one.pk).update(asked_at=timezone.now() - HOUR * 30)
+    def test_two_runs_at_the_same_moment_close_once(self):
+        self.request()
+        other = self.request(by="meena", others=(), start=self.today + ONE * 3)
         Trip.objects.filter(pk=other.pk).update(asked_at=timezone.now() - ONE * 6)
         execute.definition_for("travel_reminders")
         django_mail.outbox.clear()
@@ -216,6 +174,6 @@ class TwiceTests(TransactionTestCase):
             thread.start()
         for thread in both:
             thread.join()
-        self.assertEqual(sorted(Event.objects.filter(role=c.SYSTEM).values_list("what", flat=True)), ["lapsed", "reminder"])
-        self.assertEqual(len(django_mail.outbox), 2)
+        self.assertEqual(sorted(Event.objects.filter(role=c.SYSTEM).values_list("what", flat=True)), ["lapsed"])
+        self.assertEqual(len(django_mail.outbox), 1)
         self.assertFalse(Mail.objects.filter(sent_at__isnull=True).exists())

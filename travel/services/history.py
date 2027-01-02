@@ -9,7 +9,7 @@ from travel.models import Event, Mail
 # What is mailed. Everything else is only in the history of the trip.
 MAILED = ("asked", "asked_again", "approved", "change_asked", "rejected", "withdrawn", "lapsed", "taken_back", "paid", "struck",
           "days_asked", "days_yes", "days_no", "person_asked", "person_yes", "person_no", "passed", "sent", "sent_again", "sent_for",
-          "fix_asked", "checked", "check_again", "settled", "closed", "kept_back", "corrected", "reminder", "due_reminder")
+          "fix_asked", "checked", "check_again", "settled", "closed", "kept_back", "corrected")
 
 
 # Where accounts lets money go out, the history says it when the same person had approved the trip: nobody else could do it.

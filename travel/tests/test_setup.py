@@ -124,10 +124,10 @@ class CommandTests(TestCase):
         run("seed_travel_setup")
         self.assertEqual((Setup.objects.count(), Place.objects.count(), Rate.objects.count(), Person.objects.count(), Team.objects.count()), (1, 12, 0, 0, 0))
         self.assertFalse(Place.objects.filter(name_mr="").exists())
-        Setup.objects.update(remind_hours=48)
+        Setup.objects.update(next_level_hours=48)
         Place.objects.filter(name="Satara").delete()
         self.assertIn("nothing is added", run("seed_travel_setup"))
-        self.assertEqual((Setup.get().remind_hours, Place.objects.count()), (48, 11))
+        self.assertEqual((Setup.get().next_level_hours, Place.objects.count()), (48, 11))
 
     def test_the_example_is_for_an_empty_test_database_only(self):
         with self.assertRaises(CommandError):

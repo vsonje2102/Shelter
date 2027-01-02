@@ -43,7 +43,7 @@ PICTURES = os.path.join(settings.BASE_DIR, "travel", "static", "travel", "report
 TYPES = {c.FARE: "Train, bus", c.LOCAL: "Local travel", c.PRINT: "Printing", c.POST: "Courier, internet", c.POWER: "Electricity", c.HOTEL: "Hotel",
          c.OTHER: "Other"}
 # Small steps that only fill the history. Changes of an expense count once the expenses were sent.
-SMALL_STEPS = ("expense_added", "day_on", "day_off", "paper", "paper_not", "reminder", "due_reminder")
+SMALL_STEPS = ("expense_added", "day_on", "day_off", "paper", "paper_not")
 AFTER_SENDING = ("expense_changed", "expense_removed")
 
 

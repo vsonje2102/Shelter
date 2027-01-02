@@ -206,14 +206,14 @@ def chain(trip, tree=None):
 
 
 def is_late(since):
-    return bool(since and timezone.now() >= since + datetime.timedelta(hours=Setup.get().remind_hours))
+    return bool(since and timezone.now() >= since + datetime.timedelta(hours=Setup.get().next_level_hours))
 
 
 def answerers(trip, since=None, tree=None):
     """(people who may answer now, nearest first; True when also somebody with the Management right may).
 
-    The first senior answers. Somebody who is marked away or has no login is passed over, and once the reminder is due the
-    next level may answer as well. Above the top, or where nobody is left, management answers."""
+    The first senior answers. Somebody who is marked away or has no login is passed over, and after so many hours without
+    an answer (Setup.next_level_hours) the next level may answer as well. Above the top, or where nobody is left, management answers."""
     gone, late, found, here = away_today() | cannot_sign_in(), is_late(since or trip.asked_at), [], 0
     for person in chain(trip, tree):
         found.append(person)

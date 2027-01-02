@@ -120,7 +120,7 @@ class WhoAnswers(Rights):
         Trip.objects.filter(pk=trip.pk).update(asked_at=timezone.now() - HOUR * hours)
         return self.fresh(trip)
 
-    def test_only_the_manager_answers_and_after_the_reminder_the_next_level_too(self):
+    def test_only_the_manager_answers_and_after_a_day_the_next_level_too(self):
         trip = self.request()
         self.assertEqual(self.answerers(trip), {"deepak"})
         self.assertEqual(self.answerers(self.late(trip, 23)), {"deepak"})

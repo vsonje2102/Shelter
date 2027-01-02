@@ -120,10 +120,8 @@ Managers and accounts are named by their role. No bill and no payment number is 
 | Asked, asked again, more days, one more person, request taken back by the team | Who may answer now | Accounts, everybody on the trip |
 | Approved, not approved, change asked, approval taken back, answers on days and people, paid, checked, check opened again, settled, finished, corrected, kept money given back, closed without an answer | Everybody on the trip, the holder first | Manager, accounts |
 | Expenses sent, sent again, or sent by accounts for somebody who cannot sign in | Accounts | Manager, everybody on the trip |
-| Reminder to answer | Who may answer now, the next level too | Everybody on the trip, accounts |
-| Reminder about the expenses | Holder | The others on the trip, manager, accounts |
 
-So whoever asked, everybody on the trip, the manager and accounts are on every mail. The managers of the others on the trip and whoever did it are in CC too, except on reminders. Small things (an expense added, money inside the team) are only in the history.
+So whoever asked, everybody on the trip, the manager and accounts are on every mail. The managers of the others on the trip and whoever did it are in CC too. Small things (an expense added, money inside the team) are only in the history.
 
 - **Which address counts** (`services/addresses.py`): the email saved on the person's Shelter login. Only where that is empty or not valid, the personal email on the staff list. The data team adds it in
   admin under Users.
@@ -141,22 +139,25 @@ So whoever asked, everybody on the trip, the manager and accounts are on every m
 - The log holds the trip's number and how many people got a mail, no addresses.
 - With `DEBUG` on, every mail goes to the `dev_redirect` address only.
 
-## Reminders and the job
+## The job for failed mails and old requests
+
+A mail goes at once, when somebody asks, answers, pays or does anything else. Nobody is reminded of anything by mail.
 
 `travel_reminders` (`travel/jobs.py`), every 30 minutes by day through `deploy/TRAVEL_REMINDERS.sh`:
 
 | Step | What it does |
 | --- | --- |
 | `close_requests` | Closes requests after 5 days and frees their days |
-| `remind_to_answer` | Once for each request, question about more days or one more person: after 24 hours |
-| `remind_expenses` | The holder, on the day of return and on the last day (3 working days later), from 9 o'clock. Overdue trips are listed on the pages; nobody is mailed daily |
-| `mails` | Sends what still waits |
+| `mails` | Sends again the mails that failed. What went at once is not sent a second time |
 | `empty_reports` | Writes over reports that a broken download left with the PDF service |
 | `removed_files` | Deletes the files of photos and expenses that were removed more than 30 days ago. Files of bills that count are never deleted |
 
-**The switch for scheduled emails** (Admin > Email purposes > "All scheduled emails", key `routine_emails`) also holds these reminders and the mail "closed without an answer". It is **off** on a
-new server. While it is off nobody is reminded, requests still close, and the next level may still answer after 24 hours. Mails about what a person did always go. A single step can be switched off under Admin > Job
-definitions.
+**How soon a failed mail goes again:** at the first run that is 15 minutes or more after the failure, so mostly within 45 minutes, and then with longer pauses. Also the next act of anybody under Travel
+sends what is due. A mail that fails after the last run at 21:30 goes at 7:00, or with the next act. A later mail of the same trip waits for it, so that the thread stays in order. After 8 tries it is left
+to accounts, who see it with **Try again**.
+
+**The switch for scheduled emails** (Admin > Email purposes > "All scheduled emails", key `routine_emails`, off on a new server) holds back one travel mail only: "closed without an answer". The request closes all the
+same, and the team sees it under Travel. Everything that a person did is mailed, and sent again after a failure, also while the switch is off. A single step can be switched off under Admin > Job definitions.
 
 Two runs at the same time do nothing twice: each act locks the trip and looks again.
 
@@ -168,7 +169,7 @@ Without a rate nobody is stopped: the form says so, and accounts types the DA be
 
 ## Settings
 
-Travel > Settings, for accounts: hours until the reminder, days until a request closes, working days for the expenses, Saturday as a working day, how much DA the first and the last day give, whether a new advance
+Travel > Settings, for accounts: hours until the next level may answer too, days until a request closes, working days for the expenses, Saturday as a working day, how much DA the first and the last day give, whether a new advance
 may be asked for while an old one is open, whether every original has to come, how long before a trip money may have been spent, the address of accounts, the domain of work addresses, and where trips start.
 Also there: cities, work with its project and donor, and days on which a manager is away.
 
@@ -191,7 +192,7 @@ in the layout of the old settlement sheet.
 5. **nginx**: `deploy/nginx/prod.conf` and `uat.conf` deny `/media/travel_...`. Install the site file (`deploy/nginx/install.sh prod`, then with `--apply`, then reload) **before the first bill is uploaded**. Without the rule anybody who
    has the address of a photo could open it without signing in.
 6. **Cron**: `*/30 7-21 * * * bash /srv/Shelter/deploy/TRAVEL_REMINDERS.sh`
-7. Switch on the scheduled emails if reminders should go out (see above).
+7. The switch for scheduled emails may stay as it is (see above). It also starts every other scheduled email of the site.
 8. `BASE_APP_URL` must be the public address of the site, because the button in the mails uses it. `DEFAULT_FROM_EMAIL` in `local_settings.py` is the address the mails leave from.
    `EMAIL_TIMEOUT` is 30 seconds unless `local_settings.py` says otherwise, so a mail server that does not answer holds nothing for long. Look at Settings > People for who has no mail id yet.
 9. The report needs the PDF service: `PDF_SERVICE_URL`, `PDF_FETCH_URL` and `PDF_SECRET_KEY`.

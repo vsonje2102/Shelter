@@ -87,11 +87,6 @@ TEXTS = {
     "ev_paper": ("The paper of {number} has come to accounts.", "{number} चा कागद अकाउंट्सकडे आला."),
     "ev_paper_not": ("The paper of {number} has not come to accounts after all.", "{number} चा कागद अकाउंट्सकडे अजून आलेला नाही."),
     # by itself
-    "ev_reminder": ("Reminder: this request still waits for an answer.", "आठवण: या विनंतीला अजून उत्तर मिळालेले नाही."),
-    "ev_reminder_days": ("Reminder: the question about more days still waits for an answer.", "आठवण: जास्त दिवसांच्या प्रश्नाला अजून उत्तर मिळालेले नाही."),
-    "ev_reminder_person": ("Reminder: the question about one more person still waits for an answer.", "आठवण: आणखी एका व्यक्तीच्या प्रश्नाला अजून उत्तर मिळालेले नाही."),
-    "ev_due_reminder": ("Reminder: send the expenses by {day}.", "आठवण: {day} पर्यंत खर्च पाठवा."),
-    "ev_due_reminder_last": ("Reminder: today is the last day to send the expenses.", "आठवण: खर्च पाठवायचा आज शेवटचा दिवस आहे."),
     # rights
     "ev_access_given": ("The login {login} was given access to travel.", "{login} या लॉगिनला प्रवास विभागाचा प्रवेश दिला."),
     "ev_access_taken": ("The access of the login {login} was taken back.", "{login} या लॉगिनचा प्रवेश काढून घेतला."),
@@ -258,11 +253,6 @@ def _corrected(said):
     return said.because(said.text("ev_corrected", head=said.head(), amount=said.rupees(), **said.named("name")))
 
 
-def _reminder(said):
-    about = said.data.get("about")
-    return said.text("ev_reminder_" + about if about in (c.DAYS, c.PERSON) else "ev_reminder")
-
-
 def _plain(said):
     return said.text("ev_" + said.event.what)
 
@@ -284,8 +274,7 @@ SENTENCES = {
     "handed": _between, "handed_yes": _between, "handed_no": _between, "handed_dropped": _between, "pass_asked": _between, "passed": _between, "pass_no": _between,
     "expense_added": _expense, "expense_changed": _expense, "expense_removed": _expense, "sent": _sent, "sent_again": _sent, "sent_for": _sent, "pulled_back": _plain,
     "fix_asked": _fix_asked, "rate_typed": _between, "checked": _checked, "check_again": _reason, "settled": _settled, "kept_yes": _between, "kept_no": _between, "closed": _plain,
-    "kept_back": lambda said: said.text("ev_kept_back", amount=said.rupees(), day=said.day(), **said.named("name")), "corrected": _corrected, "paper": _paper, "paper_not": _paper, "reminder": _reminder,
-    "due_reminder": lambda said: said.text("ev_due_reminder_last" if said.data.get("last") else "ev_due_reminder", day=said.day()),
+    "kept_back": lambda said: said.text("ev_kept_back", amount=said.rupees(), day=said.day(), **said.named("name")), "corrected": _corrected, "paper": _paper, "paper_not": _paper,
     "access_given": lambda said: said.text("ev_" + said.event.what, **said.named("login")),
     "access_taken": lambda said: said.text("ev_" + said.event.what, **said.named("login")),
 }

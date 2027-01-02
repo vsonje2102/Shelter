@@ -21,7 +21,7 @@ from travel.services.history import note
 from travel.services.refused import Refused
 
 # The rules of models.Setup that are numbers: (name, least, most). All have the words of_rule_<name> and of_rule_<name>_why.
-NUMBERS = (("remind_hours", 1, 240), ("close_days", 1, 60), ("due_days", 0, 60), ("edge_day", 0, 100), ("before_days", 0, 365))
+NUMBERS = (("next_level_hours", 1, 240), ("close_days", 1, 60), ("due_days", 0, 60), ("edge_day", 0, 100), ("before_days", 0, 365))
 TICKS = ("saturday_works", "second_advance", "paper_always")
 TEXTS = (("home", 60), ("accounts_email", 254), ("work_domain", 80))
 
@@ -72,8 +72,8 @@ def save_rules(request, viewer, setup):
         if not text.isdecimal() or not least <= typed.number(text) <= most:
             raise Refused("of_number", least=least, most=most)
         setattr(setup, name, typed.number(text))
-    if setup.remind_hours >= setup.close_days * 24:
-        raise Refused("of_remind_first")
+    if setup.next_level_hours >= setup.close_days * 24:
+        raise Refused("of_next_level_first")
     for name in TICKS:
         setattr(setup, name, bool(request.POST.get(name)))
     for name, most in TEXTS:

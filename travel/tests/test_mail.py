@@ -210,7 +210,7 @@ class PeopleTests(MailCase):
             found = mail.receivers(Event(trip=trip, what=what, role=c.SYSTEM, data={}))
             self.assertEqual(len(set(found.to + found.cc)), len(found.to + found.cc), what)
             self.assertLessEqual(set(work("kavya", "rohit", "deepak", "chitra", "gauri")), set(found.to + found.cc), what)
-            first = {"due_reminder": "kavya", "sent": "chitra", "sent_again": "chitra", "sent_for": "chitra"}.get(what, "deepak" if what in mail.TO_MANAGER + ("reminder",) else "kavya")
+            first = {"sent": "chitra", "sent_again": "chitra", "sent_for": "chitra"}.get(what, "deepak" if what in mail.TO_MANAGER else "kavya")
             self.assertEqual(found.to[0], first + WORK, what)
 
     def test_accounts_with_private_addresses_or_without_an_entry_on_the_staff_list(self):
@@ -499,6 +499,16 @@ class TogetherTests(TransactionTestCase):
             self.request(by="meena", others=(), start=self.today + ONE * 3)
         self.assertEqual(len(django_mail.outbox), 1)
         self.assertEqual(mail.send_waiting(), (1, 0))
+
+    def test_the_request_and_the_approval_go_at_once_to_accounts_too_in_one_thread(self):
+        trip = self.request()
+        self.assertEqual(len(django_mail.outbox), 1)
+        trips.approve(self.as_("deepak"), trip, trip.version)
+        asked, approved = django_mail.outbox
+        for message in (asked, approved):
+            self.assertLessEqual(set(work("chitra", "gauri")), set(message.to + message.cc))
+        self.assertEqual(asked.subject, approved.subject)
+        self.assertEqual(approved.extra_headers["In-Reply-To"], asked.extra_headers["Message-ID"])
 
     def test_an_act_that_is_undone_mails_nothing(self):
         from django.db import transaction

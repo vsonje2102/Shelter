@@ -152,8 +152,8 @@ TEXTS = {
     "of_log_set_away": ("Marked as away", "बाहेर असल्याची नोंद"), "of_log_set_back": ("Back again", "परत आल्याची नोंद"),
     "of_log_access_given": ("Access given", "प्रवेश दिला"), "of_log_access_taken": ("Access taken back", "प्रवेश काढला"),
     # the rules
-    "of_rule_remind_hours": ("Remind the manager after how many hours?", "मॅनेजरला किती तासांनी आठवण द्यायची?"),
-    "of_why_remind_hours": ("From then on the next senior can answer too.", "त्यानंतर पुढचे वरिष्ठही उत्तर देऊ शकतात."),
+    "of_rule_next_level_hours": ("After how many hours may the next senior answer too?", "किती तासांनी पुढचे वरिष्ठही उत्तर देऊ शकतात?"),
+    "of_why_next_level_hours": ("Only where the manager has not answered yet.", "मॅनेजरने अजून उत्तर दिले नसेल तरच."),
     "of_rule_close_days": ("Close a request after how many days?", "विनंती किती दिवसांनी बंद करायची?"), "of_why_close_days": ("Only when nobody answered. The team can send it again.", "कोणीही उत्तर दिले नाही तरच. टीम पुन्हा पाठवू शकते."),
     "of_rule_due_days": ("Working days to send the expenses", "खर्च पाठवण्यासाठी कामाचे दिवस"), "of_why_due_days": ("Counted from the day after the trip.", "प्रवास संपल्यानंतरच्या दिवसापासून मोजतात."),
     "of_rule_edge_day": ("DA for the first and the last day, in percent", "पहिल्या आणि शेवटच्या दिवसाचा भत्ता (DA), टक्क्यांत"), "of_why_edge_day": ("100 is a full day, 50 is half. It counts for new requests and when days change.", "100 म्हणजे पूर्ण दिवस, 50 म्हणजे अर्धा. नवीन विनंतीला आणि दिवस बदलल्यावर लागू होते."),
@@ -164,7 +164,7 @@ TEXTS = {
     "of_rule_home": ("Where do trips usually start?", "प्रवास सहसा कुठून सुरू होतो?"), "of_why_home": ("Write it as it stands under Cities.", "“शहरे” मध्ये आहे तसेच लिहा."),
     "of_rule_accounts_email": ("One mail address for accounts", "अकाउंट्ससाठी एक मेल पत्ता"), "of_why_accounts_email": ("Empty: everybody in accounts gets the mails.", "रिकामे ठेवल्यास अकाउंट्समधील सर्वांना मेल जातात."),
     "of_rule_work_domain": ("Ending of Shelter's own mail addresses", "शेल्टरच्या मेल पत्त्याचा शेवटचा भाग"), "of_why_work_domain": ("Other addresses are private: those people get a copy of their own, and nobody sees the address.", "इतर पत्ते खाजगी आहेत: त्यांना वेगळी प्रत जाते आणि पत्ता कोणाला दिसत नाही."),
-    "no_of_number": ("Write a number from {least} to {most}.", "{least} ते {most} मधील संख्या लिहा."), "no_of_remind_first": ("The reminder has to come before the request closes.", "विनंती बंद होण्याआधी आठवण जायला हवी."),
+    "no_of_number": ("Write a number from {least} to {most}.", "{least} ते {most} मधील संख्या लिहा."), "no_of_next_level_first": ("The next senior has to be able to answer before the request closes.", "विनंती बंद होण्याआधी पुढच्या वरिष्ठांना उत्तर देता यायला हवे."),
     "no_of_email": ("This is not a mail address.", "हा मेल पत्ता बरोबर नाही."),
     # rates
     "of_rate_da": ("Daily money (DA)", "रोजचा भत्ता (DA)"), "of_rate_fare": ("Fare between cities", "शहरांमधील भाडे"), "of_rate_local": ("Auto and bus for a day", "एका दिवसाची रिक्षा आणि बस"),
@@ -241,12 +241,12 @@ TEXTS = {
     "of_guide_away": (
         "When the manager is away\n"
         "On the page “To approve”, mark the days on which you are away. The next senior then answers.\n"
-        "Without a mark, the next senior can answer too once the reminder has gone out.\n"
+        "Without a mark, the next senior can answer too after the hours set under “Rules” (24 at first).\n"
         "A request that nobody answers closes by itself after some days. The team can send it again.\n"
         "Where no senior can answer, somebody with the travel access “Management” does.",
         "मॅनेजर नसतील तेव्हा\n"
         "“मंजुरीसाठी” या पानावर तुम्ही बाहेर असण्याचे दिवस लिहा. मग पुढचे वरिष्ठ उत्तर देतील.\n"
-        "नोंद नसेल तरी आठवण गेल्यानंतर पुढचे वरिष्ठही उत्तर देऊ शकतात.\n"
+        "नोंद नसेल तरी “नियम” मध्ये ठरवलेल्या तासांनंतर (सुरुवातीला 24) पुढचे वरिष्ठही उत्तर देऊ शकतात.\n"
         "कोणीही उत्तर दिले नाही तर विनंती काही दिवसांनी आपोआप बंद होते. टीम ती पुन्हा पाठवू शकते.\n"
         "वरिष्ठांपैकी कोणीही उत्तर देऊ शकत नसेल तर “Management” अधिकार असलेली व्यक्ती उत्तर देते."),
     "of_guide_accounts": (

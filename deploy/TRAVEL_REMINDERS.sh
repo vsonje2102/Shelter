@@ -1,11 +1,12 @@
 #!/bin/bash
-# Travel (job travel_reminders): sends mails that could not go before, reminds whoever has to answer, reminds the team about the
-# expenses, and closes requests without an answer. By day only, so that nobody is mailed at night. Install as:
+# Travel (job travel_reminders): sends again the mails that failed, and closes requests without an answer. Nobody is reminded of
+# anything by mail. By day only. Install as:
 #
 #*/30 7-21 * * * bash /srv/Shelter/deploy/TRAVEL_REMINDERS.sh
 #
-# A mail about something a person did goes at once, without this job. The reminders ask Admin -> Email purposes -> "All
-# scheduled emails" first; requests are closed also while that is off.
+# A mail about something a person did goes at once, without this job, and is sent again also while the scheduled
+# emails are off. Only the mail "closed without an answer" asks Admin -> Email purposes -> "All scheduled emails" first; requests
+# are closed also while that is off.
 
 set -e
 
@@ -37,6 +38,6 @@ exec >>"$LOG_FILE" 2>&1
 
 trap 'echo "[ERROR] $(date "+%Y-%m-%d %H:%M:%S") - FAILED at line $LINENO running: $BASH_COMMAND"' ERR
 
-echo "========== $(date "+%Y-%m-%d %H:%M:%S") : travel reminders starting =========="
+echo "========== $(date "+%Y-%m-%d %H:%M:%S") : travel job starting =========="
 "$VENV_DIR/bin/python" manage.py run_job travel_reminders --trigger cron
-echo "========== $(date "+%Y-%m-%d %H:%M:%S") : travel reminders finished =========="
+echo "========== $(date "+%Y-%m-%d %H:%M:%S") : travel job finished =========="

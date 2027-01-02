@@ -183,7 +183,7 @@ def _write(trip, ask, maker):
     trip.asked, trip.counted = ask.amount, min(counted["total"], c.MOST)
     trip.lines = {"da": str(sum((line[3] for line in counted["da"]), c.ZERO)), "fare": str(counted["fare"]), "hotel": str(counted["hotel"]),
                   "local": str(counted["local"]), "missing": counted["missing"]}
-    trip.state, trip.asked_at, trip.reminded_at = c.ASKED, timezone.now(), None
+    trip.state, trip.asked_at = c.ASKED, timezone.now()
     trip.holder, trip.next_holder, trip.next_amount = maker, None, None
     trip.save()
     gone = trip.travellers.exclude(person__in=ask.people)
@@ -285,7 +285,7 @@ def ask_change(viewer, trip, version, reason, text=""):
         raise Refused("state")
     reason, text = reason_of(c.NO_REASONS, reason, text)
     drop_extras(trip)
-    moved(trip, c.CHANGE, back_at=timezone.now(), approved=None, approved_at=None, reminded_at=None)
+    moved(trip, c.CHANGE, back_at=timezone.now(), approved=None, approved_at=None)
     note(trip, role, "change_asked", viewer, reason=reason, text=text)
     return trip
 

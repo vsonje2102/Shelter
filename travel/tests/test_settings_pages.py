@@ -66,7 +66,7 @@ class PageTests(SettingsCase):
 
 
 class RuleTests(SettingsCase):
-    DATA = {"remind_hours": "48", "close_days": "7", "due_days": "5", "edge_day": "50", "before_days": "90", "saturday_works": "1", "second_advance": "", "paper_always": "1",
+    DATA = {"next_level_hours": "48", "close_days": "7", "due_days": "5", "edge_day": "50", "before_days": "90", "saturday_works": "1", "second_advance": "", "paper_always": "1",
             "home": "Pune", "accounts_email": "accounts@example.org", "work_domain": "@Shelter-Associates.org"}
 
     def test_the_rules_are_saved_and_written_down(self):
@@ -78,7 +78,7 @@ class RuleTests(SettingsCase):
         self.assertEqual((Setup.objects.count(), Event.objects.filter(what="set_rules").count()), (1, 1))
 
     def test_wrong_numbers_change_nothing(self):
-        for wrong in ({"remind_hours": "0"}, {"close_days": ""}, {"edge_day": "101"}, {"due_days": "-1"}, {"before_days": "many"}, {"remind_hours": "200", "close_days": "3"},
+        for wrong in ({"next_level_hours": "0"}, {"close_days": ""}, {"edge_day": "101"}, {"due_days": "-1"}, {"before_days": "many"}, {"next_level_hours": "200", "close_days": "3"},
                       {"accounts_email": "nobody"}, {"home": "x" * 61}):
             self.send("settings", **dict(self.DATA, **wrong))
             self.assertEqual(Setup.objects.count(), 0, wrong)

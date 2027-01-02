@@ -1,7 +1,7 @@
 """The mails of a trip: one thread for each, with a subject that never changes. Every row of models.Mail says one event.
 
 history.note() writes the row together with the act. soon() sends it right after, beside the page, so nobody waits for the mail
-server; the job travel_reminders tries again what could not go. A mail only tells: answering is done in Shelter.
+server; the job travel_reminders sends again only what could not go. A mail only tells: answering is done in Shelter.
 
 It leaves from the address that all notification mails of the site leave from (helpers/services/send_email.py), never from a person's.
 
@@ -44,7 +44,7 @@ logger = logging.getLogger(__name__)
 SUBJECT = "Advance request {number}, {place}, {days}"
 TO_MANAGER = ("asked", "asked_again", "days_asked", "person_asked", "withdrawn")
 TO_ACCOUNTS = ("sent", "sent_again", "sent_for")
-BY_ITSELF = ("reminder", "due_reminder", "lapsed")      # held back by the switch for scheduled emails (notification/services/routine.py)
+BY_ITSELF = ("lapsed",)      # held back by the switch for scheduled emails (notification/services/routine.py)
 ON_TRIP = (c.IN, c.WAITING)
 ACCOUNTS_ADDRESS = "accounts"
 MOST_TRIES, BEFORE = 8, 5
@@ -251,7 +251,7 @@ def other_managers(trip):
 
 def waits_since(event, trip):
     """When the question was asked that this event is about: that decides whether the next level may answer too."""
-    kind = {"days_asked": c.DAYS, "person_asked": c.PERSON}.get(event.what) or event.data.get("about")
+    kind = {"days_asked": c.DAYS, "person_asked": c.PERSON}.get(event.what)
     extra = trip.extras.filter(kind=kind, state=c.WAITING).last() if kind in (c.DAYS, c.PERSON) else None
     return extra.asked_at if extra else trip.asked_at
 
@@ -259,24 +259,21 @@ def waits_since(event, trip):
 def receivers(event):
     """Whoever has to act is in To. Everybody on the trip, the one who asked first of all, the manager and accounts are on every mail."""
     trip, what, found, team = event.trip, event.what, Receivers(), team_of(event.trip)
-    if what in TO_MANAGER or what == "reminder":
+    if what in TO_MANAGER:
         people, management = access.answerers(trip, waits_since(event, trip))
         found.people(found.to, people)
         if management:
             found.management(found.to)
-    elif what == "due_reminder":
-        found.people(found.to, [trip.holder])
     elif what in TO_ACCOUNTS:
         found.accounts(found.to)
     else:
         found.people(found.to, team)
     found.people(found.cc, managers_of(trip) + team)
     found.accounts(found.cc)
-    if what not in ("reminder", "due_reminder"):
-        found.people(found.cc, other_managers(trip))
-        # Whoever did it stays on the mail: the thread is the record. Accounts may have one address for all of them.
-        if event.person and event.role != c.ACCOUNTS:
-            found.people(found.cc, [event.person])
+    found.people(found.cc, other_managers(trip))
+    # Whoever did it stays on the mail: the thread is the record. Accounts may have one address for all of them.
+    if event.person and event.role != c.ACCOUNTS:
+        found.people(found.cc, [event.person])
     return found
 
 

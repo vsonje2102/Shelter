@@ -43,7 +43,7 @@ PURPOSES = [
         "key": ROUTINE_PURPOSE,
         "display_name": "All scheduled emails: daily, weekly, cycle and digest",
         "description": "The one switch over every email that goes out by itself (9 AM summaries, data verification, invoices, "
-                       "monitoring, duplicates, job digest, GIS reminder, travel reminders). Off = none of them goes; the jobs still run. "
+                       "monitoring, duplicates, job digest, GIS reminder, travel requests closed without an answer). Off = none of them goes; the jobs still run. "
                        "Failure alerts, passwords and mails sent with a button always go. Needs no recipients.",
         "to": [],
         "cc": [],
@@ -227,8 +227,8 @@ JOBS = [
     {"key": "appraisal_mails", "display_name": "Staff appraisal: mails to staff", "expected_times": "", "max_runtime_minutes": 60,
      "steps": ["mails"], "include_in_digest": False, "alert_on_failure": False},
     # Travel: every 30 minutes by day, so no expected time and not in the status digest. Its steps note only how many.
-    {"key": "travel_reminders", "display_name": "Travel: waiting mails, reminders, requests without an answer closed", "expected_times": "",
-     "max_runtime_minutes": 25, "steps": ["close_requests", "remind_to_answer", "remind_expenses", "mails", "empty_reports", "removed_files"], "include_in_digest": False},
+    {"key": "travel_reminders", "display_name": "Travel: mails that failed, requests without an answer closed", "expected_times": "",
+     "max_runtime_minutes": 25, "steps": ["close_requests", "mails", "empty_reports", "removed_files"], "include_in_digest": False},
     # Never in the status digest: bulk updates and moves are in the 9 AM summary email
     # (avni_bulk_update purpose); selftest is a smoke test.
     {"key": "avni_bulk_update", "display_name": "AVNI bulk update", "expected_times": "", "max_runtime_minutes": 240,
